@@ -1,0 +1,8 @@
+include:
+  - templates/HTMLKit/title_block.html
+title: "Getting started"
+---
+{# Illustrative template import; not currently executable. #}
+{% IMPORT title_block WITH title %}
+
+This is an example RDocs document body.
