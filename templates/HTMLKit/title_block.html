@@ -1,2 +1,6 @@
-<!-- Static illustration of a title block; substitution is not implemented. -->
-<h1>Example title</h1>
+{% DEFINE title_block %}
+<header class="rdoc-title">
+  <h1>{{ title }}</h1>
+  <p>{{ summary }}</p>
+</header>
+{% ENDDEFINE %}

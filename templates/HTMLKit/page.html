@@ -1,13 +1,17 @@
+{% DEFINE page %}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Example page</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}</title>
+  {% IMPORT styles %}
 </head>
 <body>
-  <main>
-    <h1>Example title</h1>
-    <p>Example content.</p>
+  <main class="rdoc-page">
+    {% IMPORT title_block WITH title, summary %}
+    {% IMPORT section WITH heading, text %}
   </main>
 </body>
 </html>
+{% ENDDEFINE %}

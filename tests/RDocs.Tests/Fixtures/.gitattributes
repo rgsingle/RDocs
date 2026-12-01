@@ -1,0 +1,3 @@
+# Preserve the encoding and line endings exercised by these fixtures.
+headers/valid.rdoc -text
+headers/utf8-bom.rdoc -text

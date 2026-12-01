@@ -1,9 +1,8 @@
 namespace RDocs;
 
-internal static class Program
+/// <summary>Starts the RDocs command-line application.</summary>
+public static class Program
 {
-    // Entry point reserved for the future command-line interface.
-    private static void Main(string[] args)
-    {
-    }
+    /// <summary>Runs the command with the process console streams.</summary>
+    public static int Main(string[] args) => CommandLine.Run(args, Console.Out, Console.Error);
 }

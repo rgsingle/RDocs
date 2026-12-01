@@ -1,14 +1,17 @@
 # Architecture sketch
 
-RDocs is planned as a standalone .NET 10 CLI with no application NuGet
-dependencies. The current project contains only an empty entry point.
+RDocs is a standalone .NET 10 CLI with no application NuGet dependencies.
+Phase 1 provides a document reader, typed metadata, include resolver, and CLI
+shell.
 
-The intended pipeline is to read a document, parse its limited YAML header and
-raw-text body, resolve referenced templates, render the result, and write
-output. CLI options, component boundaries, data models, template syntax, and
-error behavior are intentionally not implemented or finalized.
+The intended pipeline is to read a document, parse its limited YAML-style
+header (including the reserved `%INCLUDE:` extension) and raw-text body,
+resolve referenced templates, render the result, and write output. Rendering
+and output generation are not implemented. Valid input currently ends in an
+explicit processing error without creating or overwriting output.
 
-The static HTML under `templates/HTMLKit/` illustrates possible assets rather
-than a working template engine. The example output is a hand-written
-illustration, not generated output. Behavioral tests should accompany each
-future component as it is implemented; see [tests](../tests/README.md).
+The templates under `templates/HTMLKit/` illustrate the intended template
+syntax rather than a working template engine. The example output is a
+hand-written illustration, not generated output. Behavioral tests should
+accompany each future component as it is implemented; see
+[tests](../tests/README.md).

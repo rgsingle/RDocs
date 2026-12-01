@@ -5,15 +5,21 @@
 <img src="assets/icon.png" alt="RDocs project icon" width="96">
 
 RDocs is planned as a standalone .NET 10 command-line documentation generator.
-It will combine a limited YAML header and raw text with referenced HTML
-templates.
+It will combine a YAML-style header and raw text with referenced HTML
+templates. The proposed header includes a reserved `%INCLUDE:` extension.
 
 ## Status
 
-This repository is a **structure-only scaffold**. The executable currently does
-nothing: command-line handling, document parsing, template rendering, and
-output generation are not implemented. The examples and templates illustrate
-the intended direction; they cannot yet be processed by RDocs.
+Phase 1 reads documents, parses headers, and resolves included templates. The
+CLI validates these inputs but reports a processing error without writing
+output because rendering and HTML generation are not implemented. Examples
+and templates illustrate the intended direction, not generated output.
+
+The CLI accepts `rdocs <input.rdoc> [-o|--output <path>] [--help]`. It returns
+0 for help, 2 for invalid usage, and 1 for processing errors or the currently
+unavailable rendering step. Once rendering exists, the default output is a
+sibling `.html` file; an explicit relative output path is relative to the
+working directory, and existing output will be overwritten.
 
 ## Build
 
@@ -28,12 +34,11 @@ The application targets `net10.0` and has no NuGet package dependencies.
 The MSTest project has test-only NuGet dependencies. Running the executable is
 not yet a documentation-generation workflow.
 
-Run tests with `dotnet test RDocs.sln`. There are no behavioral tests yet:
-the only application class is an empty entry point.
+Run functional unit tests with `dotnet test RDocs.sln`.
 
 ## Repository layout
 
-- `src/RDocs/` — console application skeleton.
+- `src/RDocs/` — document reader, include resolver, and CLI shell.
 - `templates/HTMLKit/` — illustrative HTML site template library; other
   template types belong in separate sibling kit folders.
 - `examples/` — sample RDocs input and a static output illustration.
