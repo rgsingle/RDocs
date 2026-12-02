@@ -74,12 +74,26 @@ public sealed class TemplateResolverTests
     [TestMethod]
     [DataRow("/absolute/file.html")]
     [DataRow("C:\\absolute\\file.html")]
+    [DataRow("C:relative.html")]
+    [DataRow("z:relative.html")]
     [DataRow("\\\\server\\share\\file.html")]
     public void ResolveRejectsRootedPaths(string path)
     {
         var document = new Document(new Dictionary<string, MetadataValue>(), new[] { path }, "");
         var error = Assert.ThrowsExactly<RDocsFormatException>(() => new TemplateResolver().Resolve(FixturePaths.Get("resolver", "a.rdoc"), document));
         Assert.AreEqual(FixturePaths.Get("resolver", "a.rdoc"), error.SourcePath);
+    }
+
+    /// <summary>Rejects null and empty declaring document paths.</summary>
+    [TestMethod]
+    public void ResolveRejectsNullAndEmptyDocumentPaths()
+    {
+        var resolver = new TemplateResolver();
+        var document = new Document(new Dictionary<string, MetadataValue>(), Array.Empty<string>(), "");
+        var nullError = Assert.ThrowsExactly<ArgumentNullException>(() => resolver.Resolve(null!, document));
+        var emptyError = Assert.ThrowsExactly<ArgumentException>(() => resolver.Resolve("", document));
+        Assert.AreEqual("documentPath", nullError.ParamName);
+        Assert.AreEqual("documentPath", emptyError.ParamName);
     }
 
     /// <summary>Rejects duplicate names and missing files.</summary>
@@ -159,8 +173,8 @@ public sealed class TemplateResolverTests
         var document = new Document(new Dictionary<string, MetadataValue>(), new[] { filename }, "");
         var error = Assert.ThrowsExactly<RDocsFormatException>(() => new TemplateResolver().Resolve(FixturePaths.Get("resolver", "bad", "a.rdoc"), document));
         Assert.AreEqual(FixturePaths.Get("resolver", "bad", filename), error.SourcePath);
-        Assert.IsGreaterThan(0, error.Line.GetValueOrDefault());
-        Assert.IsGreaterThan(0, error.Column.GetValueOrDefault());
+        Assert.IsTrue(error.Line.GetValueOrDefault() > 0);
+        Assert.IsTrue(error.Column.GetValueOrDefault() > 0);
     }
 
     /// <summary>Supplies invalid template content or simulates a read failure.</summary>

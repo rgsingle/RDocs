@@ -44,8 +44,8 @@ public sealed class DocumentReaderTests
     {
         var exception = Assert.ThrowsExactly<RDocsFormatException>(() => new DocumentReader().Read(FixturePaths.Get("headers", filename)));
         Assert.AreEqual(FixturePaths.Get("headers", filename), exception.SourcePath);
-        Assert.IsGreaterThan(0, exception.Line.GetValueOrDefault());
-        Assert.IsGreaterThan(0, exception.Column.GetValueOrDefault());
+        Assert.IsTrue(exception.Line.GetValueOrDefault() > 0);
+        Assert.IsTrue(exception.Column.GetValueOrDefault() > 0);
     }
 
     /// <summary>Reads optional UTF-8 BOMs and rejects invalid encoding.</summary>

@@ -31,7 +31,9 @@ public sealed class TemplateResolver
     internal IReadOnlyDictionary<string, Template> Resolve(
         string documentPath, Document document, out IReadOnlyList<string> includedPaths)
     {
-        ArgumentException.ThrowIfNullOrEmpty(documentPath);
+        ArgumentNullException.ThrowIfNull(documentPath);
+        if (documentPath.Length == 0)
+            throw new ArgumentException("The value cannot be an empty string.", nameof(documentPath));
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(fileSystem);
         var templates = new Dictionary<string, Template>(StringComparer.Ordinal);
@@ -58,7 +60,7 @@ public sealed class TemplateResolver
                 ? document.IncludeLocations[i] : null;
             if (string.IsNullOrWhiteSpace(include) || Path.IsPathRooted(include) ||
                 include.StartsWith('/') || include.StartsWith('\\') ||
-                (include.Length >= 2 && char.IsAsciiLetter(include[0]) && include[1] == ':'))
+                (include.Length >= 2 && (include[0] is >= 'A' and <= 'Z' or >= 'a' and <= 'z') && include[1] == ':'))
             {
                 throw new RDocsFormatException($"Include path must be relative: '{include}'.",
                     Path.GetFullPath(documentPath), location?.Line, location?.Column);

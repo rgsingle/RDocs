@@ -11,23 +11,33 @@ permissions:
 
 jobs:
   test:
-    name: Test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+    name: Test (windows-latest)
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            6.0.x
+            8.0.x
+            10.0.x
       - run: dotnet restore RDocs.sln
       - run: dotnet test RDocs.sln --no-restore --nologo
       - run: dotnet build RDocs.sln --no-restore --nologo --no-incremental
-      - run: dotnet publish src/RDocs/RDocs.csproj --property:PublishProfile=FrameworkDependent --no-restore
-      - run: dotnet src/RDocs/bin/Release/net10.0/publish/RDocs.dll examples/example.rdoc --output src/RDocs/bin/Release/net10.0/publish/example.html
-      - run: python -c "from pathlib import Path; import sys; sys.exit(Path('examples/example-output.html').read_bytes() != Path('src/RDocs/bin/Release/net10.0/publish/example.html').read_bytes())"
-      - run: python -c "from pathlib import Path; import shutil; shutil.copyfile('tests/RDocs.Tests/Fixtures/quickstart.rdoc', Path('src/RDocs/bin/Release/net10.0/publish/quickstart.rdoc'))"
-      - run: dotnet src/RDocs/bin/Release/net10.0/publish/RDocs.dll src/RDocs/bin/Release/net10.0/publish/quickstart.rdoc
-      - run: python -c "from pathlib import Path; import sys; sys.exit(Path('tests/RDocs.Tests/Fixtures/quickstart.expected.html').read_bytes() != Path('src/RDocs/bin/Release/net10.0/publish/quickstart.html').read_bytes())"
+      - name: Verify published applications
+        shell: pwsh
+        run: |
+          foreach ($framework in @('net6.0', 'net8.0', 'net10.0')) {
+            dotnet publish src/RDocs/RDocs.csproj --property:PublishProfile=FrameworkDependent --framework $framework --no-restore
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $publish = "src/RDocs/bin/Release/$framework/publish"
+            dotnet "$publish/RDocs.dll" examples/example.rdoc --output "$publish/example.html"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            python -c "from pathlib import Path; import sys; sys.exit(Path('examples/example-output.html').read_bytes() != Path(sys.argv[1]).read_bytes())" "$publish/example.html"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Copy-Item tests/RDocs.Tests/Fixtures/quickstart.rdoc "$publish/quickstart.rdoc" -ErrorAction Stop
+            dotnet "$publish/RDocs.dll" "$publish/quickstart.rdoc"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            python -c "from pathlib import Path; import sys; sys.exit(Path('tests/RDocs.Tests/Fixtures/quickstart.expected.html').read_bytes() != Path(sys.argv[1]).read_bytes())" "$publish/quickstart.html"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }

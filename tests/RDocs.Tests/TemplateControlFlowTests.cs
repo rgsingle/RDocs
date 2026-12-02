@@ -73,7 +73,7 @@ public sealed class TemplateControlFlowTests
             var error = Assert.ThrowsExactly<RDocsFormatException>(() => new TemplateParser().Parse(input, path));
             Assert.AreEqual(path, error.SourcePath);
             Assert.AreEqual(1, error.Line);
-            Assert.IsGreaterThan(0, error.Column.GetValueOrDefault());
+            Assert.IsTrue(error.Column.GetValueOrDefault() > 0);
         }
     }
 

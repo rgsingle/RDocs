@@ -4,7 +4,7 @@
 
 <img src="assets/icon.png" alt="RDocs project icon" width="96">
 
-RDocs is a standalone .NET 10 command-line documentation generator. It combines
+RDocs is a standalone .NET command-line documentation generator. It combines
 a YAML-style header and raw text with referenced HTML templates. The header
 includes a reserved `%INCLUDE:` extension.
 
@@ -42,10 +42,11 @@ or a compatible newer SDK, then run:
 dotnet build RDocs.sln
 ```
 
-The application targets `net10.0` and has no NuGet package dependencies.
+The application targets `net6.0`, `net8.0`, and `net10.0` and has no NuGet package dependencies.
 The MSTest project has test-only NuGet dependencies.
-RDocs is distributed as a portable framework-dependent application and
-requires the .NET 10 runtime on the user's machine. See
+RDocs is distributed as a portable framework-dependent application and requires
+the corresponding .NET runtime on the user's machine. .NET 6 is out of support
+and no longer receives security updates; use a supported runtime when possible. See
 [distribution](docs/distribution.md) for the publish command and run examples.
 
 ## First document
@@ -93,10 +94,10 @@ See [HTMLKit](templates/HTMLKit/README.md) for additional components.
 Generate the complete standalone example page from the repository root with:
 
 ```shell
-dotnet run --project src/RDocs -- examples/example.rdoc -o example.html
+dotnet run --project src/RDocs --framework net10.0 -- examples/example.rdoc -o example.html
 ```
 
-For a two-page build, run `dotnet run --project src/RDocs -- build examples/site.yaml`.
+For a two-page build, run `dotnet run --project src/RDocs --framework net10.0 -- build examples/site.yaml`.
 It writes `examples/index.html` and `examples/authoring.html`.
 
 Run functional unit tests with `dotnet test RDocs.sln`.
