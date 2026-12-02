@@ -14,8 +14,8 @@ public sealed class DocumentGeneratorTests
         string inputTemplate = FixturePaths.Get("render", "bundle.html");
         byte[] sourceBefore = File.ReadAllBytes(input);
         byte[] templateBefore = File.ReadAllBytes(inputTemplate);
-        Assert.ThrowsExactly<RDocsFormatException>(() => DocumentGenerator.Generate(input, input));
-        Assert.ThrowsExactly<RDocsFormatException>(() => DocumentGenerator.Generate(input, inputTemplate));
+        Assert.ThrowsExactly<RDocsFormatException>(() => new DocumentGenerator().Generate(input, input));
+        Assert.ThrowsExactly<RDocsFormatException>(() => new DocumentGenerator().Generate(input, inputTemplate));
         CollectionAssert.AreEqual(sourceBefore, File.ReadAllBytes(input));
         CollectionAssert.AreEqual(templateBefore, File.ReadAllBytes(inputTemplate));
     }
@@ -40,8 +40,8 @@ public sealed class DocumentGeneratorTests
                 Assert.Inconclusive($"Symbolic links are unavailable on this platform: {ex.Message}");
             }
 
-            Assert.ThrowsExactly<RDocsFormatException>(() => DocumentGenerator.Generate(sourceAlias, source));
-            Assert.ThrowsExactly<RDocsFormatException>(() => DocumentGenerator.Generate(source, outputAlias));
+            Assert.ThrowsExactly<RDocsFormatException>(() => new DocumentGenerator().Generate(sourceAlias, source));
+            Assert.ThrowsExactly<RDocsFormatException>(() => new DocumentGenerator().Generate(source, outputAlias));
             CollectionAssert.AreEqual(sourceBefore, File.ReadAllBytes(source));
         }
         finally
@@ -60,7 +60,7 @@ public sealed class DocumentGeneratorTests
         var fileSystem = new RecordingFileSystem();
         try
         {
-            DocumentGenerator.Generate(input, target, fileSystem);
+            new DocumentGenerator(fileSystem).Generate(input, target);
             Assert.HasCount(2, fileSystem.ReadPaths);
             Assert.AreEqual(1, fileSystem.MoveCount);
             CollectionAssert.AreEqual(
@@ -82,7 +82,7 @@ public sealed class DocumentGeneratorTests
         var fileSystem = new CreateFailureFileSystem();
         try
         {
-            var error = Assert.ThrowsExactly<IOException>(() => DocumentGenerator.Generate(input, target, fileSystem));
+            var error = Assert.ThrowsExactly<IOException>(() => new DocumentGenerator(fileSystem).Generate(input, target));
             Assert.IsInstanceOfType<IOException>(error.InnerException);
             StringAssert.Contains(error.Message, "Simulated temporary file collision.");
             StringAssert.Contains(error.Message, target);

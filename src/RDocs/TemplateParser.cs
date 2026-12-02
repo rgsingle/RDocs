@@ -13,7 +13,7 @@ public sealed record TemplateToken(
     TemplateTokenKind Kind, string Value, IReadOnlyList<ImportArgument>? Arguments, SourceLocation Location);
 
 /// <summary>Parses template syntax without evaluating it.</summary>
-public static class TemplateParser
+public sealed class TemplateParser
 {
     private static readonly Regex ImportPattern = new(
         @"\AIMPORT\s+(?<name>[^\s{}%]+)(?:\s+WITH\s+(?<args>.+))?\z",
@@ -28,11 +28,11 @@ public static class TemplateParser
     private static readonly Regex RangePattern = new(@"\A-?[0-9]+\.\.-?[0-9]+\z", RegexOptions.CultureInvariant);
 
     /// <summary>Parses a body into source-located tokens and validates block nesting.</summary>
-    public static IReadOnlyList<TemplateToken> Parse(string content, string? sourcePath = null, SourceLocation? start = null) =>
+    public IReadOnlyList<TemplateToken> Parse(string content, string? sourcePath = null, SourceLocation? start = null) =>
         ParseProgram(content, sourcePath, start).Tokens;
 
     /// <summary>Parses tokens and their nested program once for evaluation.</summary>
-    internal static (IReadOnlyList<TemplateToken> Tokens, IReadOnlyList<TemplateNode> Nodes) ParseProgram(
+    internal (IReadOnlyList<TemplateToken> Tokens, IReadOnlyList<TemplateNode> Nodes) ParseProgram(
         string content, string? sourcePath, SourceLocation? start)
     {
         var tokens = new List<TemplateToken>();

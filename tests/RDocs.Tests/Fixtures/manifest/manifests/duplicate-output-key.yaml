@@ -1,0 +1,4 @@
+documents:
+  - source: first.rdoc
+    output: first.html
+    output: second.html

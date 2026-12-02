@@ -9,8 +9,9 @@ internal static class ManifestBuilder
     internal static int Build(string manifestPath, TextWriter error)
     {
         IFileSystem fileSystem = PhysicalFileSystem.Instance;
+        var generator = new DocumentGenerator(fileSystem);
         string manifest = Path.GetFullPath(manifestPath);
-        IReadOnlyList<BuildEntry> entries = BuildManifest.Read(manifest);
+        IReadOnlyList<BuildEntry> entries = new BuildManifest().Read(manifest);
         StringComparer comparer = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
             ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         var sources = new HashSet<string>(comparer);
@@ -35,7 +36,7 @@ internal static class ManifestBuilder
         {
             try
             {
-                PreparedDocument document = DocumentGenerator.Prepare(entry.Source, fileSystem);
+                PreparedDocument document = generator.Prepare(entry.Source);
                 prepared.Add((entry, document));
                 foreach (string path in document.IncludedPaths)
                     protectedPaths.Add(fileSystem.ResolveSymbolicLinks(path));
@@ -52,7 +53,7 @@ internal static class ManifestBuilder
 
         foreach ((BuildEntry entry, PreparedDocument document) in prepared)
         {
-            try { DocumentGenerator.Write(document, entry.Output, fileSystem); }
+            try { generator.Write(document, entry.Output); }
             catch (Exception ex) when (IsProcessingError(ex))
             {
                 error.WriteLine($"RDocs: {entry.Source}: {ex.Message}");

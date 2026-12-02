@@ -1,0 +1,5 @@
+documents:
+  - source: ../first-invalid.rdoc
+    output: ../generated/rendering-failure/first.html
+  - source: ../second.rdoc
+    output: ../generated/rendering-failure/second.html

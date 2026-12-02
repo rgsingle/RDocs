@@ -7,22 +7,29 @@ public sealed record Template(string Name, string Path, string Content, SourceLo
     IReadOnlyDictionary<string, MetadataValue>? Defaults = null);
 
 /// <summary>Resolves and reads templates relative to the declaring document.</summary>
-public static class TemplateResolver
+public sealed class TemplateResolver
 {
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
+    private readonly IFileSystem fileSystem;
+    private readonly DocumentReader reader;
+
+    /// <summary>Creates a resolver using the physical file system.</summary>
+    public TemplateResolver() : this(PhysicalFileSystem.Instance) { }
+
+    /// <summary>Creates a resolver using the supplied file-system boundary.</summary>
+    internal TemplateResolver(IFileSystem fileSystem)
+    {
+        this.fileSystem = fileSystem ?? throw new ArgumentNullException(nameof(fileSystem));
+        reader = new DocumentReader(fileSystem, new YamlParser());
+    }
 
     /// <summary>Loads included files and registers their named definitions.</summary>
-    public static IReadOnlyDictionary<string, Template> Resolve(string documentPath, Document document) =>
-        Resolve(documentPath, document, PhysicalFileSystem.Instance);
-
-    /// <summary>Loads included files through the supplied file-system boundary.</summary>
-    internal static IReadOnlyDictionary<string, Template> Resolve(
-        string documentPath, Document document, IFileSystem fileSystem) =>
-        Resolve(documentPath, document, fileSystem, out _);
+    public IReadOnlyDictionary<string, Template> Resolve(string documentPath, Document document) =>
+        Resolve(documentPath, document, out _);
 
     /// <summary>Resolves definitions and records every included file for output protection.</summary>
-    internal static IReadOnlyDictionary<string, Template> Resolve(
-        string documentPath, Document document, IFileSystem fileSystem, out IReadOnlyList<string> includedPaths)
+    internal IReadOnlyDictionary<string, Template> Resolve(
+        string documentPath, Document document, out IReadOnlyList<string> includedPaths)
     {
         ArgumentException.ThrowIfNullOrEmpty(documentPath);
         ArgumentNullException.ThrowIfNull(document);
@@ -31,13 +38,13 @@ public static class TemplateResolver
         var paths = new List<string>();
         var active = new HashSet<string>(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
             ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
-        ResolveIncludes(Path.GetFullPath(documentPath), document, fileSystem, templates, paths, active);
+        ResolveIncludes(Path.GetFullPath(documentPath), document, templates, paths, active);
         includedPaths = paths;
         return templates;
     }
 
     /// <summary>Resolves includes relative to each declaring document and detects include cycles.</summary>
-    private static void ResolveIncludes(string documentPath, Document document, IFileSystem fileSystem,
+    private void ResolveIncludes(string documentPath, Document document,
         Dictionary<string, Template> templates, List<string> paths, HashSet<string> active)
     {
         string canonicalPath = fileSystem.ResolveSymbolicLinks(documentPath);
@@ -81,8 +88,8 @@ public static class TemplateResolver
             paths.Add(path);
             if (isDocument)
             {
-                Document included = DocumentReader.Parse(content, path);
-                ResolveIncludes(path, included, fileSystem, templates, paths, active);
+                Document included = reader.Parse(content, path);
+                ResolveIncludes(path, included, templates, paths, active);
                 ReadDefinitions(path, included.Body, templates, included.Metadata, included.BodyLocation,
                     included.Includes.Count > 0);
             }

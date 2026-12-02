@@ -11,8 +11,8 @@ public sealed class TemplateResolverTests
     public void ResolveUsesDocumentDirectoryAndCaseSensitiveDefinitions()
     {
         string doc = FixturePaths.Get("resolver", "docs", "example.rdoc");
-        Document document = DocumentReader.Read(doc);
-        var templates = TemplateResolver.Resolve(doc, document);
+        Document document = new DocumentReader().Read(doc);
+        var templates = new TemplateResolver().Resolve(doc, document);
         Assert.HasCount(2, templates);
         Assert.AreEqual("Title", templates["Title"].Name);
         Assert.AreEqual("first", templates["Title"].Content);
@@ -26,7 +26,7 @@ public sealed class TemplateResolverTests
     {
         string path = FixturePaths.Get("resolver", "multiple.html");
         var document = new Document(new Dictionary<string, MetadataValue>(), new[] { "multiple.html" }, "");
-        var templates = TemplateResolver.Resolve(FixturePaths.Get("resolver", "a.rdoc"), document);
+        var templates = new TemplateResolver().Resolve(FixturePaths.Get("resolver", "a.rdoc"), document);
         Assert.HasCount(2, templates);
         Assert.AreEqual("Hi {{ name }} {# {% ENDDEFINE %} #}{% IMPORT nested %}", templates["hello"].Content);
         Assert.AreEqual("Bye", templates["goodbye"].Content);
@@ -50,8 +50,8 @@ public sealed class TemplateResolverTests
             "../templates/HTMLKit/link.rdoc", "../templates/HTMLKit/list.rdoc",
             "../templates/HTMLKit/navigation.rdoc", "../templates/HTMLKit/table.rdoc"
         }, "");
-        var bundled = TemplateResolver.Resolve(documentPath, bundle);
-        var individual = TemplateResolver.Resolve(documentPath, components);
+        var bundled = new TemplateResolver().Resolve(documentPath, bundle);
+        var individual = new TemplateResolver().Resolve(documentPath, components);
         CollectionAssert.AreEquivalent(individual.Keys.ToArray(), bundled.Keys.ToArray());
         foreach (var entry in individual)
         {
@@ -65,7 +65,7 @@ public sealed class TemplateResolverTests
     {
         string path = FixturePaths.Get("render", "starter-duplicate.rdoc");
         var error = Assert.ThrowsExactly<RDocsFormatException>(() =>
-            TemplateResolver.Resolve(path, DocumentReader.Read(path)));
+            new TemplateResolver().Resolve(path, new DocumentReader().Read(path)));
         StringAssert.Contains(error.Message, "section");
         Assert.AreEqual(FixturePaths.Get("templates", "HTMLKit", "section.rdoc"), error.SourcePath);
     }
@@ -78,7 +78,7 @@ public sealed class TemplateResolverTests
     public void ResolveRejectsRootedPaths(string path)
     {
         var document = new Document(new Dictionary<string, MetadataValue>(), new[] { path }, "");
-        var error = Assert.ThrowsExactly<RDocsFormatException>(() => TemplateResolver.Resolve(FixturePaths.Get("resolver", "a.rdoc"), document));
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() => new TemplateResolver().Resolve(FixturePaths.Get("resolver", "a.rdoc"), document));
         Assert.AreEqual(FixturePaths.Get("resolver", "a.rdoc"), error.SourcePath);
     }
 
@@ -87,12 +87,12 @@ public sealed class TemplateResolverTests
     public void ResolveRejectsDuplicateDefinitionsAndMissingFiles()
     {
         var duplicate = new Document(new Dictionary<string, MetadataValue>(), new[] { "one/same.html", "two/same.html" }, "");
-        var error = Assert.ThrowsExactly<RDocsFormatException>(() => TemplateResolver.Resolve(FixturePaths.Get("resolver", "a.rdoc"), duplicate));
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() => new TemplateResolver().Resolve(FixturePaths.Get("resolver", "a.rdoc"), duplicate));
         Assert.AreEqual(FixturePaths.Get("resolver", "two", "same.html"), error.SourcePath);
         Assert.AreEqual(1, error.Line);
         Assert.AreEqual(1, error.Column);
         var missing = new Document(new Dictionary<string, MetadataValue>(), new[] { "missing.html" }, "");
-        var missingError = Assert.ThrowsExactly<RDocsFormatException>(() => TemplateResolver.Resolve(FixturePaths.Get("resolver", "a.rdoc"), missing));
+        var missingError = Assert.ThrowsExactly<RDocsFormatException>(() => new TemplateResolver().Resolve(FixturePaths.Get("resolver", "a.rdoc"), missing));
         Assert.IsInstanceOfType<FileNotFoundException>(missingError.InnerException);
     }
 
@@ -101,10 +101,10 @@ public sealed class TemplateResolverTests
     public void ResolveReportsUnreadableIncludeWithSourceAndCause()
     {
         string path = FixturePaths.Get("cli", "missing-include.rdoc");
-        Document document = DocumentReader.Read(path);
+        Document document = new DocumentReader().Read(path);
         var cause = new UnauthorizedAccessException("Access denied by test.");
         var fileSystem = new InvalidTemplateFileSystem(Array.Empty<byte>(), cause);
-        var error = Assert.ThrowsExactly<RDocsFormatException>(() => TemplateResolver.Resolve(path, document, fileSystem));
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() => new TemplateResolver(fileSystem).Resolve(path, document));
         Assert.AreEqual(path, error.SourcePath);
         Assert.AreEqual(2, error.Line);
         Assert.AreEqual(5, error.Column);
@@ -119,9 +119,9 @@ public sealed class TemplateResolverTests
     {
         string path = FixturePaths.Get("resolver", "a.rdoc");
         var upper = new Document(new Dictionary<string, MetadataValue>(), new[] { "upper.HTML" }, "");
-        Assert.AreEqual("text", TemplateResolver.Resolve(path, upper)["upper"].Content);
+        Assert.AreEqual("text", new TemplateResolver().Resolve(path, upper)["upper"].Content);
         var other = new Document(new Dictionary<string, MetadataValue>(), new[] { "wrong-extension.txt" }, "");
-        var error = Assert.ThrowsExactly<RDocsFormatException>(() => TemplateResolver.Resolve(path, other));
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() => new TemplateResolver().Resolve(path, other));
         StringAssert.Contains(error.Message, ".html extension");
     }
 
@@ -135,7 +135,7 @@ public sealed class TemplateResolverTests
         string templatePath = Path.Combine(Path.GetDirectoryName(documentPath)!, "invalid.html");
 
         var error = Assert.ThrowsExactly<RDocsFormatException>(() =>
-            TemplateResolver.Resolve(documentPath, document, fileSystem));
+            new TemplateResolver(fileSystem).Resolve(documentPath, document));
 
         Assert.AreEqual(Path.GetFullPath(templatePath), error.SourcePath);
         StringAssert.Contains(error.Message, "not valid UTF-8");
@@ -157,7 +157,7 @@ public sealed class TemplateResolverTests
     public void ResolveRejectsMalformedDefinitions(string filename)
     {
         var document = new Document(new Dictionary<string, MetadataValue>(), new[] { filename }, "");
-        var error = Assert.ThrowsExactly<RDocsFormatException>(() => TemplateResolver.Resolve(FixturePaths.Get("resolver", "bad", "a.rdoc"), document));
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() => new TemplateResolver().Resolve(FixturePaths.Get("resolver", "bad", "a.rdoc"), document));
         Assert.AreEqual(FixturePaths.Get("resolver", "bad", filename), error.SourcePath);
         Assert.IsGreaterThan(0, error.Line.GetValueOrDefault());
         Assert.IsGreaterThan(0, error.Column.GetValueOrDefault());

@@ -10,7 +10,7 @@ public sealed class DocumentReaderTests
     [TestMethod]
     public void ParsePreservesBodyAndDistinguishesMetadataValues()
     {
-        Document document = DocumentReader.Read(FixturePaths.Get("headers", "valid.rdoc"));
+        Document document = new DocumentReader().Read(FixturePaths.Get("headers", "valid.rdoc"));
         Assert.AreEqual(FixturePaths.Get("headers", "valid.rdoc"), document.SourcePath);
         Assert.AreEqual("body\r\n---\n", document.Body);
         Assert.IsFalse(document.Metadata["title"].IsSequence);
@@ -42,7 +42,7 @@ public sealed class DocumentReaderTests
     [DataRow("tab-indent-comment.rdoc")]
     public void ParseRejectsInvalidHeaders(string filename)
     {
-        var exception = Assert.ThrowsExactly<RDocsFormatException>(() => DocumentReader.Read(FixturePaths.Get("headers", filename)));
+        var exception = Assert.ThrowsExactly<RDocsFormatException>(() => new DocumentReader().Read(FixturePaths.Get("headers", filename)));
         Assert.AreEqual(FixturePaths.Get("headers", filename), exception.SourcePath);
         Assert.IsGreaterThan(0, exception.Line.GetValueOrDefault());
         Assert.IsGreaterThan(0, exception.Column.GetValueOrDefault());
@@ -52,8 +52,8 @@ public sealed class DocumentReaderTests
     [TestMethod]
     public void ReadAcceptsUtf8BomAndRejectsInvalidUtf8()
     {
-        Assert.AreEqual("body\r\n", DocumentReader.Read(FixturePaths.Get("headers", "utf8-bom.rdoc")).Body);
-        var error = Assert.ThrowsExactly<RDocsFormatException>(() => DocumentReader.Read(FixturePaths.Get("invalid-utf8.bin")));
+        Assert.AreEqual("body\r\n", new DocumentReader().Read(FixturePaths.Get("headers", "utf8-bom.rdoc")).Body);
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() => new DocumentReader().Read(FixturePaths.Get("invalid-utf8.bin")));
         Assert.AreEqual(FixturePaths.Get("invalid-utf8.bin"), error.SourcePath);
     }
 
@@ -61,8 +61,8 @@ public sealed class DocumentReaderTests
     [TestMethod]
     public void ParseAcceptsEmptyHeaderAndEmptyQuotedString()
     {
-        Assert.AreEqual("", DocumentReader.Read(FixturePaths.Get("headers", "empty-header.rdoc")).Body);
-        Assert.AreEqual("", DocumentReader.Read(FixturePaths.Get("headers", "empty-scalar.rdoc")).Metadata["title"].Values[0]);
+        Assert.AreEqual("", new DocumentReader().Read(FixturePaths.Get("headers", "empty-header.rdoc")).Body);
+        Assert.AreEqual("", new DocumentReader().Read(FixturePaths.Get("headers", "empty-scalar.rdoc")).Metadata["title"].Values[0]);
     }
 
     /// <summary>Reports the precise location of a malformed header entry.</summary>
@@ -70,7 +70,7 @@ public sealed class DocumentReaderTests
     public void HeaderErrorsIdentifyTheirSourceLocation()
     {
         string path = FixturePaths.Get("headers", "empty-include.rdoc");
-        var error = Assert.ThrowsExactly<RDocsFormatException>(() => DocumentReader.Read(path));
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() => new DocumentReader().Read(path));
         Assert.AreEqual(path, error.SourcePath);
         Assert.AreEqual(1, error.Line);
         Assert.AreEqual(1, error.Column);

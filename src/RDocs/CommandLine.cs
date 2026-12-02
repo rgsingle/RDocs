@@ -86,7 +86,7 @@ public static class CommandLine
         try
         {
             CommandLinePaths paths = ResolvePaths(input, outputPath);
-            DocumentGenerator.Generate(paths.InputPath, paths.OutputPath);
+            new DocumentGenerator().Generate(paths.InputPath, paths.OutputPath);
             return 0;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or RDocsFormatException or UnauthorizedAccessException or

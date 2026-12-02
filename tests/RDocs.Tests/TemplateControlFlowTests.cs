@@ -24,13 +24,13 @@ public sealed class TemplateControlFlowTests
     public void RenderNestedControlFlow()
     {
         string path = FixturePaths.Get("render", "control-flow.rdoc");
-        Document document = DocumentReader.Read(path);
-        IReadOnlyList<TemplateToken> tokens = TemplateParser.Parse(document.Body, path, document.BodyLocation);
+        Document document = new DocumentReader().Read(path);
+        IReadOnlyList<TemplateToken> tokens = new TemplateParser().Parse(document.Body, path, document.BodyLocation);
         var program = new TemplateProgramParser(tokens, path).Parse();
         Assert.AreEqual(TemplateTokenKind.If, program[0].Token.Kind);
         Assert.HasCount(4, program[0].Branches!);
         Assert.AreEqual(File.ReadAllText(FixturePaths.Get("render", "control-flow.expected.html")),
-            TemplateRenderer.Render(document, TemplateResolver.Resolve(path, document)));
+            new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document)));
     }
 
     /// <summary>Checks false empty values, nested shadowing and restoration after loops.</summary>
@@ -48,7 +48,7 @@ public sealed class TemplateControlFlowTests
         };
         var document = new Document(context, Array.Empty<string>(), File.ReadAllText(path), path);
         Assert.AreEqual(File.ReadAllText(FixturePaths.Get("render", "control-scopes.expected.txt")),
-            TemplateRenderer.Render(document, new Dictionary<string, Template>()));
+            new TemplateRenderer().Render(document, new Dictionary<string, Template>()));
     }
 
     /// <summary>Evaluates only selected branches and supports boundary range values.</summary>
@@ -58,9 +58,9 @@ public sealed class TemplateControlFlowTests
     public void RenderLazyBranches(string input, string expected)
     {
         string path = FixturePaths.Get("render", input);
-        Document document = DocumentReader.Read(path);
+        Document document = new DocumentReader().Read(path);
         Assert.AreEqual(File.ReadAllText(FixturePaths.Get("render", expected)),
-            TemplateRenderer.Render(document, TemplateResolver.Resolve(path, document)));
+            new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document)));
     }
 
     /// <summary>Rejects malformed and mismatched blocks at a source location.</summary>
@@ -70,7 +70,7 @@ public sealed class TemplateControlFlowTests
         string path = FixturePaths.Get("parser", "control-errors.txt");
         foreach (string input in File.ReadAllLines(path))
         {
-            var error = Assert.ThrowsExactly<RDocsFormatException>(() => TemplateParser.Parse(input, path));
+            var error = Assert.ThrowsExactly<RDocsFormatException>(() => new TemplateParser().Parse(input, path));
             Assert.AreEqual(path, error.SourcePath);
             Assert.AreEqual(1, error.Line);
             Assert.IsGreaterThan(0, error.Column.GetValueOrDefault());
@@ -89,7 +89,7 @@ public sealed class TemplateControlFlowTests
             var context = new Dictionary<string, MetadataValue> { ["scalar"] = new(false, new[] { "x" }) };
             var document = new Document(context, Array.Empty<string>(), inputs[i], path);
             var error = Assert.ThrowsExactly<RDocsFormatException>(() =>
-                TemplateRenderer.Render(document, new Dictionary<string, Template>()));
+                new TemplateRenderer().Render(document, new Dictionary<string, Template>()));
             StringAssert.Contains(error.Message, messages[i]);
             Assert.AreEqual(path, error.SourcePath);
             Assert.AreEqual(1, error.Line);
@@ -103,8 +103,8 @@ public sealed class TemplateControlFlowTests
     public void RenderKitControlComponents(string filename)
     {
         string path = FixturePaths.Get("render", filename);
-        Document document = DocumentReader.Read(path);
+        Document document = new DocumentReader().Read(path);
         Assert.AreEqual(File.ReadAllText(FixturePaths.Get("render", "kit-control.expected.html")),
-            TemplateRenderer.Render(document, TemplateResolver.Resolve(path, document)));
+            new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document)));
     }
 }
