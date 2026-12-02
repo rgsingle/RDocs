@@ -32,35 +32,66 @@
 {% DEFINE styles %}<style>
     :root {
       color-scheme: light;
-      font-family: system-ui, sans-serif;
-      line-height: 1.6;
-      color: #17212b;
-      background: #f5f7fa;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      line-height: 1.65;
+      color: #202b3c;
+      background: #edf2f8;
     }
-    body { margin: 0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: clamp(1rem, 3vw, 2.5rem); }
     .rdoc-page {
-      box-sizing: border-box;
-      max-width: 52rem;
-      min-height: 100vh;
+      max-width: 64rem;
+      min-height: calc(100vh - 5rem);
       margin: 0 auto;
-      padding: 2rem clamp(1rem, 4vw, 3rem);
+      padding: clamp(1.5rem, 5vw, 4rem);
       background: #fff;
+      border: 1px solid #dce5ef;
+      border-radius: 1rem;
+      box-shadow: 0 1rem 3rem rgba(31, 52, 81, .08);
+      overflow-wrap: anywhere;
     }
-    .rdoc-title { border-bottom: 1px solid #c9d2dc; margin-bottom: 2rem; }
-    .rdoc-title h1 { line-height: 1.2; }
-    .rdoc-title p { color: #405366; }
-    .rdoc-section, .rdoc-note, .rdoc-code { margin: 1.5rem 0; }
+    h1, h2, h3 { color: #14243c; line-height: 1.2; }
+    h2 { font-size: 1.45rem; }
+    a { color: #1857a4; text-underline-offset: .16em; }
+    a:hover { color: #103f79; }
+    a:focus-visible { outline: 3px solid #b05b00; outline-offset: 3px; }
+    .rdoc-title { border-bottom: 1px solid #dce5ef; padding-bottom: 1.5rem; margin-bottom: 2rem; }
+    .rdoc-title h1 { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.035em; margin: 0 0 .5rem; }
+    .rdoc-title p { color: #4a5d75; font-size: 1.1rem; margin: 0; }
+    .rdoc-section, .rdoc-note, .rdoc-code { margin: 1.75rem 0; }
+    .rdoc-section h2 { margin-bottom: .5rem; }
+    .rdoc-section p { margin-top: 0; }
     .rdoc-note {
-      border-left: 0.3rem solid #315c86;
-      padding: 0.75rem 1rem;
-      background: #edf4fb;
+      border: 1px solid #c7dff5;
+      border-left: .3rem solid #2164a8;
+      border-radius: .5rem;
+      padding: 1rem 1.25rem;
+      background: #eff7ff;
     }
-    .rdoc-note p, .rdoc-code p { margin: 0 0 0.5rem; }
+    .rdoc-note p, .rdoc-code p { margin: 0 0 .5rem; }
     .rdoc-note p:last-child { margin-bottom: 0; }
     .rdoc-code pre {
       overflow-x: auto;
-      padding: 1rem;
-      background: #eef1f4;
+      padding: 1.25rem;
+      border-radius: .6rem;
+      background: #17263d;
+      color: #f1f6fc;
+      line-height: 1.5;
+      overflow-wrap: normal;
+    }
+    code { font-family: ui-monospace, Consolas, monospace; }
+    nav { padding: .8rem 1rem; border: 1px solid #dce5ef; border-radius: .6rem; background: #f7faff; }
+    nav ul { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; list-style: none; padding: 0; margin: 0; }
+    nav a { font-weight: 600; }
+    li { margin: .25rem 0; }
+    table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; text-align: left; }
+    caption { font-weight: 700; text-align: left; margin-bottom: .5rem; }
+    th, td { padding: .7rem .85rem; border: 1px solid #dce5ef; vertical-align: top; }
+    th { background: #f1f6fc; color: #14243c; }
+    @media (max-width: 36rem) {
+      body { padding: 0; }
+      .rdoc-page { min-height: 100vh; border: 0; border-radius: 0; }
+      th, td { padding: .5rem; }
     }
   </style>{% ENDDEFINE %}
 

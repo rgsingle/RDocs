@@ -1,0 +1,11 @@
+%INCLUDE:
+  - ../templates/HTMLKit/page.html
+  - ../templates/HTMLKit/styles.html
+  - ../templates/HTMLKit/title_block.html
+  - ../templates/HTMLKit/section.html
+title: "A & B"
+summary: Standalone documentation
+heading: Overview
+text: "Use <templates> safely."
+---
+{% IMPORT page %}
