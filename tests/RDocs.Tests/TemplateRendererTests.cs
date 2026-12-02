@@ -54,6 +54,16 @@ public sealed class TemplateRendererTests
         Assert.IsFalse(result.Contains("{{", StringComparison.Ordinal));
     }
 
+    /// <summary>Allows a separate custom definition alongside the starter bundle.</summary>
+    [TestMethod]
+    public void RenderStarterBundleWithCustomTemplate()
+    {
+        string path = FixturePaths.Get("render", "starter-custom.rdoc");
+        Document document = DocumentReader.Read(path);
+        Assert.AreEqual(File.ReadAllText(FixturePaths.Get("render", "starter-custom.expected.html")),
+            TemplateRenderer.Render(document, TemplateResolver.Resolve(path, document)));
+    }
+
     /// <summary>Reports missing values, unknown imports, cycles, and non-scalar interpolation.</summary>
     [TestMethod]
     [DataRow("missing-variable.rdoc", "Missing variable 'missing'")]

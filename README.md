@@ -61,10 +61,7 @@ Save this UTF-8 text as `my-docs/index.rdoc`:
 
 ```text
 %INCLUDE:
-  - templates/HTMLKit/page.html
-  - templates/HTMLKit/styles.html
-  - templates/HTMLKit/title_block.html
-  - templates/HTMLKit/section.html
+  - templates/HTMLKit/starter.html
 title: Getting started
 summary: A short introduction.
 heading: Overview
