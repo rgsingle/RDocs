@@ -13,6 +13,8 @@ internal interface IFileSystem
     bool Exists(string path);
     /// <summary>Deletes a file.</summary>
     void Delete(string path);
+    /// <summary>Resolves existing symbolic links in a full path.</summary>
+    string ResolveSymbolicLinks(string path);
 }
 
 /// <summary>Provides the production implementation of document file operations.</summary>
@@ -39,4 +41,25 @@ internal sealed class PhysicalFileSystem : IFileSystem
 
     /// <summary>Deletes a file.</summary>
     public void Delete(string path) => File.Delete(path);
+
+    /// <summary>Resolves existing symbolic links in a full path.</summary>
+    public string ResolveSymbolicLinks(string path)
+    {
+        string fullPath = Path.GetFullPath(path);
+        string root = Path.GetPathRoot(fullPath)!;
+        string current = root;
+        string[] segments = fullPath[root.Length..].Split(
+            new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+            StringSplitOptions.RemoveEmptyEntries);
+        foreach (string segment in segments)
+        {
+            current = Path.Combine(current, segment);
+            FileSystemInfo entry = Directory.Exists(current)
+                ? new DirectoryInfo(current)
+                : new FileInfo(current);
+            if (entry.Exists && entry.ResolveLinkTarget(true) is FileSystemInfo target)
+                current = Path.GetFullPath(target.FullName);
+        }
+        return Path.GetFullPath(current);
+    }
 }

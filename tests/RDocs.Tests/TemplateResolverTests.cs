@@ -71,6 +71,22 @@ public sealed class TemplateResolverTests
         StringAssert.Contains(error.Message, ".html extension");
     }
 
+    /// <summary>Rejects included templates that are not valid UTF-8.</summary>
+    [TestMethod]
+    public void ResolveReportsInvalidUtf8Template()
+    {
+        string documentPath = FixturePaths.Get("resolver", "a.rdoc");
+        var document = new Document(new Dictionary<string, MetadataValue>(), new[] { "invalid.html" }, "");
+        var fileSystem = new InvalidTemplateFileSystem(File.ReadAllBytes(FixturePaths.Get("invalid-utf8.bin")));
+        string templatePath = Path.Combine(Path.GetDirectoryName(documentPath)!, "invalid.html");
+
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() =>
+            TemplateResolver.Resolve(documentPath, document, fileSystem));
+
+        Assert.AreEqual(Path.GetFullPath(templatePath), error.SourcePath);
+        StringAssert.Contains(error.Message, "not valid UTF-8");
+    }
+
     /// <summary>Rejects malformed definitions, duplicate names, and unscoped content.</summary>
     [TestMethod]
     [DataRow("duplicate.html")]
@@ -91,5 +107,29 @@ public sealed class TemplateResolverTests
         Assert.AreEqual(FixturePaths.Get("resolver", "bad", filename), error.SourcePath);
         Assert.IsGreaterThan(0, error.Line.GetValueOrDefault());
         Assert.IsGreaterThan(0, error.Column.GetValueOrDefault());
+    }
+
+    /// <summary>Supplies a checked-in binary fixture as invalid template content.</summary>
+    private sealed class InvalidTemplateFileSystem(byte[] content) : IFileSystem
+    {
+        private readonly IFileSystem physical = PhysicalFileSystem.Instance;
+
+        /// <summary>Returns the checked-in invalid UTF-8 bytes.</summary>
+        public byte[] ReadAllBytes(string path) => content;
+
+        /// <summary>Rejects unsupported output creation.</summary>
+        public Stream CreateNew(string path) => throw new NotSupportedException();
+
+        /// <summary>Rejects unsupported file moves.</summary>
+        public void Move(string source, string destination, bool overwrite) => throw new NotSupportedException();
+
+        /// <summary>Reports no output files.</summary>
+        public bool Exists(string path) => false;
+
+        /// <summary>Rejects unsupported deletion.</summary>
+        public void Delete(string path) => throw new NotSupportedException();
+
+        /// <summary>Resolves paths through the physical implementation.</summary>
+        public string ResolveSymbolicLinks(string path) => physical.ResolveSymbolicLinks(path);
     }
 }
