@@ -54,6 +54,18 @@ public sealed class TemplateRendererTests
         Assert.IsFalse(result.Contains("{{", StringComparison.Ordinal));
     }
 
+    /// <summary>Renders the styled page identically from the starter bundle and individual templates.</summary>
+    [TestMethod]
+    [DataRow("styled-bundle.rdoc")]
+    [DataRow("styled-individual.rdoc")]
+    public void RenderStyledHtmlKitPage(string filename)
+    {
+        string path = FixturePaths.Get("render", filename);
+        Document document = DocumentReader.Read(path);
+        Assert.AreEqual(File.ReadAllText(FixturePaths.Get("render", "styled.expected.html")),
+            TemplateRenderer.Render(document, TemplateResolver.Resolve(path, document)));
+    }
+
     /// <summary>Allows a separate custom definition alongside the starter bundle.</summary>
     [TestMethod]
     public void RenderStarterBundleWithCustomTemplate()

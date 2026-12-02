@@ -120,3 +120,153 @@ cannot insert HTML. Literal markup in the body and templates is emitted as
 authored, so use it only from trusted sources. There is no raw-interpolation
 switch. The header remains a limited YAML-style subset, not full YAML; see
 the [format notes](../../docs/format.md).
+
+## Component reference
+
+The snippets below are document-body imports. Their variables must be defined
+in the metadata header; see the complete, runnable
+[showcase](showcase.rdoc) for the values used in the screenshots. Generate it
+from the repository root with:
+
+```shell
+dotnet run --project src/RDocs -- templates/HTMLKit/showcase.rdoc -o showcase.html
+```
+
+The screenshots show the generated showcase rendered in a browser with the
+kit's inline CSS. Both the showcase and the
+[repository example](../../examples/example.rdoc) work offline after
+generation.
+
+### Starter bundle and page shells
+
+Include `starter.html` to use every definition, or include only the individual
+files and their dependencies. `page` produces a complete document containing
+one title block and one section:
+
+```text
+{% IMPORT page WITH title, summary, heading, text %}
+```
+
+For a custom composition, use `page_start` and `page_end` as a pair, with
+components or trusted literal markup between them:
+
+```text
+{% IMPORT page_start WITH title %}
+{% IMPORT title_block WITH title, summary %}
+{% IMPORT section WITH heading, text %}
+{% IMPORT page_end %}
+```
+
+Both shells import `styles`, which emits the inline stylesheet in the document
+head. Include `styles.html` with an individual shell, or import `styles`
+inside the `<head>` of a custom HTML shell. Its rules style ordinary links,
+lists, navigation and tables as well as `rdoc-*` components; adjust the
+stylesheet if your custom markup needs different styling. The screenshot
+shows the composed shell, not the shorter `page` preset.
+
+![A composed HTMLKit page with the inline stylesheet](screenshots/page.png)
+
+### Title block
+
+`title_block` emits the page's main heading and introduction. Use one per
+page, inside the page shell.
+
+```text
+{% IMPORT title_block WITH title, summary %}
+```
+
+![Title block with heading and introduction](screenshots/title.png)
+
+### Section
+
+`section` renders a second-level heading and text. Repeat it with aliases for
+multiple sections.
+
+```text
+{% IMPORT section WITH heading, text %}
+```
+
+![Section with heading and text](screenshots/section.png)
+
+### Note
+
+`note` renders a labeled complementary aside. Provide a useful, concise
+`label`; it is also the aside's accessible name.
+
+```text
+{% IMPORT note WITH note_label AS label, note_text AS text %}
+```
+
+![Labeled note](screenshots/note.png)
+
+### Code block
+
+`code_block` renders escaped code in a horizontally scrollable preformatted
+block, with a visible label.
+
+```text
+{% IMPORT code_block WITH code_label AS label, command AS code %}
+```
+
+![Labeled code block](screenshots/code.png)
+
+### Link
+
+`link` emits an anchor. Supply descriptive `text` and a trusted `href`, as
+HTML escaping does not validate URL schemes.
+
+```text
+{% IMPORT link WITH link_href AS href, link_text AS text %}
+```
+
+![Link inside the styled navigation](screenshots/navigation-link.png)
+
+### Navigation
+
+`navigation_start` and `navigation_end` enclose a labeled navigation list.
+Use literal list-item wrappers around link imports:
+
+```text
+{% IMPORT navigation_start WITH nav_label AS label %}
+<li>{% IMPORT link WITH link_href AS href, link_text AS text %}</li>
+{% IMPORT navigation_end %}
+```
+
+![Labeled navigation with a link](screenshots/navigation-link.png)
+
+### Lists
+
+Use the matching unordered or ordered start/end pair around `list_item`
+imports. Each item's `text` is escaped.
+
+```text
+{% IMPORT unordered_list_start %}
+{% IMPORT list_item WITH first_item AS text %}
+{% IMPORT unordered_list_end %}
+{% IMPORT ordered_list_start %}
+{% IMPORT list_item WITH second_item AS text %}
+{% IMPORT ordered_list_end %}
+```
+
+![Unordered and ordered lists](screenshots/lists.png)
+
+### Table
+
+`table_start` and `table_end` surround rows; each row uses
+`table_row_start` and `table_row_end`. Use column and row headers to identify
+the data cells, and provide a descriptive caption.
+
+```text
+{% IMPORT table_start WITH caption %}
+{% IMPORT table_row_start %}
+{% IMPORT table_column_header WITH column_one AS text %}
+{% IMPORT table_column_header WITH column_two AS text %}
+{% IMPORT table_row_end %}
+{% IMPORT table_row_start %}
+{% IMPORT table_row_header WITH row_label AS text %}
+{% IMPORT table_cell WITH cell_text AS text %}
+{% IMPORT table_row_end %}
+{% IMPORT table_end %}
+```
+
+![Captioned table with column and row headers](screenshots/table.png)
