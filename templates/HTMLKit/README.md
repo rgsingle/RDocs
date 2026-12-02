@@ -15,6 +15,10 @@ used by these files.
 | `section.html` | Text section with a second-level heading | `heading`, `text` |
 | `note.html` | Labeled, complementary note | `label`, `text` |
 | `code_block.html` | Labeled, preformatted text or code | `label`, `code` |
+| `link.html` | `link` inline link | `href`, `text` |
+| `list.html` | `unordered_list_start/end`, `ordered_list_start/end`, `list_item` | `list_item`: `text` |
+| `navigation.html` | `navigation_start/end` around a list of links | `navigation_start`: `label` |
+| `table.html` | `table_start/end`, `table_row_start/end`, `table_column_header`, `table_row_header`, `table_cell` | `table_start`: `caption`; headers and cells: `text` |
 
 `page.html` imports `styles`, `title_block`, and `section`; `page_start.html`
 imports `styles`. Include those dependencies alongside the templates you use.
@@ -23,7 +27,7 @@ imports use that case-sensitive declared name, not the file name. An included
 file may contain multiple definitions. The files contain no external
 stylesheets, scripts, fonts, or other assets.
 
-`starter.html` contains all eight definitions in the table; it loads the full
+`starter.html` contains all definitions in the table; it loads the full
 kit even when only one component is used. It is an alternative to including
 those individual files, not an additional dependency: including the bundle
 and any of those files together causes a duplicate-definition error. Custom
@@ -83,3 +87,36 @@ Variable names are case-sensitive. Interpolation is HTML-escaped, so component
 values are text, not raw HTML. Template comments use `{# ... #}` and are
 removed. A composed page should have one title block and use sections in a
 logical heading order.
+
+## Links, lists, tables, and navigation
+
+[The authoring example](../../examples/authoring.rdoc) is a complete page
+using the starter bundle. Run it from the repository root with
+`dotnet run --project src/RDocs -- examples/authoring.rdoc -o authoring.html`.
+The opening and closing components are paired explicitly: place list items
+inside a list, table cells inside rows, and rows inside a table. Navigation
+opens a labeled `nav` and an unordered list; write trusted `<li>` wrappers
+around imported links as in the example. `list_item` accepts text, not nested
+markup. Use literal trusted HTML for more complex items, tables, or inline
+prose, with imports where escaped metadata is needed.
+
+The link, list, navigation, and table files have no template dependencies.
+To reproduce the complete example without the bundle, include
+`page_start.html`, `styles.html`, `page_end.html`, `title_block.html`, `link.html`, `navigation.html`,
+`list.html`, and `table.html`; `page_start` requires `styles`. Do not include
+the bundle alongside any of these files.
+
+Use descriptive link text, a meaningful distinct navigation label, a caption
+that describes each table, and logical heading levels. Column and row headers
+use `scope="col"` and `scope="row"`; complex tables may need custom HTML and
+additional accessibility markup. The kit does not validate HTML nesting,
+URLs, or link destinations. HTML escaping prevents attribute breakout but
+does **not** make an unsafe URL scheme safe: supply trusted, appropriate URLs
+(for example relative paths, fragments, or HTTPS), not `javascript:` URLs.
+Verify relative links against the output page's location.
+
+Interpolated metadata is always escaped, including in links and cells; it
+cannot insert HTML. Literal markup in the body and templates is emitted as
+authored, so use it only from trusted sources. There is no raw-interpolation
+switch. The header remains a limited YAML-style subset, not full YAML; see
+the [format notes](../../docs/format.md).

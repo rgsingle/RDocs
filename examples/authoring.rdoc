@@ -1,0 +1,47 @@
+%INCLUDE:
+  - ../templates/HTMLKit/starter.html
+title: Authoring guide
+summary: A page with practical structures.
+nav_label: Page navigation
+overview_href: "#overview"
+overview_link: Overview
+steps_href: "#steps"
+steps_link: Steps
+first_step: Choose a document.
+second_step: Generate & review the page.
+table_caption: Supported inputs
+type_heading: Type
+description_heading: Description
+source_type: RDocs
+source_description: Header and raw body
+guide_href: https://example.com/guide?topic=docs&lang=en
+guide_text: Read the guide
+---
+{% IMPORT page_start WITH title %}
+{% IMPORT title_block WITH title, summary %}
+{% IMPORT navigation_start WITH nav_label AS label %}
+  <li>{% IMPORT link WITH overview_href AS href, overview_link AS text %}</li>
+  <li>{% IMPORT link WITH steps_href AS href, steps_link AS text %}</li>
+{% IMPORT navigation_end %}
+<section id="overview">
+  <h2>Overview</h2>
+  <p>This literal body markup is trusted. {% IMPORT link WITH guide_href AS href, guide_text AS text %}.</p>
+  {% IMPORT table_start WITH table_caption AS caption %}
+    {% IMPORT table_row_start %}
+      {% IMPORT table_column_header WITH type_heading AS text %}
+      {% IMPORT table_column_header WITH description_heading AS text %}
+    {% IMPORT table_row_end %}
+    {% IMPORT table_row_start %}
+      {% IMPORT table_row_header WITH source_type AS text %}
+      {% IMPORT table_cell WITH source_description AS text %}
+    {% IMPORT table_row_end %}
+  {% IMPORT table_end %}
+</section>
+<section id="steps">
+  <h2>Steps</h2>
+  {% IMPORT ordered_list_start %}
+    {% IMPORT list_item WITH first_step AS text %}
+    {% IMPORT list_item WITH second_step AS text %}
+  {% IMPORT ordered_list_end %}
+</section>
+{% IMPORT page_end %}

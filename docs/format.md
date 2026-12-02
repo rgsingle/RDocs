@@ -69,6 +69,8 @@ and import cycles are errors. Repeated non-cyclic imports are allowed.
 metadata can be passed through imports but cannot be interpolated. Literal
 body markup is preserved, and `{# ... #}` comments are removed. Comments
 cannot nest, and unterminated comments or directives are errors.
+See the [HTMLKit authoring example](../examples/authoring.rdoc) for composing
+links, lists, navigation, and tables without treating metadata as markup.
 
 ## YAML subset
 
