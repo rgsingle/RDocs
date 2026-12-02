@@ -26,24 +26,28 @@ public static class TemplateResolver
         for (int i = 0; i < document.Includes.Count; i++)
         {
             string include = document.Includes[i];
+            SourceLocation? location = document.IncludeLocations is not null && i < document.IncludeLocations.Count
+                ? document.IncludeLocations[i] : null;
             if (string.IsNullOrWhiteSpace(include) || Path.IsPathRooted(include) ||
                 include.StartsWith('/') || include.StartsWith('\\') ||
                 (include.Length >= 2 && char.IsAsciiLetter(include[0]) && include[1] == ':'))
             {
-                SourceLocation? location = document.IncludeLocations is not null && i < document.IncludeLocations.Count
-                    ? document.IncludeLocations[i] : null;
                 throw new RDocsFormatException($"Include path must be relative: '{include}'.",
                     Path.GetFullPath(documentPath), location?.Line, location?.Column);
             }
             string path = Path.GetFullPath(include, directory);
             if (!string.Equals(Path.GetExtension(path), ".html", StringComparison.OrdinalIgnoreCase))
             {
-                SourceLocation? location = document.IncludeLocations is not null && i < document.IncludeLocations.Count
-                    ? document.IncludeLocations[i] : null;
                 throw new RDocsFormatException($"Template file must have an .html extension: '{include}'.",
                     Path.GetFullPath(documentPath), location?.Line, location?.Column);
             }
-            byte[] bytes = fileSystem.ReadAllBytes(path);
+            byte[] bytes;
+            try { bytes = fileSystem.ReadAllBytes(path); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new RDocsFormatException($"Cannot read included template '{include}' (resolved to '{path}'): {ex.Message}",
+                    Path.GetFullPath(documentPath), location?.Line, location?.Column, ex);
+            }
             string content;
             try { content = Utf8.GetString(bytes); }
             catch (DecoderFallbackException ex)

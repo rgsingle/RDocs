@@ -82,7 +82,10 @@ public sealed class DocumentGeneratorTests
         var fileSystem = new CreateFailureFileSystem();
         try
         {
-            Assert.ThrowsExactly<IOException>(() => DocumentGenerator.Generate(input, target, fileSystem));
+            var error = Assert.ThrowsExactly<IOException>(() => DocumentGenerator.Generate(input, target, fileSystem));
+            Assert.IsInstanceOfType<IOException>(error.InnerException);
+            StringAssert.Contains(error.Message, "Simulated temporary file collision.");
+            StringAssert.Contains(error.Message, target);
             Assert.AreEqual(0, fileSystem.DeleteCount);
         }
         finally
