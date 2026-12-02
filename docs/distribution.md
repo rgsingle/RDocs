@@ -1,20 +1,26 @@
 # Distribution
 
-RDocs is distributed as a portable, framework-dependent .NET 10 application.
-The published files do not include the .NET runtime; users need the .NET 10
-runtime installed, but do not need the SDK. No runtime identifier is required,
-so the published `RDocs.dll` can run on any supported operating system with
-that runtime.
+RDocs is distributed as a portable, framework-dependent application targeting
+.NET 6, 8, or 10. The published files do not include the .NET runtime; users
+need the runtime corresponding to the chosen target installed, but do not need
+the SDK. No runtime identifier is required, so the published `RDocs.dll` can
+run on any supported operating system with that runtime.
+
+.NET 6 reached end of support on November 12, 2024 and no longer receives
+security updates. Prefer a supported runtime; see the [.NET support policy](https://dotnet.microsoft.com/platform/support/policy/dotnet-core).
 
 Publish from the repository root with the checked-in profile:
 
 ```shell
-dotnet publish src/RDocs/RDocs.csproj --property:PublishProfile=FrameworkDependent
+dotnet publish src/RDocs/RDocs.csproj --property:PublishProfile=FrameworkDependent --framework net10.0
 ```
 
+Choose `--framework net6.0`, `--framework net8.0`, or `--framework net10.0`
+when publishing from the command line.
+
 The output is written to
-`src/RDocs/bin/Release/net10.0/publish/`. Distribute the contents of that
-directory, then invoke the CLI through `dotnet`:
+`src/RDocs/bin/Release/<framework>/publish/`. Distribute the contents of
+that directory, then invoke the CLI through `dotnet`:
 
 ```shell
 dotnet RDocs.dll --help

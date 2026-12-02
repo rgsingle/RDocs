@@ -193,7 +193,7 @@ public sealed class YamlParser
         string path = ParseScalar(value, line, manifest, column);
         if (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path) ||
             path.StartsWith('/') || path.StartsWith('\\') ||
-            (path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':'))
+            (path.Length >= 2 && (path[0] is >= 'A' and <= 'Z' or >= 'a' and <= 'z') && path[1] == ':'))
             throw new RDocsFormatException("Manifest paths must be nonempty and relative.", manifest, line, column);
         return Path.GetFullPath(path, directory);
     }

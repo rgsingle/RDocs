@@ -26,7 +26,7 @@ public sealed class YamlParserTests
             () => new YamlParser().ParseDocument(File.ReadAllText(path), path));
         Assert.AreEqual(path, error.SourcePath);
         Assert.AreEqual(1, error.Line);
-        Assert.IsGreaterThan(0, error.Column.GetValueOrDefault());
+        Assert.IsTrue(error.Column.GetValueOrDefault() > 0);
     }
 
     /// <summary>Resolves manifest entries relative to the manifest file.</summary>
@@ -50,5 +50,17 @@ public sealed class YamlParserTests
         Assert.ThrowsExactly<RDocsFormatException>(() => parser.ParseDocument(File.ReadAllText(invalid), invalid));
         Document document = parser.ParseDocument(File.ReadAllText(valid), valid);
         Assert.AreEqual("Example", document.Metadata["title"].Values[0]);
+    }
+
+    /// <summary>Rejects drive-qualified paths regardless of host platform.</summary>
+    [TestMethod]
+    [DataRow("C:page.rdoc")]
+    [DataRow("z:page.rdoc")]
+    public void ManifestRejectsDriveQualifiedPaths(string source)
+    {
+        string manifest = $"documents:\n  - source: {source}\n    output: page.html\n";
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() =>
+            new YamlParser().ParseManifest(manifest, FixturePaths.Get("manifest", "site.yaml")));
+        StringAssert.Contains(error.Message, "relative");
     }
 }

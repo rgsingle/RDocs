@@ -106,8 +106,8 @@ public sealed class TemplateRendererTests
             new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document)));
         StringAssert.Contains(error.Message, message);
         Assert.IsNotNull(error.SourcePath);
-        Assert.IsGreaterThan(0, error.Line.GetValueOrDefault());
-        Assert.IsGreaterThan(0, error.Column.GetValueOrDefault());
+        Assert.IsTrue(error.Line.GetValueOrDefault() > 0);
+        Assert.IsTrue(error.Column.GetValueOrDefault() > 0);
     }
 
     /// <summary>Reports an imported template's original file and position.</summary>
