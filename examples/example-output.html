@@ -2,11 +2,65 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Getting started</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Getting started with RDocs</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      line-height: 1.6;
+      color: #17212b;
+      background: #f5f7fa;
+    }
+    body { margin: 0; }
+    .rdoc-page {
+      box-sizing: border-box;
+      max-width: 52rem;
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 2rem clamp(1rem, 4vw, 3rem);
+      background: #fff;
+    }
+    .rdoc-title { border-bottom: 1px solid #c9d2dc; margin-bottom: 2rem; }
+    .rdoc-title h1 { line-height: 1.2; }
+    .rdoc-title p { color: #405366; }
+    .rdoc-section, .rdoc-note, .rdoc-code { margin: 1.5rem 0; }
+    .rdoc-note {
+      border-left: 0.3rem solid #315c86;
+      padding: 0.75rem 1rem;
+      background: #edf4fb;
+    }
+    .rdoc-note p, .rdoc-code p { margin: 0 0 0.5rem; }
+    .rdoc-note p:last-child { margin-bottom: 0; }
+    .rdoc-code pre {
+      overflow-x: auto;
+      padding: 1rem;
+      background: #eef1f4;
+    }
+  </style>
 </head>
 <body>
-  <h1>Getting started</h1>
-  <p>An introduction to RDocs.</p>
-  <p>This is an example RDocs document body.</p>
+  <main class="rdoc-page">
+    <header class="rdoc-title">
+      <h1>Getting started with RDocs</h1>
+      <p>A complete standalone page composed from reusable HTML templates.</p>
+    </header>
+    <section class="rdoc-section">
+      <h2>A small document generator</h2>
+      <p>RDocs combines document metadata, raw text, and named HTML templates.</p>
+    </section>
+    <aside class="rdoc-note" aria-label="Template note">
+      <p><strong>Template note</strong></p>
+      <p>Values are HTML-escaped, while authored page markup remains intact.</p>
+    </aside>
+    <section class="rdoc-section">
+      <h2>How this example is assembled</h2>
+      <p>The document imports page, title, section, note, and code components in order.</p>
+    </section>
+    <div class="rdoc-code">
+      <p><strong>Generate this page</strong></p>
+      <pre><code>dotnet run --project src/RDocs -- examples/example.rdoc -o example.html</code></pre>
+    </div>
+  </main>
 </body>
 </html>

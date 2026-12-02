@@ -81,6 +81,24 @@ public sealed class CommandLineTests
         finally { File.Delete(target); }
     }
 
+    /// <summary>Generates the checked-in full-page example exactly.</summary>
+    [TestMethod]
+    public void ExampleGeneratesCheckedInStandalonePage()
+    {
+        string input = FixturePaths.Get("examples", "example.rdoc");
+        string expected = FixturePaths.Get("examples", "example-output.html");
+        string target = Path.Combine(Path.GetTempPath(), $"rdocs-example-{Guid.NewGuid():N}.html");
+        try
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            Assert.AreEqual(0, CommandLine.Run(new[] { input, "--output", target }, output, error), error.ToString());
+            CollectionAssert.AreEqual(File.ReadAllBytes(expected), File.ReadAllBytes(target));
+            Assert.AreEqual("", error.ToString());
+        }
+        finally { File.Delete(target); }
+    }
+
     /// <summary>Leaves existing output untouched when rendering fails.</summary>
     [TestMethod]
     public void RenderingFailureDoesNotReplaceExistingOutput()

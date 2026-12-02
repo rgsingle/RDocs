@@ -33,7 +33,7 @@ dotnet build RDocs.sln
 The application targets `net10.0` and has no NuGet package dependencies.
 The MSTest project has test-only NuGet dependencies.
 
-Generate the example HTML fragment with:
+Generate the complete standalone example page from the repository root with:
 
 ```shell
 dotnet run --project src/RDocs -- examples/example.rdoc -o example.html
@@ -46,7 +46,7 @@ Run functional unit tests with `dotnet test RDocs.sln`.
 - `src/RDocs/` — parser, renderer, include resolver, and CLI.
 - `templates/HTMLKit/` — HTML site template library; other
   template types belong in separate sibling kit folders.
-- `examples/` — sample RDocs input and a static output illustration.
+- `examples/` — sample RDocs input and its generated HTML snapshot.
 - `docs/` — format and architecture notes.
 - `tests/` — MSTest project for behavioral tests.
 
