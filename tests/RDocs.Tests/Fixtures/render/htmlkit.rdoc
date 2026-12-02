@@ -1,8 +1,8 @@
 %INCLUDE:
-  - ../HTMLKit/page.html
-  - ../HTMLKit/styles.html
-  - ../HTMLKit/title_block.html
-  - ../HTMLKit/section.html
+  - ../templates/HTMLKit/page.html
+  - ../templates/HTMLKit/styles.html
+  - ../templates/HTMLKit/title_block.html
+  - ../templates/HTMLKit/section.html
 title: "A & B"
 summary: Welcome
 heading: Overview

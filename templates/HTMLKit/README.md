@@ -55,8 +55,9 @@ For a page with multiple components, include `page_start.html`,
 {% IMPORT page_end %}
 ```
 
-The second example is a body fragment; its header must declare the included
-files and the referenced values. Include paths are relative to the declaring
+The second example composes a complete page from the opening/closing shell and
+its selected components; its header must declare the included files and
+referenced values. Include paths are relative to the declaring
 `.rdoc` file; absolute paths are rejected. Imports without `WITH` receive the
 full context, while `WITH` passes the listed values and `AS` renames one.
 Variable names are case-sensitive. Interpolation is HTML-escaped, so component
