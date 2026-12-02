@@ -130,7 +130,7 @@ public static class DocumentReader
     }
 
     // Validate and decode a scalar in the supported YAML subset.
-    private static string ParseScalar(string value, int line, string? sourcePath, int column)
+    internal static string ParseScalar(string value, int line, string? sourcePath, int column)
     {
         value = value.Trim();
         if (value.Length == 0) throw Error(line, "empty value must be quoted", sourcePath, column);

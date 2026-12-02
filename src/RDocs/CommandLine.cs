@@ -8,7 +8,7 @@ public sealed record CommandLinePaths(string InputPath, string OutputPath);
 /// <summary>Parses command-line arguments and runs document generation.</summary>
 public static class CommandLine
 {
-    private const string Usage = "Usage: rdocs <input.rdoc> [-o|--output <path>] [--help]";
+    private const string Usage = "Usage: rdocs <input.rdoc> [-o|--output <path>] [--help]\n       rdocs build <manifest.yaml>";
     private const string Help = """
         Generate HTML from an RDocs document.
 
@@ -19,10 +19,13 @@ public static class CommandLine
           %INCLUDE paths are relative to the declaring .rdoc file; absolute
           include paths are not allowed. Parent-relative paths can leave the
           document's directory; there is no project-root boundary.
+          Build manifest source and output paths are relative to the manifest.
+          Build output directories must already exist.
 
         Examples:
           rdocs docs/index.rdoc
           rdocs docs/index.rdoc --output site/index.html
+          rdocs build examples/site.yaml
 
         Exit codes:
           0  Success or help
@@ -36,6 +39,17 @@ public static class CommandLine
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(error);
+
+        if (args.Length > 1 && args[0] == "build" && !args[1].StartsWith('-'))
+        {
+            if (args.Length != 2 || string.IsNullOrWhiteSpace(args[1])) return UsageError(error);
+            try { return ManifestBuilder.Build(args[1], error); }
+            catch (Exception ex) when (ManifestBuilder.IsProcessingError(ex))
+            {
+                error.WriteLine($"RDocs: {ex.Message}");
+                return 1;
+            }
+        }
 
         string? input = null;
         string? outputPath = null;

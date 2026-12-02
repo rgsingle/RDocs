@@ -2,6 +2,9 @@ using System.Text;
 
 namespace RDocs;
 
+/// <summary>A document and its resolved templates, ready for rendering.</summary>
+internal sealed record PreparedDocument(Document Document, IReadOnlyDictionary<string, Template> Templates);
+
 /// <summary>Generates an HTML output file from an RDocs document.</summary>
 public static class DocumentGenerator
 {
@@ -13,18 +16,31 @@ public static class DocumentGenerator
     internal static void Generate(string inputPath, string outputPath, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(fileSystem);
-        Document document = DocumentReader.Read(inputPath, fileSystem);
-        var templates = TemplateResolver.Resolve(inputPath, document, fileSystem);
+        PreparedDocument prepared = Prepare(inputPath, fileSystem);
         string destination = Path.GetFullPath(outputPath);
         string comparisonDestination = fileSystem.ResolveSymbolicLinks(destination);
-        var protectedPaths = new[] { inputPath }.Concat(templates.Values.Select(template => template.Path));
+        var protectedPaths = new[] { inputPath }.Concat(prepared.Templates.Values.Select(template => template.Path));
         StringComparison comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
             ? StringComparison.OrdinalIgnoreCase
             : StringComparison.Ordinal;
         if (protectedPaths.Any(path =>
                 string.Equals(fileSystem.ResolveSymbolicLinks(path), comparisonDestination, comparison)))
             throw new RDocsFormatException("Output path cannot replace the input document or an included template.", destination);
-        string rendered = TemplateRenderer.Render(document, templates);
+        Write(prepared, destination, fileSystem);
+    }
+
+    /// <summary>Reads the source and all of its named templates before rendering.</summary>
+    internal static PreparedDocument Prepare(string inputPath, IFileSystem fileSystem)
+    {
+        Document document = DocumentReader.Read(inputPath, fileSystem);
+        return new PreparedDocument(document, TemplateResolver.Resolve(inputPath, document, fileSystem));
+    }
+
+    /// <summary>Renders and atomically replaces a validated destination.</summary>
+    internal static void Write(PreparedDocument prepared, string outputPath, IFileSystem fileSystem)
+    {
+        string destination = Path.GetFullPath(outputPath);
+        string rendered = TemplateRenderer.Render(prepared.Document, prepared.Templates);
         string directory = Path.GetDirectoryName(destination)!;
         string temporary = Path.Combine(directory, $".rdocs-{Guid.NewGuid():N}.tmp");
         bool ownsTemporary = false;

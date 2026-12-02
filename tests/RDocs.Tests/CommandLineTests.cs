@@ -18,6 +18,7 @@ public sealed class CommandLineTests
         StringAssert.Contains(output.ToString(), "relative to the declaring .rdoc file");
         StringAssert.Contains(output.ToString(), "working directory");
         StringAssert.Contains(output.ToString(), "rdocs docs/index.rdoc --output site/index.html");
+        StringAssert.Contains(output.ToString(), "rdocs build examples/site.yaml");
         StringAssert.Contains(output.ToString(), "1  Processing error");
         StringAssert.Contains(output.ToString(), "2  Invalid command usage");
         Assert.AreEqual("", error.ToString());
@@ -43,6 +44,8 @@ public sealed class CommandLineTests
     [DataRow("-o")]
     [DataRow("a.rdoc b.rdoc")]
     [DataRow("a.rdoc -o out.html -o other.html")]
+    [DataRow("build site.yaml extra")]
+    [DataRow("build site.yaml --output out.html")]
     public void InvalidArgumentsReturnUsageError(string arguments)
     {
         using var output = new StringWriter();

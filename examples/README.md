@@ -11,3 +11,10 @@ starter bundle. Generate it with
 `dotnet run --project src/RDocs -- examples/authoring.rdoc -o authoring.html`.
 See the [HTMLKit guide](../templates/HTMLKit/README.md#links-lists-tables-and-navigation)
 for dependencies, accessibility, and the trusted-markup boundary.
+
+`site.yaml` builds both documents with
+`dotnet run --project src/RDocs -- build examples/site.yaml`. It writes
+`index.html` and `authoring.html` alongside the manifest. The two pages are
+independent; write links relative to the generated output paths when connecting
+pages. See [manifest format](../docs/format.md#build-manifests) for the subset,
+path rules, collision checks, and partial-failure behavior.
