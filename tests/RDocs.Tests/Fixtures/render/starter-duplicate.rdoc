@@ -1,4 +1,4 @@
 %INCLUDE:
-  - ../templates/HTMLKit/starter.html
-  - ../templates/HTMLKit/section.html
+  - ../templates/HTMLKit/starter.rdoc
+  - ../templates/HTMLKit/section.rdoc
 ---

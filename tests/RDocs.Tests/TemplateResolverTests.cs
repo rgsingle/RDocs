@@ -40,15 +40,15 @@ public sealed class TemplateResolverTests
     {
         string documentPath = FixturePaths.Get("render", "htmlkit.rdoc");
         var metadata = new Dictionary<string, MetadataValue>();
-        var bundle = new Document(metadata, new[] { "../templates/HTMLKit/starter.html" }, "");
+        var bundle = new Document(metadata, new[] { "../templates/HTMLKit/starter.rdoc" }, "");
         var components = new Document(metadata, new[]
         {
-            "../templates/HTMLKit/page.html", "../templates/HTMLKit/page_start.html",
-            "../templates/HTMLKit/page_end.html", "../templates/HTMLKit/styles.html",
-            "../templates/HTMLKit/title_block.html", "../templates/HTMLKit/section.html",
-            "../templates/HTMLKit/note.html", "../templates/HTMLKit/code_block.html",
-            "../templates/HTMLKit/link.html", "../templates/HTMLKit/list.html",
-            "../templates/HTMLKit/navigation.html", "../templates/HTMLKit/table.html"
+            "../templates/HTMLKit/page.rdoc", "../templates/HTMLKit/page_start.rdoc",
+            "../templates/HTMLKit/page_end.rdoc", "../templates/HTMLKit/styles.rdoc",
+            "../templates/HTMLKit/title_block.rdoc", "../templates/HTMLKit/section.rdoc",
+            "../templates/HTMLKit/note.rdoc", "../templates/HTMLKit/code_block.rdoc",
+            "../templates/HTMLKit/link.rdoc", "../templates/HTMLKit/list.rdoc",
+            "../templates/HTMLKit/navigation.rdoc", "../templates/HTMLKit/table.rdoc"
         }, "");
         var bundled = TemplateResolver.Resolve(documentPath, bundle);
         var individual = TemplateResolver.Resolve(documentPath, components);
@@ -67,7 +67,7 @@ public sealed class TemplateResolverTests
         var error = Assert.ThrowsExactly<RDocsFormatException>(() =>
             TemplateResolver.Resolve(path, DocumentReader.Read(path)));
         StringAssert.Contains(error.Message, "section");
-        Assert.AreEqual(FixturePaths.Get("templates", "HTMLKit", "section.html"), error.SourcePath);
+        Assert.AreEqual(FixturePaths.Get("templates", "HTMLKit", "section.rdoc"), error.SourcePath);
     }
 
     /// <summary>Rejects absolute paths across platform path conventions.</summary>

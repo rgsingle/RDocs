@@ -109,18 +109,20 @@ public static class TemplateRenderer
             if (stack.Contains(token.Value, StringComparer.Ordinal))
                 throw Error(path, token, $"Import cycle: {string.Join(" -> ", stack.Append(token.Value))}.");
 
-            IReadOnlyDictionary<string, MetadataValue> childContext = context;
+            var childContext = template.Defaults is null
+                ? new Dictionary<string, MetadataValue>(StringComparer.Ordinal)
+                : new Dictionary<string, MetadataValue>(template.Defaults, StringComparer.Ordinal);
             if (token.Arguments is not null)
             {
-                var selected = new Dictionary<string, MetadataValue>(StringComparer.Ordinal);
                 foreach (ImportArgument argument in token.Arguments)
                 {
                     if (!context.TryGetValue(argument.Source, out MetadataValue? value))
                         throw Error(path, token, $"Missing variable '{argument.Source}'.");
-                    selected.Add(argument.Alias, value);
+                    childContext[argument.Alias] = value;
                 }
-                childContext = selected;
             }
+            else
+                foreach (var entry in context) childContext[entry.Key] = entry.Value;
             stack.Add(token.Value);
             RenderNodes(parsed[token.Value], childContext, template.Path, templates, parsed, stack, output, ref iterations);
             stack.RemoveAt(stack.Count - 1);

@@ -1,5 +1,6 @@
 %INCLUDE:
-  - ../templates/HTMLKit/starter.html
+  - ../templates/HTMLKit/starter.rdoc
+  - footer.html
 title: Authoring guide
 summary: A page with practical structures.
 nav_label: Page navigation
@@ -19,6 +20,7 @@ source_type: RDocs
 source_description: Header and raw body
 guide_href: https://example.com/guide?topic=docs&lang=en
 guide_text: Read the guide
+footer_text: Made with RDocs & HTMLKit
 ---
 {% IMPORT page_start WITH title %}
 {% IMPORT title_block WITH title, summary %}
@@ -51,4 +53,5 @@ guide_text: Read the guide
   <h2>Topics</h2>
   {% IMPORT unordered_list WITH topics AS items %}
 </section>
+{% IMPORT example_footer WITH footer_text %}
 {% IMPORT page_end %}

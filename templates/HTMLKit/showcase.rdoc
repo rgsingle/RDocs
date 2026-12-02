@@ -1,5 +1,5 @@
 %INCLUDE:
-  - starter.html
+  - starter.rdoc
 title: HTMLKit components
 summary: A practical reference for composing standalone documentation.
 heading: A clear starting point

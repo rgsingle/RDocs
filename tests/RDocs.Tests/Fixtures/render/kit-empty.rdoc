@@ -1,4 +1,4 @@
 %INCLUDE:
-  - ../templates/HTMLKit/list.html
+  - ../templates/HTMLKit/list.rdoc
 ---
 {% IMPORT unordered_list %}

@@ -6,33 +6,36 @@ used by these files.
 
 | Template | Purpose | Variables |
 | --- | --- | --- |
-| `starter.html` | Bundle of the definitions below, including their dependencies | See individual definitions |
-| `page.html` | Complete page with a title block and one text section | `title`, `summary`, `heading`, `text` |
-| `page_start.html` | Document head and opening main element for a composed page | `title` |
-| `page_end.html` | Closing main element and document | None |
-| `styles.html` | Inline styles used by both page shells | None |
-| `title_block.html` | Page heading and introductory text | `title`, `summary` |
-| `section.html` | Text section with a second-level heading | `heading`, `text` |
-| `note.html` | Labeled, complementary note | `label`, `text` |
-| `code_block.html` | Labeled, preformatted text or code | `label`, `code` |
-| `link.html` | `link` inline link | `href`, `text` |
-| `list.html` | List wrappers, `list_item`, `unordered_list`, and `rating_scale` | `list_item`: `text`; `unordered_list`: `items`; `rating_scale`: `label` |
-| `navigation.html` | `navigation_start/end` around a list of links | `navigation_start`: `label` |
-| `table.html` | `table_start/end`, `table_row_start/end`, `table_column_header`, `table_row_header`, `table_cell` | `table_start`: `caption`; headers and cells: `text` |
+| `starter.rdoc` | Bundle of the definitions below, including their dependencies | See individual definitions |
+| `page.rdoc` | Complete page with a title block and one text section | `title`, `summary`, `heading`, `text` |
+| `page_start.rdoc` | Document head and opening main element for a composed page | `title` |
+| `page_end.rdoc` | Closing main element and document | None |
+| `styles.rdoc` | Inline styles used by both page shells | None |
+| `title_block.rdoc` | Page heading and introductory text | `title`, `summary` |
+| `section.rdoc` | Text section with a second-level heading | `heading`, `text` |
+| `note.rdoc` | Labeled, complementary note | `label`, `text` |
+| `code_block.rdoc` | Labeled, preformatted text or code | `label`, `code` |
+| `link.rdoc` | `link` inline link | `href`, `text` |
+| `list.rdoc` | List wrappers, `list_item`, `unordered_list`, and `rating_scale` | `list_item`: `text`; `unordered_list`: `items`; `rating_scale`: `label` |
+| `navigation.rdoc` | `navigation_start/end` around a list of links | `navigation_start`: `label` |
+| `table.rdoc` | `table_start/end`, `table_row_start/end`, `table_column_header`, `table_row_header`, `table_cell` | `table_start`: `caption`; headers and cells: `text` |
 
-`page.html` imports `styles`, `title_block`, and `section`; `page_start.html`
+`page.rdoc` imports `styles`, `title_block`, and `section`; `page_start.rdoc`
 imports `styles`. Include those dependencies alongside the templates you use.
 Each file declares a template with `{% DEFINE name %}...{% ENDDEFINE %}`;
 imports use that case-sensitive declared name, not the file name. An included
 file may contain multiple definitions. The files contain no external
 stylesheets, scripts, fonts, or other assets.
+For example, `page_end.rdoc` has an empty header and declares no variables.
+The [authoring example](../../examples/authoring.rdoc) also includes a
+headerless [HTML template](../../examples/footer.html), demonstrating that
+`.html` definitions can coexist with `.rdoc` templates.
 
-`starter.html` contains all definitions in the table; it loads the full
+`starter.rdoc` includes the component documents; it loads the full
 kit even when only one component is used. It is an alternative to including
 those individual files, not an additional dependency: including the bundle
 and any of those files together causes a duplicate-definition error. Custom
 templates with distinct names can still be included alongside the bundle.
-When changing a component, update its matching definition in the bundle too.
 
 ## Use
 
@@ -42,7 +45,7 @@ the `.rdoc` file that declares them. For example, with this kit at
 
 ```text
 %INCLUDE:
-  - templates/HTMLKit/starter.html
+  - templates/HTMLKit/starter.rdoc
 title: Getting started
 summary: A short introduction.
 heading: Overview
@@ -56,7 +59,7 @@ sections. This complete document uses aliases to supply different values:
 
 ```text
 %INCLUDE:
-  - templates/HTMLKit/starter.html
+  - templates/HTMLKit/starter.rdoc
 title: Getting started
 summary: A short introduction.
 first_heading: Overview
@@ -77,12 +80,13 @@ code: rdocs index.rdoc
 {% IMPORT page_end %}
 ```
 
-To load only selected components, omit `starter.html` and include the
+To load only selected components, omit `starter.rdoc` and include the
 individual files and their dependencies listed above instead. The second
 example composes a complete page from the opening/closing shell and components.
 Include paths are relative to the declaring
 `.rdoc` file; absolute paths are rejected. Imports without `WITH` receive the
 full context, while `WITH` passes the listed values and `AS` renames one.
+Included documents may declare header defaults; caller values override them.
 Variable names are case-sensitive. Interpolation is HTML-escaped, so component
 values are text, not raw HTML. Template comments use `{# ... #}` and are
 removed. A composed page should have one title block and use sections in a
@@ -94,7 +98,7 @@ logical heading order.
 `items`, or a "No items." paragraph when it is missing or empty. `rating_scale`
 uses `FOR` to display an ordered five-point scale with an accessible `label`;
 it is a static reference, not an interactive rating control. Both definitions
-are available in `list.html` and the starter bundle. The
+are available in `list.rdoc` and the starter bundle. The
 [control-flow reference](../../docs/format.md#conditional-and-loop-statements)
 describes scope, limits and supported syntax.
 
@@ -110,8 +114,8 @@ prose, with imports where escaped metadata is needed.
 
 The link, list, navigation, and table files have no template dependencies.
 To reproduce the complete example without the bundle, include
-`page_start.html`, `styles.html`, `page_end.html`, `title_block.html`, `link.html`, `navigation.html`,
-`list.html`, and `table.html`; `page_start` requires `styles`. Do not include
+`page_start.rdoc`, `styles.rdoc`, `page_end.rdoc`, `title_block.rdoc`, `link.rdoc`, `navigation.rdoc`,
+`list.rdoc`, and `table.rdoc`; `page_start` requires `styles`. Do not include
 the bundle alongside any of these files.
 
 Use descriptive link text, a meaningful distinct navigation label, a caption
@@ -147,7 +151,7 @@ generation.
 
 ### Starter bundle and page shells
 
-Include `starter.html` to use every definition, or include only the individual
+Include `starter.rdoc` to use every definition, or include only the individual
 files and their dependencies. `page` produces a complete document containing
 one title block and one section:
 
@@ -166,7 +170,7 @@ components or trusted literal markup between them:
 ```
 
 Both shells import `styles`, which emits the inline stylesheet in the document
-head. Include `styles.html` with an individual shell, or import `styles`
+head. Include `styles.rdoc` with an individual shell, or import `styles`
 inside the `<head>` of a custom HTML shell. Its rules style ordinary links,
 lists, navigation and tables as well as `rdoc-*` components; adjust the
 stylesheet if your custom markup needs different styling. The screenshot

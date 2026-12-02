@@ -1,0 +1,3 @@
+%INCLUDE:
+  - invalid-default.rdoc
+---

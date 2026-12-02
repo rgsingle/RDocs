@@ -124,6 +124,7 @@ public sealed class CommandLineTests
             StringAssert.Contains(html, "<caption>Supported inputs</caption>");
             StringAssert.Contains(html, "Generate &amp; review the page.");
             StringAssert.Contains(html, "topic=docs&amp;lang=en");
+            StringAssert.Contains(html, "<footer>Made with RDocs &amp; HTMLKit</footer>");
             StringAssert.Contains(html, "</html>");
         }
         finally { File.Delete(target); }

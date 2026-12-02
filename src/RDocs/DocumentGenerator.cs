@@ -3,7 +3,8 @@ using System.Text;
 namespace RDocs;
 
 /// <summary>A document and its resolved templates, ready for rendering.</summary>
-internal sealed record PreparedDocument(Document Document, IReadOnlyDictionary<string, Template> Templates);
+internal sealed record PreparedDocument(Document Document, IReadOnlyDictionary<string, Template> Templates,
+    IReadOnlyList<string> IncludedPaths);
 
 /// <summary>Generates an HTML output file from an RDocs document.</summary>
 public static class DocumentGenerator
@@ -19,7 +20,7 @@ public static class DocumentGenerator
         PreparedDocument prepared = Prepare(inputPath, fileSystem);
         string destination = Path.GetFullPath(outputPath);
         string comparisonDestination = fileSystem.ResolveSymbolicLinks(destination);
-        var protectedPaths = new[] { inputPath }.Concat(prepared.Templates.Values.Select(template => template.Path));
+        var protectedPaths = new[] { inputPath }.Concat(prepared.IncludedPaths);
         StringComparison comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
             ? StringComparison.OrdinalIgnoreCase
             : StringComparison.Ordinal;
@@ -33,7 +34,8 @@ public static class DocumentGenerator
     internal static PreparedDocument Prepare(string inputPath, IFileSystem fileSystem)
     {
         Document document = DocumentReader.Read(inputPath, fileSystem);
-        return new PreparedDocument(document, TemplateResolver.Resolve(inputPath, document, fileSystem));
+        var templates = TemplateResolver.Resolve(inputPath, document, fileSystem, out var includedPaths);
+        return new PreparedDocument(document, templates, includedPaths);
     }
 
     /// <summary>Renders and atomically replaces a validated destination.</summary>

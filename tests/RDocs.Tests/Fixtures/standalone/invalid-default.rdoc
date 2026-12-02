@@ -1,0 +1,3 @@
+title:
+---
+{% DEFINE invalid %}{{ title }}{% ENDDEFINE %}

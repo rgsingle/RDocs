@@ -1,8 +1,8 @@
 %INCLUDE:
-  - ../templates/HTMLKit/link.html
-  - ../templates/HTMLKit/list.html
-  - ../templates/HTMLKit/navigation.html
-  - ../templates/HTMLKit/table.html
+  - ../templates/HTMLKit/link.rdoc
+  - ../templates/HTMLKit/list.rdoc
+  - ../templates/HTMLKit/navigation.rdoc
+  - ../templates/HTMLKit/table.rdoc
 href: "https://example.com/?a=1&b=2"
 text: "<strong>A & B</strong>"
 label: "Guide & reference"
