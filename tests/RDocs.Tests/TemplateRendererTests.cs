@@ -64,6 +64,18 @@ public sealed class TemplateRendererTests
             TemplateRenderer.Render(document, TemplateResolver.Resolve(path, document)));
     }
 
+    /// <summary>Renders accessible authoring components consistently from the bundle and individual files.</summary>
+    [TestMethod]
+    [DataRow("authoring-bundle.rdoc")]
+    [DataRow("authoring-individual.rdoc")]
+    public void RenderAuthoringComponents(string filename)
+    {
+        string path = FixturePaths.Get("render", filename);
+        Document document = DocumentReader.Read(path);
+        Assert.AreEqual(File.ReadAllText(FixturePaths.Get("render", "authoring.expected.html")),
+            TemplateRenderer.Render(document, TemplateResolver.Resolve(path, document)));
+    }
+
     /// <summary>Reports missing values, unknown imports, cycles, and non-scalar interpolation.</summary>
     [TestMethod]
     [DataRow("missing-variable.rdoc", "Missing variable 'missing'")]

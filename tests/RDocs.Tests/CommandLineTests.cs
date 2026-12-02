@@ -104,6 +104,28 @@ public sealed class CommandLineTests
         finally { File.Delete(target); }
     }
 
+    /// <summary>Generates the practical authoring example as a complete page.</summary>
+    [TestMethod]
+    public void AuthoringExampleGeneratesPage()
+    {
+        string input = FixturePaths.Get("examples", "authoring.rdoc");
+        string target = Path.Combine(Path.GetTempPath(), $"rdocs-authoring-{Guid.NewGuid():N}.html");
+        try
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            Assert.AreEqual(0, CommandLine.Run(new[] { input, "-o", target }, output, error), error.ToString());
+            string html = File.ReadAllText(target);
+            StringAssert.Contains(html, "<!doctype html>");
+            StringAssert.Contains(html, "<nav aria-label=\"Page navigation\">");
+            StringAssert.Contains(html, "<caption>Supported inputs</caption>");
+            StringAssert.Contains(html, "Generate &amp; review the page.");
+            StringAssert.Contains(html, "topic=docs&amp;lang=en");
+            StringAssert.Contains(html, "</html>");
+        }
+        finally { File.Delete(target); }
+    }
+
     /// <summary>Generates the documented first document with the optional HTMLKit.</summary>
     [TestMethod]
     public void QuickStartGeneratesExpectedStandalonePage()

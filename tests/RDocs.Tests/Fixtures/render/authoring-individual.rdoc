@@ -1,0 +1,15 @@
+%INCLUDE:
+  - ../templates/HTMLKit/link.html
+  - ../templates/HTMLKit/list.html
+  - ../templates/HTMLKit/navigation.html
+  - ../templates/HTMLKit/table.html
+href: "https://example.com/?a=1&b=2"
+text: "<strong>A & B</strong>"
+label: "Guide & reference"
+caption: "Items & values"
+---
+{% IMPORT navigation_start WITH label %}<li>{% IMPORT link WITH href, text %}</li>{% IMPORT navigation_end %}
+{% IMPORT unordered_list_start %}{% IMPORT list_item WITH text %}{% IMPORT unordered_list_end %}
+{% IMPORT ordered_list_start %}{% IMPORT list_item WITH text %}{% IMPORT ordered_list_end %}
+{% IMPORT table_start WITH caption %}{% IMPORT table_row_start %}{% IMPORT table_column_header WITH text %}{% IMPORT table_row_end %}{% IMPORT table_row_start %}{% IMPORT table_row_header WITH text %}{% IMPORT table_cell WITH text %}{% IMPORT table_row_end %}{% IMPORT table_end %}
+<p>Trusted <em>markup</em>.</p>
