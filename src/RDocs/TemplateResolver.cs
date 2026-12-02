@@ -3,7 +3,7 @@ using System.Text;
 namespace RDocs;
 
 /// <summary>An included template and its case-sensitive registration name.</summary>
-public sealed record Template(string Name, string Path, string Content);
+public sealed record Template(string Name, string Path, string Content, SourceLocation? BodyLocation = null);
 
 /// <summary>Resolves and reads templates relative to the declaring document.</summary>
 public static class TemplateResolver
@@ -30,6 +30,13 @@ public static class TemplateResolver
                     Path.GetFullPath(documentPath), location?.Line, location?.Column);
             }
             string path = Path.GetFullPath(include, directory);
+            if (!string.Equals(Path.GetExtension(path), ".html", StringComparison.OrdinalIgnoreCase))
+            {
+                SourceLocation? location = document.IncludeLocations is not null && i < document.IncludeLocations.Count
+                    ? document.IncludeLocations[i] : null;
+                throw new RDocsFormatException($"Template file must have an .html extension: '{include}'.",
+                    Path.GetFullPath(documentPath), location?.Line, location?.Column);
+            }
             byte[] bytes = File.ReadAllBytes(path);
             string content;
             try { content = Utf8.GetString(bytes); }
@@ -92,7 +99,7 @@ public static class TemplateResolver
             {
                 if (name is null || parts.Length != 1)
                     throw Error(path, content, next, "Unexpected ENDDEFINE.");
-                if (!templates.TryAdd(name, new Template(name, path, content[bodyStart..next])))
+                if (!templates.TryAdd(name, new Template(name, path, content[bodyStart..next], Location(content, bodyStart))))
                     throw Error(path, content, definitionStart, $"Duplicate template name: '{name}'.");
                 definitions++;
                 name = null;
@@ -108,13 +115,19 @@ public static class TemplateResolver
     // Compute a one-based location from a character offset.
     private static RDocsFormatException Error(string path, string content, int offset, string message)
     {
-        int line = 1;
-        int column = 1;
+        SourceLocation location = Location(content, offset);
+        return new RDocsFormatException(message, path, location.Line, location.Column);
+    }
+
+    // Locate the start of a definition body or an error.
+    private static SourceLocation Location(string content, int offset)
+    {
+        int line = 1, column = 1;
         for (int i = 0; i < offset; i++)
         {
             if (content[i] == '\n') { line++; column = 1; }
             else column++;
         }
-        return new RDocsFormatException(message, path, line, column);
+        return new SourceLocation(line, column);
     }
 }

@@ -1,0 +1,137 @@
+using RDocs;
+
+namespace RDocs.Tests;
+
+/// <summary>Exercises rendering, context selection, and diagnostics.</summary>
+[TestClass]
+public sealed class TemplateRendererTests
+{
+    /// <summary>Renders nested and repeated imports with full and aliased context.</summary>
+    [TestMethod]
+    public void RenderExpandsImportsAndPreservesBodyMarkup()
+    {
+        string path = FixturePaths.Get("render", "success.rdoc");
+        Document document = DocumentReader.Read(path);
+        string actual = TemplateRenderer.Render(document, TemplateResolver.Resolve(path, document));
+        Assert.AreEqual(File.ReadAllText(FixturePaths.Get("render", "success.expected.html")), actual);
+    }
+
+    /// <summary>Escapes interpolated values without escaping literal markup.</summary>
+    [TestMethod]
+    public void RenderEscapesValues()
+    {
+        string path = FixturePaths.Get("render", "escape.rdoc");
+        Document document = DocumentReader.Read(path);
+        Assert.AreEqual(File.ReadAllText(FixturePaths.Get("render", "escape.expected.html")),
+            TemplateRenderer.Render(document, TemplateResolver.Resolve(path, document)));
+    }
+
+    /// <summary>Escapes all HTML-sensitive characters in scalar context values.</summary>
+    [TestMethod]
+    public void RenderEscapesQuotesAndMarkup()
+    {
+        string value = File.ReadAllText(FixturePaths.Get("render", "escape-value.txt")).TrimEnd('\r', '\n');
+        string body = File.ReadAllText(FixturePaths.Get("render", "escape-body.txt"));
+        var metadata = new Dictionary<string, MetadataValue> { ["value"] = new(false, new[] { value }) };
+        var document = new Document(metadata, Array.Empty<string>(), body);
+        Assert.AreEqual(File.ReadAllText(FixturePaths.Get("render", "escape-double.expected.txt")),
+            TemplateRenderer.Render(document, new Dictionary<string, Template>()));
+    }
+
+    /// <summary>Renders the checked-in HTMLKit page and its nested dependencies.</summary>
+    [TestMethod]
+    public void RenderHtmlKitPage()
+    {
+        string path = FixturePaths.Get("render", "htmlkit.rdoc");
+        Document document = DocumentReader.Read(path);
+        string result = TemplateRenderer.Render(document, TemplateResolver.Resolve(path, document));
+        StringAssert.Contains(result, "<!doctype html>");
+        StringAssert.Contains(result, "<title>A &amp; B</title>");
+        StringAssert.Contains(result, "<style>");
+        StringAssert.Contains(result, "<h1>A &amp; B</h1>");
+        StringAssert.Contains(result, "<h2>Overview</h2>");
+        Assert.IsFalse(result.Contains("{%", StringComparison.Ordinal));
+        Assert.IsFalse(result.Contains("{{", StringComparison.Ordinal));
+    }
+
+    /// <summary>Reports missing values, unknown imports, cycles, and non-scalar interpolation.</summary>
+    [TestMethod]
+    [DataRow("missing-variable.rdoc", "Missing variable 'missing'")]
+    [DataRow("missing-import.rdoc", "Unknown template 'absent'")]
+    [DataRow("missing-with.rdoc", "Missing variable 'missing'")]
+    [DataRow("restricted-context.rdoc", "Missing variable 'hidden'")]
+    [DataRow("sequence-variable.rdoc", "is not a string")]
+    [DataRow("sequence-argument.rdoc", "is not a string")]
+    [DataRow("cycle.rdoc", "Import cycle: one -> two -> one")]
+    [DataRow("case-sensitive.rdoc", "Missing variable 'Name'")]
+    public void RenderRejectsInvalidEvaluation(string filename, string message)
+    {
+        string path = FixturePaths.Get("render", filename);
+        Document document = DocumentReader.Read(path);
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() =>
+            TemplateRenderer.Render(document, TemplateResolver.Resolve(path, document)));
+        StringAssert.Contains(error.Message, message);
+        Assert.IsNotNull(error.SourcePath);
+        Assert.IsGreaterThan(0, error.Line.GetValueOrDefault());
+        Assert.IsGreaterThan(0, error.Column.GetValueOrDefault());
+    }
+
+    /// <summary>Reports an imported template's original file and position.</summary>
+    [TestMethod]
+    public void RenderReportsTemplateSourceLocation()
+    {
+        string input = FixturePaths.Get("render", "missing-inner.rdoc");
+        string templatePath = FixturePaths.Get("render", "bundle.html");
+        Document document = DocumentReader.Read(input);
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() =>
+            TemplateRenderer.Render(document, TemplateResolver.Resolve(input, document)));
+        Assert.AreEqual(templatePath, error.SourcePath);
+        Assert.AreEqual(2, error.Line);
+        Assert.AreEqual(File.ReadLines(templatePath).Skip(1).First().IndexOf("{{ hidden }}", StringComparison.Ordinal) + 1, error.Column);
+    }
+
+    /// <summary>Reports document body positions relative to the header.</summary>
+    [TestMethod]
+    public void RenderReportsDocumentSourceLocation()
+    {
+        string input = FixturePaths.Get("render", "missing-variable.rdoc");
+        Document document = DocumentReader.Read(input);
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() =>
+            TemplateRenderer.Render(document, TemplateResolver.Resolve(input, document)));
+        Assert.AreEqual(input, error.SourcePath);
+        Assert.AreEqual(2, error.Line);
+        Assert.AreEqual(1, error.Column);
+    }
+
+    /// <summary>Enforces ordinal case-sensitive lookups for caller-supplied maps.</summary>
+    [TestMethod]
+    public void RenderEnforcesCaseSensitiveMaps()
+    {
+        string path = FixturePaths.Get("render", "case-sensitive.rdoc");
+        Document document = DocumentReader.Read(path);
+        document = document with
+        {
+            Metadata = new Dictionary<string, MetadataValue>(document.Metadata, StringComparer.OrdinalIgnoreCase)
+        };
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() =>
+            TemplateRenderer.Render(document, new Dictionary<string, Template>(StringComparer.OrdinalIgnoreCase)));
+        StringAssert.Contains(error.Message, "Missing variable 'Name'");
+
+        string importPath = FixturePaths.Get("render", "case-import.rdoc");
+        Document importDocument = DocumentReader.Read(importPath);
+        var template = new Template("one", importPath, "ok");
+        var templates = new Dictionary<string, Template>(StringComparer.OrdinalIgnoreCase) { ["one"] = template };
+        var importError = Assert.ThrowsExactly<RDocsFormatException>(() => TemplateRenderer.Render(importDocument, templates));
+        StringAssert.Contains(importError.Message, "Unknown template 'ONE'");
+    }
+
+    /// <summary>Rejects externally supplied template keys that disagree with names.</summary>
+    [TestMethod]
+    public void RenderRejectsMismatchedTemplateRegistryKeys()
+    {
+        string path = FixturePaths.Get("render", "missing-import.rdoc");
+        Document document = DocumentReader.Read(path);
+        var templates = new Dictionary<string, Template> { ["other"] = new Template("expected", path, "body") };
+        Assert.ThrowsExactly<ArgumentException>(() => TemplateRenderer.Render(document, templates));
+    }
+}

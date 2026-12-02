@@ -50,13 +50,25 @@ public sealed class TemplateResolverTests
     [TestMethod]
     public void ResolveRejectsDuplicateDefinitionsAndMissingFiles()
     {
-        var duplicate = new Document(new Dictionary<string, MetadataValue>(), new[] { "one/same.html", "two/same.txt" }, "");
+        var duplicate = new Document(new Dictionary<string, MetadataValue>(), new[] { "one/same.html", "two/same.html" }, "");
         var error = Assert.ThrowsExactly<RDocsFormatException>(() => TemplateResolver.Resolve(FixturePaths.Get("resolver", "a.rdoc"), duplicate));
-        Assert.AreEqual(FixturePaths.Get("resolver", "two", "same.txt"), error.SourcePath);
+        Assert.AreEqual(FixturePaths.Get("resolver", "two", "same.html"), error.SourcePath);
         Assert.AreEqual(1, error.Line);
         Assert.AreEqual(1, error.Column);
         var missing = new Document(new Dictionary<string, MetadataValue>(), new[] { "missing.html" }, "");
         Assert.ThrowsExactly<FileNotFoundException>(() => TemplateResolver.Resolve(FixturePaths.Get("resolver", "a.rdoc"), missing));
+    }
+
+    /// <summary>Accepts HTML extensions case-insensitively and rejects other formats.</summary>
+    [TestMethod]
+    public void ResolveAcceptsOnlyHtmlTemplates()
+    {
+        string path = FixturePaths.Get("resolver", "a.rdoc");
+        var upper = new Document(new Dictionary<string, MetadataValue>(), new[] { "upper.HTML" }, "");
+        Assert.AreEqual("text", TemplateResolver.Resolve(path, upper)["upper"].Content);
+        var other = new Document(new Dictionary<string, MetadataValue>(), new[] { "wrong-extension.txt" }, "");
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() => TemplateResolver.Resolve(path, other));
+        StringAssert.Contains(error.Message, ".html extension");
     }
 
     /// <summary>Rejects malformed definitions, duplicate names, and unscoped content.</summary>

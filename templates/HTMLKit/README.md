@@ -1,9 +1,8 @@
 # HTMLKit starter inventory
 
 HTMLKit is an optional set of reusable templates for self-contained HTML
-documents. The Phase 1 parser and template resolver can read these files,
-but imports, interpolation, rendering, and HTML generation are not yet
-implemented. The examples below describe intended use, not working output.
+documents. The parser, template resolver, and renderer support the syntax
+used by these files.
 
 | Template | Purpose | Variables |
 | --- | --- | --- |
@@ -23,7 +22,7 @@ imports use that case-sensitive declared name, not the file name. An included
 file may contain multiple definitions. The files contain no external
 stylesheets, scripts, fonts, or other assets.
 
-## Intended use
+## Use
 
 Copy the kit into your project or reference its files with paths relative to
 the `.rdoc` file that declares them. For example, with this kit at
@@ -58,9 +57,9 @@ For a page with multiple components, include `page_start.html`,
 
 The second example is a body fragment; its header must declare the included
 files and the referenced values. Include paths are relative to the declaring
-`.rdoc` file; absolute paths are rejected. Imports without `WITH` are intended
-to receive the full context, while `WITH` passes the listed values and `AS`
-renames one. Variable names are case-sensitive. Interpolation is intended to
-be HTML-escaped, so component values are text, not raw HTML. Template comments
-use `{# ... #}` and are intended to be removed. A composed page should have
-one title block and use sections in a logical heading order.
+`.rdoc` file; absolute paths are rejected. Imports without `WITH` receive the
+full context, while `WITH` passes the listed values and `AS` renames one.
+Variable names are case-sensitive. Interpolation is HTML-escaped, so component
+values are text, not raw HTML. Template comments use `{# ... #}` and are
+removed. A composed page should have one title block and use sections in a
+logical heading order.
