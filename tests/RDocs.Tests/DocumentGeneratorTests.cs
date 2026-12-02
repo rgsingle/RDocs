@@ -20,6 +20,37 @@ public sealed class DocumentGeneratorTests
         CollectionAssert.AreEqual(templateBefore, File.ReadAllBytes(inputTemplate));
     }
 
+    /// <summary>Protects source files reached through symbolic-link aliases.</summary>
+    [TestMethod]
+    public void GenerateProtectsSymbolicLinkAliases()
+    {
+        string source = FixturePaths.Get("headers", "empty-header.rdoc");
+        string sourceAlias = Path.Combine(Path.GetTempPath(), $"rdocs-input-link-{Guid.NewGuid():N}.rdoc");
+        string outputAlias = Path.Combine(Path.GetTempPath(), $"rdocs-output-link-{Guid.NewGuid():N}.rdoc");
+        byte[] sourceBefore = File.ReadAllBytes(source);
+        try
+        {
+            try
+            {
+                File.CreateSymbolicLink(sourceAlias, source);
+                File.CreateSymbolicLink(outputAlias, source);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                Assert.Inconclusive($"Symbolic links are unavailable on this platform: {ex.Message}");
+            }
+
+            Assert.ThrowsExactly<RDocsFormatException>(() => DocumentGenerator.Generate(sourceAlias, source));
+            Assert.ThrowsExactly<RDocsFormatException>(() => DocumentGenerator.Generate(source, outputAlias));
+            CollectionAssert.AreEqual(sourceBefore, File.ReadAllBytes(source));
+        }
+        finally
+        {
+            if (File.Exists(sourceAlias)) File.Delete(sourceAlias);
+            if (File.Exists(outputAlias)) File.Delete(outputAlias);
+        }
+    }
+
     /// <summary>Uses the injected file-system boundary for reads and output replacement.</summary>
     [TestMethod]
     public void GenerateUsesInjectedFileSystem()
@@ -92,6 +123,9 @@ public sealed class DocumentGeneratorTests
 
         /// <summary>Deletes a temporary file.</summary>
         public void Delete(string path) => inner.Delete(path);
+
+        /// <summary>Resolves symbolic links in a path.</summary>
+        public string ResolveSymbolicLinks(string path) => inner.ResolveSymbolicLinks(path);
     }
 
     /// <summary>Simulates a temporary-path collision before file creation succeeds.</summary>
@@ -116,5 +150,8 @@ public sealed class DocumentGeneratorTests
 
         /// <summary>Records deletion attempts without touching the simulated file.</summary>
         public void Delete(string path) => DeleteCount++;
+
+        /// <summary>Resolves symbolic links in a path.</summary>
+        public string ResolveSymbolicLinks(string path) => inner.ResolveSymbolicLinks(path);
     }
 }

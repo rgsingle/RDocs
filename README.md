@@ -13,6 +13,8 @@ includes a reserved `%INCLUDE:` extension.
 RDocs parses documents and named template definitions, renders imports and
 HTML-escaped scalar values, and writes the result as UTF-8 without a BOM.
 It implements a limited YAML subset, not full YAML.
+Treat source documents and included templates as trusted input: body markup
+is preserved, and relative includes are not confined to a project directory.
 
 The CLI accepts `rdocs <input.rdoc> [-o|--output <path>] [--help]`. It returns
 0 for success or help, 2 for invalid usage, and 1 for processing errors. The

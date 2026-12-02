@@ -16,9 +16,13 @@ public static class DocumentGenerator
         Document document = DocumentReader.Read(inputPath, fileSystem);
         var templates = TemplateResolver.Resolve(inputPath, document, fileSystem);
         string destination = Path.GetFullPath(outputPath);
-        var protectedPaths = new[] { Path.GetFullPath(inputPath) }.Concat(templates.Values.Select(template => Path.GetFullPath(template.Path)));
-        StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        if (protectedPaths.Any(path => string.Equals(path, destination, comparison)))
+        string comparisonDestination = fileSystem.ResolveSymbolicLinks(destination);
+        var protectedPaths = new[] { inputPath }.Concat(templates.Values.Select(template => template.Path));
+        StringComparison comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        if (protectedPaths.Any(path =>
+                string.Equals(fileSystem.ResolveSymbolicLinks(path), comparisonDestination, comparison)))
             throw new RDocsFormatException("Output path cannot replace the input document or an included template.", destination);
         string rendered = TemplateRenderer.Render(document, templates);
         string directory = Path.GetDirectoryName(destination)!;

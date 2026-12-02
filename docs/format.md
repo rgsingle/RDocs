@@ -28,6 +28,11 @@ case-insensitive) and registers their named
 definitions. Names are case-sensitive and independent of file names; duplicate
 names and unreadable files are errors.
 
+RDocs documents and included templates are trusted inputs. Parent-relative
+includes are allowed and are not confined to the project directory. Literal
+body markup is emitted unchanged, so do not render untrusted `.rdoc` content
+into pages served to other users.
+
 ## Template definitions
 
 Each included file must contain one or more definitions:
