@@ -34,6 +34,9 @@ dotnet build RDocs.sln
 
 The application targets `net10.0` and has no NuGet package dependencies.
 The MSTest project has test-only NuGet dependencies.
+RDocs is distributed as a portable framework-dependent application and
+requires the .NET 10 runtime on the user's machine. See
+[distribution](docs/distribution.md) for the publish command and run examples.
 
 Generate the complete standalone example page from the repository root with:
 

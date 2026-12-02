@@ -25,3 +25,6 @@ jobs:
       - run: dotnet restore RDocs.sln
       - run: dotnet test RDocs.sln --no-restore --nologo
       - run: dotnet build RDocs.sln --no-restore --nologo --no-incremental
+      - run: dotnet publish src/RDocs/RDocs.csproj --property:PublishProfile=FrameworkDependent --no-restore
+      - run: dotnet src/RDocs/bin/Release/net10.0/publish/RDocs.dll examples/example.rdoc --output src/RDocs/bin/Release/net10.0/publish/example.html
+      - run: python -c "from pathlib import Path; import sys; sys.exit(Path('examples/example-output.html').read_bytes() != Path('src/RDocs/bin/Release/net10.0/publish/example.html').read_bytes())"
