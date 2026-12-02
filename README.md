@@ -22,6 +22,9 @@ default output is a sibling `.html` file; an explicit relative output path is
 relative to the working directory. Existing output is replaced only after
 rendering succeeds; the input and included templates cannot be used as output
 paths.
+Output directories must already exist and be writable. Include read errors
+identify the referring document and include line; output errors identify the
+destination and directory. Run `rdocs --help` for path rules and examples.
 
 ## Build
 

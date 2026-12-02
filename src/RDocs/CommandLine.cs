@@ -9,6 +9,26 @@ public sealed record CommandLinePaths(string InputPath, string OutputPath);
 public static class CommandLine
 {
     private const string Usage = "Usage: rdocs <input.rdoc> [-o|--output <path>] [--help]";
+    private const string Help = """
+        Generate HTML from an RDocs document.
+
+        Paths:
+          Relative input and explicit output paths use the working directory.
+          Without -o, output is a sibling of the input with an .html extension.
+          The output directory must already exist and be writable.
+          %INCLUDE paths are relative to the declaring .rdoc file; absolute
+          include paths are not allowed. Parent-relative paths can leave the
+          document's directory; there is no project-root boundary.
+
+        Examples:
+          rdocs docs/index.rdoc
+          rdocs docs/index.rdoc --output site/index.html
+
+        Exit codes:
+          0  Success or help
+          1  Processing error
+          2  Invalid command usage
+        """;
 
     /// <summary>Validates arguments and generates output.</summary>
     public static int Run(string[] args, TextWriter output, TextWriter error)
@@ -43,6 +63,8 @@ public static class CommandLine
         if (help)
         {
             output.WriteLine(Usage);
+            output.WriteLine();
+            output.WriteLine(Help);
             return 0;
         }
         if (input is null) return UsageError(error);

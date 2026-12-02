@@ -56,7 +56,25 @@ public sealed class TemplateResolverTests
         Assert.AreEqual(1, error.Line);
         Assert.AreEqual(1, error.Column);
         var missing = new Document(new Dictionary<string, MetadataValue>(), new[] { "missing.html" }, "");
-        Assert.ThrowsExactly<FileNotFoundException>(() => TemplateResolver.Resolve(FixturePaths.Get("resolver", "a.rdoc"), missing));
+        var missingError = Assert.ThrowsExactly<RDocsFormatException>(() => TemplateResolver.Resolve(FixturePaths.Get("resolver", "a.rdoc"), missing));
+        Assert.IsInstanceOfType<FileNotFoundException>(missingError.InnerException);
+    }
+
+    /// <summary>Reports the include location and preserves file access failures.</summary>
+    [TestMethod]
+    public void ResolveReportsUnreadableIncludeWithSourceAndCause()
+    {
+        string path = FixturePaths.Get("cli", "missing-include.rdoc");
+        Document document = DocumentReader.Read(path);
+        var cause = new UnauthorizedAccessException("Access denied by test.");
+        var fileSystem = new InvalidTemplateFileSystem(Array.Empty<byte>(), cause);
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() => TemplateResolver.Resolve(path, document, fileSystem));
+        Assert.AreEqual(path, error.SourcePath);
+        Assert.AreEqual(2, error.Line);
+        Assert.AreEqual(5, error.Column);
+        Assert.AreSame(cause, error.InnerException);
+        StringAssert.Contains(error.Message, Path.Combine(Path.GetDirectoryName(path)!, "missing.html"));
+        StringAssert.Contains(error.Message, cause.Message);
     }
 
     /// <summary>Accepts HTML extensions case-insensitively and rejects other formats.</summary>
@@ -109,13 +127,13 @@ public sealed class TemplateResolverTests
         Assert.IsGreaterThan(0, error.Column.GetValueOrDefault());
     }
 
-    /// <summary>Supplies a checked-in binary fixture as invalid template content.</summary>
-    private sealed class InvalidTemplateFileSystem(byte[] content) : IFileSystem
+    /// <summary>Supplies invalid template content or simulates a read failure.</summary>
+    private sealed class InvalidTemplateFileSystem(byte[] content, Exception? failure = null) : IFileSystem
     {
         private readonly IFileSystem physical = PhysicalFileSystem.Instance;
 
-        /// <summary>Returns the checked-in invalid UTF-8 bytes.</summary>
-        public byte[] ReadAllBytes(string path) => content;
+        /// <summary>Returns invalid UTF-8 bytes or throws the supplied failure.</summary>
+        public byte[] ReadAllBytes(string path) => failure is null ? content : throw failure;
 
         /// <summary>Rejects unsupported output creation.</summary>
         public Stream CreateNew(string path) => throw new NotSupportedException();

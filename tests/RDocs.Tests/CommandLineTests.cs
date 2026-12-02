@@ -15,6 +15,11 @@ public sealed class CommandLineTests
         using var error = new StringWriter();
         Assert.AreEqual(0, CommandLine.Run(new[] { "--help" }, output, error));
         StringAssert.Contains(output.ToString(), "Usage:");
+        StringAssert.Contains(output.ToString(), "relative to the declaring .rdoc file");
+        StringAssert.Contains(output.ToString(), "working directory");
+        StringAssert.Contains(output.ToString(), "rdocs docs/index.rdoc --output site/index.html");
+        StringAssert.Contains(output.ToString(), "1  Processing error");
+        StringAssert.Contains(output.ToString(), "2  Invalid command usage");
         Assert.AreEqual("", error.ToString());
         Assert.AreEqual(0, CommandLine.Run(new[] { "input.rdoc", "--help" }, output, error));
     }
@@ -211,6 +216,41 @@ public sealed class CommandLineTests
         Assert.AreEqual(1, CommandLine.Run(new[] { FixturePaths.Get("cli", "absolute-include.rdoc") }, output, error));
         StringAssert.Contains(error.ToString(), "Include path must be relative");
         StringAssert.Contains(error.ToString(), $"{FixturePaths.Get("cli", "absolute-include.rdoc")}(2,5)");
+    }
+
+    /// <summary>Reports a missing include at its source without replacing output.</summary>
+    [TestMethod]
+    public void MissingIncludeReportsLocationAndPreservesOutput()
+    {
+        string input = FixturePaths.Get("cli", "missing-include.rdoc");
+        string target = Path.Combine(Path.GetTempPath(), $"rdocs-output-{Guid.NewGuid():N}.html");
+        try
+        {
+            File.Copy(FixturePaths.Get("cli", "existing-output.txt"), target);
+            byte[] original = File.ReadAllBytes(target);
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            Assert.AreEqual(1, CommandLine.Run(new[] { input, "-o", target }, output, error));
+            StringAssert.Contains(error.ToString(), $"{input}(2,5)");
+            StringAssert.Contains(error.ToString(), Path.Combine(Path.GetDirectoryName(input)!, "missing.html"));
+            CollectionAssert.AreEqual(original, File.ReadAllBytes(target));
+        }
+        finally { File.Delete(target); }
+    }
+
+    /// <summary>Explains missing output directories without creating them.</summary>
+    [TestMethod]
+    public void MissingOutputDirectoryReportsGuidance()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), $"rdocs-missing-{Guid.NewGuid():N}");
+        string target = Path.Combine(directory, "output.html");
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        Assert.AreEqual(1, CommandLine.Run(new[] { FixturePaths.Get("render", "success.rdoc"), "-o", target }, output, error));
+        StringAssert.Contains(error.ToString(), target);
+        StringAssert.Contains(error.ToString(), directory);
+        StringAssert.Contains(error.ToString(), "exists and is writable");
+        Assert.IsFalse(Directory.Exists(directory));
     }
 
     /// <summary>Checks the actual program entry point.</summary>

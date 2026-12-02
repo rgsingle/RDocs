@@ -37,6 +37,10 @@ public static class DocumentGenerator
                 writer.Write(rendered);
             fileSystem.Move(temporary, destination, true);
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new IOException($"Cannot write output '{destination}'. Ensure output directory '{directory}' exists and is writable, and the output path is a writable file: {ex.Message}", ex);
+        }
         finally
         {
             if (ownsTemporary && fileSystem.Exists(temporary)) fileSystem.Delete(temporary);

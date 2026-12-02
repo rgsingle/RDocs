@@ -103,8 +103,11 @@ The CLI accepts `rdocs <input.rdoc> [-o|--output <path>] [--help]`. Without
 an output option, the generated file is a sibling of the input with a `.html`
 extension. Explicit relative output paths are resolved from the process working
 directory. Successful output is UTF-8 without a BOM and replaces an existing
-file. The input document and included templates cannot be used as output
-targets. Rendering completes before output replacement; failed generation
+file. The output directory must already exist and be writable. Missing or
+unreadable includes report the referring document and include line, resolved
+template path, and underlying error. Output write errors identify the output
+path and directory. The input document and included templates cannot be used
+as output targets. Rendering completes before output replacement; failed generation
 leaves any existing output unchanged and does not leave a partial output file.
 Exit codes are 0 for success or help, 1 for processing errors, and 2 for
 invalid command usage. Diagnostics go to standard error and help goes to
