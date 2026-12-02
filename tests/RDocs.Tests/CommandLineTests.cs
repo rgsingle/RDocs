@@ -99,6 +99,23 @@ public sealed class CommandLineTests
         finally { File.Delete(target); }
     }
 
+    /// <summary>Generates the documented first document with the optional HTMLKit.</summary>
+    [TestMethod]
+    public void QuickStartGeneratesExpectedStandalonePage()
+    {
+        string input = FixturePaths.Get("quickstart.rdoc");
+        string expected = FixturePaths.Get("quickstart.expected.html");
+        string target = Path.Combine(Path.GetTempPath(), $"rdocs-quickstart-{Guid.NewGuid():N}.html");
+        try
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            Assert.AreEqual(0, CommandLine.Run(new[] { input, "-o", target }, output, error), error.ToString());
+            CollectionAssert.AreEqual(File.ReadAllBytes(expected), File.ReadAllBytes(target));
+        }
+        finally { File.Delete(target); }
+    }
+
     /// <summary>Leaves existing output untouched when rendering fails.</summary>
     [TestMethod]
     public void RenderingFailureDoesNotReplaceExistingOutput()

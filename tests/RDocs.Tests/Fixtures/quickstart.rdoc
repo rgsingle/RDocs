@@ -1,0 +1,11 @@
+%INCLUDE:
+  - templates/HTMLKit/page.html
+  - templates/HTMLKit/styles.html
+  - templates/HTMLKit/title_block.html
+  - templates/HTMLKit/section.html
+title: Getting started
+summary: A short introduction.
+heading: Overview
+text: My first RDocs page.
+---
+{% IMPORT page %}

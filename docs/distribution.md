@@ -21,10 +21,14 @@ dotnet RDocs.dll --help
 dotnet RDocs.dll path/to/document.rdoc --output path/to/output.html
 ```
 
-The executable distribution contains the generator, not HTMLKit. Documents
-and their included templates remain separate inputs; `%INCLUDE` paths resolve
-relative to each declaring `.rdoc` file. The repository example can be run
-from a checkout with the published CLI:
+The published directory includes the optional HTMLKit under
+`templates/HTMLKit/` alongside the generator. Copy the kit into a document
+project if desired; the generator does not require the kit. Documents and
+their included templates remain separate inputs, and `%INCLUDE` paths resolve
+relative to each declaring `.rdoc` file. For a first document using the
+published files, follow the [quick start](../README.md#first-document).
+
+The repository example can be run from a checkout with the published CLI:
 
 ```shell
 dotnet src/RDocs/bin/Release/net10.0/publish/RDocs.dll examples/example.rdoc -o example.html

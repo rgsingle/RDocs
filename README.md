@@ -38,6 +38,51 @@ RDocs is distributed as a portable framework-dependent application and
 requires the .NET 10 runtime on the user's machine. See
 [distribution](docs/distribution.md) for the publish command and run examples.
 
+## First document
+
+Publish RDocs as described in [distribution](docs/distribution.md), or obtain
+the published files. Copy the included `templates/HTMLKit` folder into a
+separate project folder; the kit is optional and can be replaced by your own
+templates. For example, arrange the folders like this:
+
+```text
+rdocs/
+  RDocs.dll
+  templates/HTMLKit/
+my-docs/
+  index.rdoc
+  templates/HTMLKit/
+```
+
+Save this UTF-8 text as `my-docs/index.rdoc`:
+
+```text
+%INCLUDE:
+  - templates/HTMLKit/page.html
+  - templates/HTMLKit/styles.html
+  - templates/HTMLKit/title_block.html
+  - templates/HTMLKit/section.html
+title: Getting started
+summary: A short introduction.
+heading: Overview
+text: My first RDocs page.
+---
+{% IMPORT page %}
+```
+
+From the folder containing `rdocs` and `my-docs`, run:
+
+```shell
+dotnet rdocs/RDocs.dll my-docs/index.rdoc
+```
+
+Open `my-docs/index.html` in a browser. Includes resolve relative to the
+document, and the default output is written beside it. The generated page
+does not need RDocs, HTMLKit, or a network connection to be viewed.
+See [HTMLKit](templates/HTMLKit/README.md) for additional components.
+
+## Repository example
+
 Generate the complete standalone example page from the repository root with:
 
 ```shell
