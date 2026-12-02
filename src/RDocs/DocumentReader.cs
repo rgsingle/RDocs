@@ -10,10 +10,14 @@ public static class DocumentReader
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
     /// <summary>Reads a document from disk using strict UTF-8.</summary>
-    public static Document Read(string path)
+    public static Document Read(string path) => Read(path, PhysicalFileSystem.Instance);
+
+    /// <summary>Reads a document through the supplied file-system boundary.</summary>
+    internal static Document Read(string path, IFileSystem fileSystem)
     {
+        ArgumentNullException.ThrowIfNull(fileSystem);
         string fullPath = Path.GetFullPath(path);
-        byte[] bytes = File.ReadAllBytes(fullPath);
+        byte[] bytes = fileSystem.ReadAllBytes(fullPath);
         try { return Parse(Utf8.GetString(bytes), fullPath); }
         catch (DecoderFallbackException ex)
         {
