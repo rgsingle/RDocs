@@ -7,17 +7,28 @@ internal sealed record PreparedDocument(Document Document, IReadOnlyDictionary<s
     IReadOnlyList<string> IncludedPaths);
 
 /// <summary>Generates an HTML output file from an RDocs document.</summary>
-public static class DocumentGenerator
+public sealed class DocumentGenerator
 {
-    /// <summary>Renders fully before replacing the output with UTF-8 without a BOM.</summary>
-    public static void Generate(string inputPath, string outputPath) =>
-        Generate(inputPath, outputPath, PhysicalFileSystem.Instance);
+    private readonly IFileSystem fileSystem;
+    private readonly DocumentReader reader;
+    private readonly TemplateResolver resolver;
+    private readonly TemplateRenderer renderer = new();
 
-    /// <summary>Generates output using the supplied file-system boundary.</summary>
-    internal static void Generate(string inputPath, string outputPath, IFileSystem fileSystem)
+    /// <summary>Creates a generator using the physical file system.</summary>
+    public DocumentGenerator() : this(PhysicalFileSystem.Instance) { }
+
+    /// <summary>Creates a generator using the supplied file-system boundary.</summary>
+    internal DocumentGenerator(IFileSystem fileSystem)
     {
-        ArgumentNullException.ThrowIfNull(fileSystem);
-        PreparedDocument prepared = Prepare(inputPath, fileSystem);
+        this.fileSystem = fileSystem ?? throw new ArgumentNullException(nameof(fileSystem));
+        reader = new DocumentReader(fileSystem, new YamlParser());
+        resolver = new TemplateResolver(fileSystem);
+    }
+
+    /// <summary>Renders fully before replacing the output with UTF-8 without a BOM.</summary>
+    public void Generate(string inputPath, string outputPath)
+    {
+        PreparedDocument prepared = Prepare(inputPath);
         string destination = Path.GetFullPath(outputPath);
         string comparisonDestination = fileSystem.ResolveSymbolicLinks(destination);
         var protectedPaths = new[] { inputPath }.Concat(prepared.IncludedPaths);
@@ -27,22 +38,22 @@ public static class DocumentGenerator
         if (protectedPaths.Any(path =>
                 string.Equals(fileSystem.ResolveSymbolicLinks(path), comparisonDestination, comparison)))
             throw new RDocsFormatException("Output path cannot replace the input document or an included template.", destination);
-        Write(prepared, destination, fileSystem);
+        Write(prepared, destination);
     }
 
     /// <summary>Reads the source and all of its named templates before rendering.</summary>
-    internal static PreparedDocument Prepare(string inputPath, IFileSystem fileSystem)
+    internal PreparedDocument Prepare(string inputPath)
     {
-        Document document = DocumentReader.Read(inputPath, fileSystem);
-        var templates = TemplateResolver.Resolve(inputPath, document, fileSystem, out var includedPaths);
+        Document document = reader.Read(inputPath);
+        var templates = resolver.Resolve(inputPath, document, out var includedPaths);
         return new PreparedDocument(document, templates, includedPaths);
     }
 
     /// <summary>Renders and atomically replaces a validated destination.</summary>
-    internal static void Write(PreparedDocument prepared, string outputPath, IFileSystem fileSystem)
+    internal void Write(PreparedDocument prepared, string outputPath)
     {
         string destination = Path.GetFullPath(outputPath);
-        string rendered = TemplateRenderer.Render(prepared.Document, prepared.Templates);
+        string rendered = renderer.Render(prepared.Document, prepared.Templates);
         string directory = Path.GetDirectoryName(destination)!;
         string temporary = Path.Combine(directory, $".rdocs-{Guid.NewGuid():N}.tmp");
         bool ownsTemporary = false;

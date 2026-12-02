@@ -5,11 +5,12 @@ using System.Globalization;
 namespace RDocs;
 
 /// <summary>Evaluates parsed templates against document context.</summary>
-public static class TemplateRenderer
+public sealed class TemplateRenderer
 {
     private const int MaximumIterations = 100000;
+    private readonly TemplateParser parser = new();
     /// <summary>Renders the raw document body and its named imports.</summary>
-    public static string Render(Document document, IReadOnlyDictionary<string, Template> templates)
+    public string Render(Document document, IReadOnlyDictionary<string, Template> templates)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(templates);
@@ -35,8 +36,8 @@ public static class TemplateRenderer
     }
 
     // Construct a nested program after lexical and syntactic validation.
-    private static IReadOnlyList<TemplateNode> ParseProgram(string content, string? path, SourceLocation? start) =>
-        TemplateParser.ParseProgram(content, path, start).Nodes;
+    private IReadOnlyList<TemplateNode> ParseProgram(string content, string? path, SourceLocation? start) =>
+        parser.ParseProgram(content, path, start).Nodes;
 
     // Evaluate nested blocks using isolated loop scopes and a shared import stack.
     private static void RenderNodes(

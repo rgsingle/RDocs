@@ -1,0 +1,5 @@
+documents:
+  - source: ../missing-includes/first.rdoc
+    output: ../generated/missing-include/first.html
+  - source: ../missing-includes/second.rdoc
+    output: ../generated/missing-include/second.html

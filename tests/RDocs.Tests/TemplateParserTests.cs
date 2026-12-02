@@ -11,7 +11,7 @@ public sealed class TemplateParserTests
     public void ParseProducesLocatedTokensAndArguments()
     {
         string path = FixturePaths.Get("parser", "valid.txt");
-        var tokens = TemplateParser.Parse(File.ReadAllText(path), path, new SourceLocation(7, 3));
+        var tokens = new TemplateParser().Parse(File.ReadAllText(path), path, new SourceLocation(7, 3));
         Assert.HasCount(4, tokens);
         Assert.AreEqual(TemplateTokenKind.Text, tokens[0].Kind);
         Assert.AreEqual("Hello ", tokens[0].Value);
@@ -40,7 +40,7 @@ public sealed class TemplateParserTests
     public void ParseRejectsInvalidSyntax(string filename)
     {
         string path = FixturePaths.Get("parser", filename);
-        var error = Assert.ThrowsExactly<RDocsFormatException>(() => TemplateParser.Parse(File.ReadAllText(path), path));
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() => new TemplateParser().Parse(File.ReadAllText(path), path));
         Assert.AreEqual(path, error.SourcePath);
         Assert.AreEqual(1, error.Line);
         Assert.IsGreaterThan(0, error.Column.GetValueOrDefault());

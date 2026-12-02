@@ -1,0 +1,5 @@
+documents:
+  - source: ../first.rdoc
+    output: ../generated/output-symlink/first.html
+  - source: ../second.rdoc
+    output: ../generated/output-symlink/second.html
