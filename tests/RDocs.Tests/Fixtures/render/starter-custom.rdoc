@@ -1,0 +1,6 @@
+%INCLUDE:
+  - ../templates/HTMLKit/starter.html
+  - starter-custom.html
+label: "Custom & separate"
+---
+{% IMPORT custom WITH label %}

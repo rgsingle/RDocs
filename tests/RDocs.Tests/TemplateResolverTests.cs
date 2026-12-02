@@ -34,6 +34,40 @@ public sealed class TemplateResolverTests
         Assert.IsFalse(templates.ContainsKey("kit"));
     }
 
+    /// <summary>Keeps the bundled definitions identical to the individual kit components.</summary>
+    [TestMethod]
+    public void StarterBundleMatchesIndividualComponents()
+    {
+        string documentPath = FixturePaths.Get("render", "htmlkit.rdoc");
+        var metadata = new Dictionary<string, MetadataValue>();
+        var bundle = new Document(metadata, new[] { "../templates/HTMLKit/starter.html" }, "");
+        var components = new Document(metadata, new[]
+        {
+            "../templates/HTMLKit/page.html", "../templates/HTMLKit/page_start.html",
+            "../templates/HTMLKit/page_end.html", "../templates/HTMLKit/styles.html",
+            "../templates/HTMLKit/title_block.html", "../templates/HTMLKit/section.html",
+            "../templates/HTMLKit/note.html", "../templates/HTMLKit/code_block.html"
+        }, "");
+        var bundled = TemplateResolver.Resolve(documentPath, bundle);
+        var individual = TemplateResolver.Resolve(documentPath, components);
+        CollectionAssert.AreEquivalent(individual.Keys.ToArray(), bundled.Keys.ToArray());
+        foreach (var entry in individual)
+        {
+            Assert.AreEqual(entry.Value.Content, bundled[entry.Key].Content, entry.Key);
+        }
+    }
+
+    /// <summary>Rejects a bundle combined with a component defining the same name.</summary>
+    [TestMethod]
+    public void StarterBundleRejectsDuplicateComponent()
+    {
+        string path = FixturePaths.Get("render", "starter-duplicate.rdoc");
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() =>
+            TemplateResolver.Resolve(path, DocumentReader.Read(path)));
+        StringAssert.Contains(error.Message, "section");
+        Assert.AreEqual(FixturePaths.Get("templates", "HTMLKit", "section.html"), error.SourcePath);
+    }
+
     /// <summary>Rejects absolute paths across platform path conventions.</summary>
     [TestMethod]
     [DataRow("/absolute/file.html")]
