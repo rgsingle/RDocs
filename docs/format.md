@@ -116,3 +116,42 @@ invalid command usage. Diagnostics go to standard error and help goes to
 standard output.
 The `%INCLUDE:` extension above uses the same two-space block-sequence form.
 See [the example](../examples/example.rdoc).
+
+## Build manifests
+
+`rdocs build site.yaml` generates a set of pages using the same per-document
+pipeline and named templates. A manifest is strict UTF-8 with an optional BOM:
+
+```yaml
+documents:
+  - source: docs/index.rdoc
+    output: site/index.html
+  - source: docs/guide.rdoc
+    output: site/guide.html
+```
+
+This BCL-only YAML subset consists of exactly one `documents:` key and a
+nonempty sequence. Each item must have `source` followed by `output`, using
+the exact indentation shown. Values are nonempty unquoted or double-quoted
+strings using the scalar rules above; quoted strings have no escapes.
+Comments occupy whole lines, blank lines are allowed, and tabs in indentation,
+other keys, inline comments, anchors, tags, flow syntax and other YAML features
+are rejected. Each path is relative to the manifest directory, regardless of
+the working directory; absolute and drive-qualified paths are rejected.
+Parent-relative paths are allowed, so manifests are trusted input and there is
+no project-root boundary. Each output is explicit; its directory must already
+exist and be writable. Links between generated pages must be authored relative
+to their output locations. Includes still resolve relative to each source.
+
+Before writing, RDocs rejects duplicate sources, duplicate outputs, and any
+output matching the manifest, any source, or any included template, including
+existing symbolic-link aliases. Path comparisons are case-insensitive on
+Windows and macOS and case-sensitive elsewhere. It reads and resolves every
+source and include before writing anything: a manifest, collision, source, or
+include error aborts the whole batch. After that preflight, pages are rendered
+in order; rendering or output errors are reported per source, leave that page's
+existing output unchanged, and do not stop later pages. Successful pages are
+not rolled back. A build returns 1 if any page fails, or 0 if all succeed;
+invalid command usage returns 2. Existing outputs may be replaced on success.
+Like single-document generation, this is not a transaction and assumes files
+are not concurrently modified during a build.
