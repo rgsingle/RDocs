@@ -11,10 +11,16 @@ public static class TemplateResolver
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
     /// <summary>Loads included files and registers their named definitions.</summary>
-    public static IReadOnlyDictionary<string, Template> Resolve(string documentPath, Document document)
+    public static IReadOnlyDictionary<string, Template> Resolve(string documentPath, Document document) =>
+        Resolve(documentPath, document, PhysicalFileSystem.Instance);
+
+    /// <summary>Loads included files through the supplied file-system boundary.</summary>
+    internal static IReadOnlyDictionary<string, Template> Resolve(
+        string documentPath, Document document, IFileSystem fileSystem)
     {
         ArgumentException.ThrowIfNullOrEmpty(documentPath);
         ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(fileSystem);
         string directory = Path.GetDirectoryName(Path.GetFullPath(documentPath))!;
         var templates = new Dictionary<string, Template>(StringComparer.Ordinal);
         for (int i = 0; i < document.Includes.Count; i++)
@@ -37,7 +43,7 @@ public static class TemplateResolver
                 throw new RDocsFormatException($"Template file must have an .html extension: '{include}'.",
                     Path.GetFullPath(documentPath), location?.Line, location?.Column);
             }
-            byte[] bytes = File.ReadAllBytes(path);
+            byte[] bytes = fileSystem.ReadAllBytes(path);
             string content;
             try { content = Utf8.GetString(bytes); }
             catch (DecoderFallbackException ex)

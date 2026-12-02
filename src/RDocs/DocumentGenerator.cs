@@ -6,10 +6,15 @@ namespace RDocs;
 public static class DocumentGenerator
 {
     /// <summary>Renders fully before replacing the output with UTF-8 without a BOM.</summary>
-    public static void Generate(string inputPath, string outputPath)
+    public static void Generate(string inputPath, string outputPath) =>
+        Generate(inputPath, outputPath, PhysicalFileSystem.Instance);
+
+    /// <summary>Generates output using the supplied file-system boundary.</summary>
+    internal static void Generate(string inputPath, string outputPath, IFileSystem fileSystem)
     {
-        Document document = DocumentReader.Read(inputPath);
-        var templates = TemplateResolver.Resolve(inputPath, document);
+        ArgumentNullException.ThrowIfNull(fileSystem);
+        Document document = DocumentReader.Read(inputPath, fileSystem);
+        var templates = TemplateResolver.Resolve(inputPath, document, fileSystem);
         string destination = Path.GetFullPath(outputPath);
         var protectedPaths = new[] { Path.GetFullPath(inputPath) }.Concat(templates.Values.Select(template => Path.GetFullPath(template.Path)));
         StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
@@ -18,16 +23,19 @@ public static class DocumentGenerator
         string rendered = TemplateRenderer.Render(document, templates);
         string directory = Path.GetDirectoryName(destination)!;
         string temporary = Path.Combine(directory, $".rdocs-{Guid.NewGuid():N}.tmp");
+        bool ownsTemporary = false;
         try
         {
-            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            Stream stream = fileSystem.CreateNew(temporary);
+            ownsTemporary = true;
+            using (stream)
             using (var writer = new StreamWriter(stream, new UTF8Encoding(false, true)))
                 writer.Write(rendered);
-            File.Move(temporary, destination, true);
+            fileSystem.Move(temporary, destination, true);
         }
         finally
         {
-            if (File.Exists(temporary)) File.Delete(temporary);
+            if (ownsTemporary && fileSystem.Exists(temporary)) fileSystem.Delete(temporary);
         }
     }
 }
