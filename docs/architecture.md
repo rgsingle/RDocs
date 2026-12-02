@@ -2,11 +2,14 @@
 
 RDocs is a standalone .NET 10 CLI with no application NuGet dependencies.
 The pipeline reads a document, parses its limited YAML-style header and raw
-body, resolves included template definitions, lexes and parses nested template
+body, recursively resolves included documents relative to their declarers,
+registers their definitions with document metadata as defaults, lexes and parses nested template
 programs, evaluates them against scoped context, and
 writes the result. It renders fully before replacing the output using a
 temporary file in the destination directory. It rejects output paths that
-would replace the source document or an included template. The CLI reports
+would replace the source document or any included file, including include-only
+documents. Imports overlay full or explicitly selected caller context on each
+definition's defaults. The CLI reports
 processing errors without replacing an existing output. File reads and output
 replacement, including symbolic-link resolution for protected paths, pass
 through an internal file-system boundary.

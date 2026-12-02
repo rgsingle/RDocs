@@ -37,8 +37,8 @@ internal static class ManifestBuilder
             {
                 PreparedDocument document = DocumentGenerator.Prepare(entry.Source, fileSystem);
                 prepared.Add((entry, document));
-                foreach (Template template in document.Templates.Values)
-                    protectedPaths.Add(fileSystem.ResolveSymbolicLinks(template.Path));
+                foreach (string path in document.IncludedPaths)
+                    protectedPaths.Add(fileSystem.ResolveSymbolicLinks(path));
             }
             catch (Exception ex) when (IsProcessingError(ex))
             {

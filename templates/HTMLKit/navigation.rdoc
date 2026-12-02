@@ -1,2 +1,3 @@
+---
 {% DEFINE navigation_start %}<nav aria-label="{{ label }}"><ul>{% ENDDEFINE %}
 {% DEFINE navigation_end %}</ul></nav>{% ENDDEFINE %}

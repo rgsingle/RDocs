@@ -1,3 +1,4 @@
+---
 {% DEFINE table_start %}<table><caption>{{ caption }}</caption>{% ENDDEFINE %}
 {% DEFINE table_end %}</table>{% ENDDEFINE %}
 {% DEFINE table_row_start %}<tr>{% ENDDEFINE %}

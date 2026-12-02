@@ -15,7 +15,7 @@ template-file paths:
 
 ```yaml
 %INCLUDE:
-  - ../templates/HTMLKit/title_block.html
+  - ../templates/HTMLKit/title_block.rdoc
 ```
 
 This reserved RDocs directive is distinct from ordinary context variables
@@ -23,10 +23,13 @@ such as `title`. Its syntax is YAML-directive-style, but it is an RDocs
 extension, not a standard YAML directive or a valid ordinary YAML mapping key.
 Each template path resolves relative to its declaring `.rdoc` file; absolute
 paths are rejected. There is no project-root boundary or CLI root option.
-The resolver reads included `.html` files as UTF-8 (the extension is
-case-insensitive) and registers their named
-definitions. Names are case-sensitive and independent of file names; duplicate
-names and unreadable files are errors.
+The resolver reads included `.rdoc` files as normal UTF-8 documents, including
+their header and body, and registers the named definitions in their bodies.
+Their own includes resolve relative to the included document, recursively.
+An include-only document may have an empty body; include cycles are errors.
+Legacy `.html` definition files remain supported. Extensions are
+case-insensitive. Names are case-sensitive and independent of file names;
+duplicate names and unreadable files are errors.
 
 RDocs documents and included templates are trusted inputs. Parent-relative
 includes are allowed and are not confined to the project directory. Literal
@@ -35,9 +38,12 @@ into pages served to other users.
 
 ## Template definitions
 
-Each included file must contain one or more definitions:
+Each included document's body contains one or more definitions (or may be
+empty when it includes other documents):
 
 ```text
+name: friend
+---
 {% DEFINE greeting %}Hello, {{ name }}{% ENDDEFINE %}
 {% DEFINE farewell %}Goodbye, {{ name }}{% ENDDEFINE %}
 ```
@@ -61,9 +67,15 @@ original name is preserved. For example:
 ```
 
 In the partial, `name1` is available as `name`, while `title` remains
-`title`. Imports without `WITH` receive the full caller context; `WITH`
-passes only the named values. Duplicate aliases, missing values or templates,
-and import cycles are errors. Repeated non-cyclic imports are allowed.
+`title`. Each definition starts with its declaring document's metadata as
+defaults. Imports without `WITH` overlay the full caller context; `WITH`
+overlays only the named values, including aliases, so unselected caller values
+remain inaccessible unless the template declares its own default for them.
+Each nested import applies its own declaring document's defaults first, then
+its immediate caller's selected context. Defaults may be scalars or sequences
+and follow the normal header validation rules. Missing `WITH` sources are
+errors even when a default exists. Duplicate aliases, missing values or
+templates, and import cycles are errors. Repeated non-cyclic imports are allowed.
 
 `{{ name }}` interpolates a scalar string using HTML escaping. List-valued
 metadata can be passed through imports but cannot be interpolated. Literal

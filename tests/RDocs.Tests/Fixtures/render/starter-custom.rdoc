@@ -1,5 +1,5 @@
 %INCLUDE:
-  - ../templates/HTMLKit/starter.html
+  - ../templates/HTMLKit/starter.rdoc
   - starter-custom.html
 label: "Custom & separate"
 ---

@@ -7,7 +7,11 @@ the example works when invoked from the repository root; absolute paths are
 rejected.
 
 `authoring.rdoc` demonstrates links, navigation, a sequence-driven list, and a table using the
-starter bundle. Generate it with
+starter bundle. It also includes [footer.html](footer.html), a headerless
+non-`.rdoc` definition, and imports it with an escaped caller value. The kit's
+[page_end.rdoc](../templates/HTMLKit/page_end.rdoc) illustrates an included
+`.rdoc` template with an empty header and no variable declarations; the
+example imports it to close the page. Generate it with
 `dotnet run --project src/RDocs -- examples/authoring.rdoc -o authoring.html`.
 See the [HTMLKit guide](../templates/HTMLKit/README.md#links-lists-tables-and-navigation)
 for dependencies, accessibility, and the trusted-markup boundary.

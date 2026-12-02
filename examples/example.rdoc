@@ -1,5 +1,5 @@
 %INCLUDE:
-  - ../templates/HTMLKit/starter.html
+  - ../templates/HTMLKit/starter.rdoc
 title: "Getting started with RDocs"
 summary: "A complete standalone page composed from reusable HTML templates."
 overview_heading: "A small document generator"

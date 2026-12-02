@@ -1,0 +1,4 @@
+%INCLUDE:
+  - parts/greeting.rdoc
+  - parts/outer.rdoc
+---

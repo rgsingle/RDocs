@@ -1,3 +1,4 @@
+---
 {% DEFINE styles %}<style>
     :root {
       color-scheme: light;

@@ -1,5 +1,5 @@
 %INCLUDE:
-  - ../templates/HTMLKit/starter.html
+  - ../templates/HTMLKit/starter.rdoc
 href: "https://example.com/?a=1&b=2"
 text: "<strong>A & B</strong>"
 label: "Guide & reference"

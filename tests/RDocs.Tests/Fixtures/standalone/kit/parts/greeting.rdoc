@@ -1,0 +1,7 @@
+title: Default title
+suffix: Default suffix
+items:
+  - one
+  - two
+---
+{% DEFINE greeting %}{{ title }}|{{ suffix }}|{% FOREACH item IN items %}{{ item }}{% ENDFOREACH %}{% IF hidden %}|visible{% ENDIF %}{% ENDDEFINE %}

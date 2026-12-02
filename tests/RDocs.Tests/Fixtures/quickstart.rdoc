@@ -1,5 +1,5 @@
 %INCLUDE:
-  - templates/HTMLKit/starter.html
+  - templates/HTMLKit/starter.rdoc
 title: Getting started
 summary: A short introduction.
 heading: Overview
