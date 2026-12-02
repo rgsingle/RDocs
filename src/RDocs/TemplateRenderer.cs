@@ -1,11 +1,13 @@
 using System.Net;
 using System.Text;
+using System.Globalization;
 
 namespace RDocs;
 
 /// <summary>Evaluates parsed templates against document context.</summary>
 public static class TemplateRenderer
 {
+    private const int MaximumIterations = 100000;
     /// <summary>Renders the raw document body and its named imports.</summary>
     public static string Render(Document document, IReadOnlyDictionary<string, Template> templates)
     {
@@ -22,23 +24,29 @@ public static class TemplateRenderer
         foreach (var entry in document.Metadata)
             documentContext.Add(entry.Key, entry.Value);
 
-        var parsed = new Dictionary<string, IReadOnlyList<TemplateToken>>(StringComparer.Ordinal);
+        var parsed = new Dictionary<string, IReadOnlyList<TemplateNode>>(StringComparer.Ordinal);
         foreach (var template in templateRegistry.Values)
-            parsed.Add(template.Name, TemplateParser.Parse(template.Content, template.Path, template.BodyLocation));
-        var body = TemplateParser.Parse(document.Body, document.SourcePath, document.BodyLocation);
+            parsed.Add(template.Name, ParseProgram(template.Content, template.Path, template.BodyLocation));
+        var body = ParseProgram(document.Body, document.SourcePath, document.BodyLocation);
         var result = new StringBuilder();
-        RenderTokens(body, documentContext, document.SourcePath, templateRegistry, parsed, new List<string>(), result);
+        int iterations = 0;
+        RenderNodes(body, documentContext, document.SourcePath, templateRegistry, parsed, new List<string>(), result, ref iterations);
         return result.ToString();
     }
 
-    // Expand tokens using a stack that detects cycles without forbidding repeated imports.
-    private static void RenderTokens(
-        IReadOnlyList<TemplateToken> tokens, IReadOnlyDictionary<string, MetadataValue> context, string? path,
-        IReadOnlyDictionary<string, Template> templates, IReadOnlyDictionary<string, IReadOnlyList<TemplateToken>> parsed,
-        List<string> stack, StringBuilder output)
+    // Construct a nested program after lexical and syntactic validation.
+    private static IReadOnlyList<TemplateNode> ParseProgram(string content, string? path, SourceLocation? start) =>
+        TemplateParser.ParseProgram(content, path, start).Nodes;
+
+    // Evaluate nested blocks using isolated loop scopes and a shared import stack.
+    private static void RenderNodes(
+        IReadOnlyList<TemplateNode> nodes, IReadOnlyDictionary<string, MetadataValue> context, string? path,
+        IReadOnlyDictionary<string, Template> templates, IReadOnlyDictionary<string, IReadOnlyList<TemplateNode>> parsed,
+        List<string> stack, StringBuilder output, ref int iterations)
     {
-        foreach (TemplateToken token in tokens)
+        foreach (TemplateNode node in nodes)
         {
+            TemplateToken token = node.Token;
             if (token.Kind == TemplateTokenKind.Text)
             {
                 output.Append(token.Value);
@@ -51,6 +59,49 @@ public static class TemplateRenderer
                 if (value.IsSequence || value.Values.Count != 1)
                     throw Error(path, token, $"Variable '{token.Value}' is not a string.");
                 output.Append(WebUtility.HtmlEncode(value.Values[0]));
+                continue;
+            }
+            if (token.Kind == TemplateTokenKind.If)
+            {
+                foreach (TemplateBranch branch in node.Branches!)
+                {
+                    if (branch.Condition is null || IsTrue(context, branch.Condition.Value))
+                    {
+                        RenderNodes(branch.Body, context, path, templates, parsed, stack, output, ref iterations);
+                        break;
+                    }
+                }
+                continue;
+            }
+            if (token.Kind is TemplateTokenKind.For or TemplateTokenKind.Foreach)
+            {
+                IEnumerable<string> values;
+                if (token.Kind == TemplateTokenKind.Foreach)
+                {
+                    if (!context.TryGetValue(token.Value, out MetadataValue? sequence))
+                        throw Error(path, token, $"Missing variable '{token.Value}'.");
+                    if (!sequence.IsSequence) throw Error(path, token, $"Variable '{token.Value}' is not a sequence.");
+                    values = sequence.Values;
+                }
+                else
+                {
+                    string[] bounds = token.Value.Split("..", StringSplitOptions.None);
+                    if (!int.TryParse(bounds[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int lower) ||
+                        !int.TryParse(bounds[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int upper))
+                        throw Error(path, token, "Range bounds must be 32-bit integers.");
+                    long count = Math.Max(0L, (long)upper - lower);
+                    if (count > MaximumIterations) throw Error(path, token, "Loop iteration limit exceeded.");
+                    values = Enumerable.Range(lower, (int)count).Select(value => value.ToString(CultureInfo.InvariantCulture));
+                }
+                foreach (string value in values)
+                {
+                    if (++iterations > MaximumIterations) throw Error(path, token, "Loop iteration limit exceeded.");
+                    var local = new Dictionary<string, MetadataValue>(context, StringComparer.Ordinal)
+                    {
+                        [token.Arguments![0].Source] = new MetadataValue(false, new[] { value })
+                    };
+                    RenderNodes(node.Body!, local, path, templates, parsed, stack, output, ref iterations);
+                }
                 continue;
             }
             if (!templates.TryGetValue(token.Value, out Template? template))
@@ -71,10 +122,15 @@ public static class TemplateRenderer
                 childContext = selected;
             }
             stack.Add(token.Value);
-            RenderTokens(parsed[token.Value], childContext, template.Path, templates, parsed, stack, output);
+            RenderNodes(parsed[token.Value], childContext, template.Path, templates, parsed, stack, output, ref iterations);
             stack.RemoveAt(stack.Count - 1);
         }
     }
+
+    // Missing and empty values are false; all nonempty strings and sequences are true.
+    private static bool IsTrue(IReadOnlyDictionary<string, MetadataValue> context, string name) =>
+        context.TryGetValue(name, out MetadataValue? value) &&
+        (value.IsSequence ? value.Values.Count > 0 : value.Values.Count == 1 && value.Values[0].Length > 0);
 
     // Report an evaluation error at the originating token.
     private static RDocsFormatException Error(string? path, TemplateToken token, string message) =>

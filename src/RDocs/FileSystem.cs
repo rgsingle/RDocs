@@ -23,6 +23,7 @@ internal sealed class PhysicalFileSystem : IFileSystem
     /// <summary>Gets the shared physical file-system implementation.</summary>
     public static PhysicalFileSystem Instance { get; } = new();
 
+    /// <summary>Prevents creating additional physical file-system instances.</summary>
     private PhysicalFileSystem() { }
 
     /// <summary>Reads all bytes from a file.</summary>

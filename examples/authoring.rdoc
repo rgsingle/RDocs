@@ -9,6 +9,9 @@ steps_href: "#steps"
 steps_link: Steps
 first_step: Choose a document.
 second_step: Generate & review the page.
+topics:
+  - Plan & write
+  - Review <carefully>
 table_caption: Supported inputs
 type_heading: Type
 description_heading: Description
@@ -43,5 +46,9 @@ guide_text: Read the guide
     {% IMPORT list_item WITH first_step AS text %}
     {% IMPORT list_item WITH second_step AS text %}
   {% IMPORT ordered_list_end %}
+</section>
+<section>
+  <h2>Topics</h2>
+  {% IMPORT unordered_list WITH topics AS items %}
 </section>
 {% IMPORT page_end %}

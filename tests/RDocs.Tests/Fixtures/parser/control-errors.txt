@@ -1,0 +1,13 @@
+{% ELSE %}
+{% ENDIF %}
+{% IF a %}{% ELSE %}{% ELSEIF b %}{% ENDIF %}
+{% IF a %}{% ENDFOR %}
+{% FOREACH item IN list %}
+{% FOR i IN 0..2 %}{% ENDIF %}
+{% IF a == b %}{% ENDIF %}
+{% FOR i IN x..2 %}{% ENDFOR %}
+{% FOREACH i IN 1..2 %}{% ENDFOREACH %}
+{% ELSE extra %}
+{% IF flag %}
+{% IF flag %}ok{% ELSE %}{% ELSE %}{% ENDIF %}
+{% IF flag %}ok{% ELSE %}{% FOR i IN 0..2 %}{% ENDIF %}

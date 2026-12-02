@@ -1,0 +1,11 @@
+%INCLUDE:
+  - control-flow.html
+name: outer
+empty: ""
+enabled: yes
+items:
+  - A & B
+  - <two>
+---
+{% IF missing %}wrong{% ELSEIF empty %}wrong{% ELSEIF enabled %}yes{% ELSE %}wrong{% ENDIF %}
+{% FOREACH name IN items %}[{{ name }}:{% IMPORT echo WITH name AS value %}{% FOR n IN -1..1 %}{{ n }}{% ENDFOR %}]{% ENDFOREACH %}|{{ name }}{% FOR n IN 2..2 %}wrong{% ENDFOR %}{% FOR n IN 2..1 %}wrong{% ENDFOR %}

@@ -1,0 +1,5 @@
+{% FOREACH x IN missing %}x{% ENDFOREACH %}
+{% FOREACH x IN scalar %}x{% ENDFOREACH %}
+{% FOR x IN 2147483648..2147483649 %}x{% ENDFOR %}
+{% FOR x IN 0..100001 %}x{% ENDFOR %}
+{% FOR x IN 0..400 %}{% FOR y IN 0..400 %}x{% ENDFOR %}{% ENDFOR %}

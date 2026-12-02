@@ -19,7 +19,7 @@ public sealed class RDocsFormatException : Exception
     /// <summary>The one-based source column, if known.</summary>
     public int? Column { get; }
 
-    // Keep diagnostics readable without discarding structured location data.
+    /// <summary>Formats the diagnostic while retaining location data in separate properties.</summary>
     private static string FormatMessage(string message, string? path, int? line, int? column) =>
         line.HasValue ? $"{path ?? "<input>"}({line},{column ?? 1}): {message}" :
         path is null ? message : $"{path}: {message}";
