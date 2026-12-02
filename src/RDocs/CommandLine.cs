@@ -107,7 +107,7 @@ public static class CommandLine
         return new CommandLinePaths(inputPath, outputPath);
     }
 
-    // Report invalid command-line arguments.
+    /// <summary>Prints usage information and returns the usage-error exit code.</summary>
     private static int UsageError(TextWriter error)
     {
         error.WriteLine(Usage);

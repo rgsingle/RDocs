@@ -72,6 +72,46 @@ cannot nest, and unterminated comments or directives are errors.
 See the [HTMLKit authoring example](../examples/authoring.rdoc) for composing
 links, lists, navigation, and tables without treating metadata as markup.
 
+## Conditional and loop statements
+
+Statements are case-sensitive and can nest inside each other and imported
+templates. Each conditional selects the first true branch:
+
+```text
+{% IF primary %}Primary
+{% ELSEIF secondary %}Secondary
+{% ELSE %}Neither
+{% ENDIF %}
+```
+
+Conditions are a single case-sensitive variable name, not an expression.
+A missing variable, empty scalar or empty sequence is false; a nonempty
+scalar or sequence is true. In particular, the strings `false` and `0` are
+true. There are no comparisons, negation, boolean operators or literals.
+Only the selected branch is evaluated.
+
+```text
+{% FOR number IN 1..4 %}{{ number }} {% ENDFOR %}
+{% FOREACH item IN items %}<li>{{ item }}</li>{% ENDFOREACH %}
+```
+
+`FOR` takes literal 32-bit decimal bounds (optionally prefixed with `-`) and counts upwards from
+the first bound, inclusive, to the second, exclusive. If the first bound is
+greater than or equal to the second, the loop is empty. `FOREACH` requires a
+sequence variable, visits its string items in order, and does nothing for an
+empty sequence. Missing or scalar sources are errors. Headers cannot currently
+declare empty sequences, but callers of the rendering API can supply them.
+
+Each iteration binds a scalar variable in a fresh local scope; it shadows an
+existing variable of the same name without changing the enclosing scope.
+Nested loops and imports see that binding, and `WITH` still restricts imported
+context. Values are escaped during interpolation as usual. Syntax is checked
+even in unselected branches. Unmatched, misplaced or unclosed block markers,
+invalid operands, out-of-range bounds and invalid loop sources report the
+source location. Template blocks may nest at most 128 levels, and a render
+may execute at most 100,000 loop iterations in total, including nested loops
+and imports. Literal markup and included files remain trusted input.
+
 ## YAML subset
 
 The parser uses only the .NET base class library and does not support full

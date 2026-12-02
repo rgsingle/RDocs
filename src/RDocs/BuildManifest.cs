@@ -27,7 +27,7 @@ internal static class BuildManifest
         int entryLine = 0;
         string[] lines = text.Split('\n');
 
-        // Complete an entry before beginning the next one.
+        /* Completes an entry before beginning the next one. */
         void CompleteEntry()
         {
             if (source is null) return;

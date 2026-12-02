@@ -1,0 +1,4 @@
+{% IF empty_list %}bad{% ELSEIF blank %}bad{% ELSE %}empty{% ENDIF %}
+{% IF text_false %}nonempty{% ENDIF %}
+{% FOREACH item IN empty_list %}bad{% ENDFOREACH %}
+{% FOREACH item IN items %}{{ item }}{% FOREACH item IN items %}({{ item }}){% ENDFOREACH %}{{ item }}{% ENDFOREACH %}|{{ item }}

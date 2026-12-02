@@ -10,8 +10,9 @@ includes a reserved `%INCLUDE:` extension.
 
 ## Status
 
-RDocs parses documents and named template definitions, renders imports and
-HTML-escaped scalar values, and writes the result as UTF-8 without a BOM.
+RDocs parses documents and named template definitions, renders imports,
+conditionals, loops and HTML-escaped scalar values, and writes the result as
+UTF-8 without a BOM. See the [control-flow syntax](docs/format.md#conditional-and-loop-statements).
 It implements a limited YAML subset, not full YAML.
 Treat source documents and included templates as trusted input: body markup
 is preserved, and relative includes are not confined to a project directory.

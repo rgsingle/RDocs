@@ -1,0 +1,8 @@
+%INCLUDE:
+  - ../templates/HTMLKit/starter.html
+items:
+  - One
+  - Two & three
+label: Rating
+---
+{% IMPORT unordered_list WITH items %}{% IMPORT rating_scale WITH label %}

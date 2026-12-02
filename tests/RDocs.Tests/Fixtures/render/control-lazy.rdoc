@@ -1,0 +1,5 @@
+enabled: yes
+---
+{% IF enabled %}first{% ELSEIF absent %}bad{% ELSE %}{{ missing }}{% ENDIF %}
+{% IF absent %}{% FOREACH x IN missing %}bad{% ENDFOREACH %}{% ELSE %}{% IF enabled %}nested{% ENDIF %}{% ENDIF %}
+{% FOR n IN 2147483646..2147483647 %}{{ n }}{% ENDFOR %}

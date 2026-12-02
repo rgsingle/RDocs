@@ -42,7 +42,7 @@ public static class DocumentReader
         int position = 0;
         int lineNumber = 0;
 
-        // Commit a completed sequence before parsing the next entry.
+        /* Commits a completed sequence before parsing the next entry. */
         void CompleteSequence()
         {
             if (pendingKey is null) return;
@@ -129,7 +129,7 @@ public static class DocumentReader
         throw Error(Math.Max(lineNumber, 1), "missing required --- header separator", sourcePath);
     }
 
-    // Validate and decode a scalar in the supported YAML subset.
+    /// <summary>Validates and decodes a scalar in the supported YAML subset.</summary>
     internal static string ParseScalar(string value, int line, string? sourcePath, int column)
     {
         value = value.Trim();
@@ -150,7 +150,7 @@ public static class DocumentReader
         return value;
     }
 
-    // Include the source line in header diagnostics.
+    /// <summary>Creates a format error annotated with the source location.</summary>
     private static RDocsFormatException Error(int line, string message, string? sourcePath, int column = 1) =>
         new(message, sourcePath, line, column);
 }

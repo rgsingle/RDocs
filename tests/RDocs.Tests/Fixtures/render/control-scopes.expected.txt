@@ -1,0 +1,4 @@
+empty
+nonempty
+
+A(A)(B)AB(A)(B)B|outside

@@ -16,7 +16,7 @@ used by these files.
 | `note.html` | Labeled, complementary note | `label`, `text` |
 | `code_block.html` | Labeled, preformatted text or code | `label`, `code` |
 | `link.html` | `link` inline link | `href`, `text` |
-| `list.html` | `unordered_list_start/end`, `ordered_list_start/end`, `list_item` | `list_item`: `text` |
+| `list.html` | List wrappers, `list_item`, `unordered_list`, and `rating_scale` | `list_item`: `text`; `unordered_list`: `items`; `rating_scale`: `label` |
 | `navigation.html` | `navigation_start/end` around a list of links | `navigation_start`: `label` |
 | `table.html` | `table_start/end`, `table_row_start/end`, `table_column_header`, `table_row_header`, `table_cell` | `table_start`: `caption`; headers and cells: `text` |
 
@@ -89,6 +89,14 @@ removed. A composed page should have one title block and use sections in a
 logical heading order.
 
 ## Links, lists, tables, and navigation
+
+`unordered_list` uses `IF` and `FOREACH` to render a sequence of escaped
+`items`, or a "No items." paragraph when it is missing or empty. `rating_scale`
+uses `FOR` to display an ordered five-point scale with an accessible `label`;
+it is a static reference, not an interactive rating control. Both definitions
+are available in `list.html` and the starter bundle. The
+[control-flow reference](../../docs/format.md#conditional-and-loop-statements)
+describes scope, limits and supported syntax.
 
 [The authoring example](../../examples/authoring.rdoc) is a complete page
 using the starter bundle. Run it from the repository root with
@@ -246,6 +254,13 @@ imports. Each item's `text` is escaped.
 {% IMPORT ordered_list_start %}
 {% IMPORT list_item WITH second_item AS text %}
 {% IMPORT ordered_list_end %}
+```
+
+For a complete sequence-driven list or a five-point reference scale:
+
+```text
+{% IMPORT unordered_list WITH items %}
+{% IMPORT rating_scale WITH label %}
 ```
 
 ![Unordered and ordered lists](screenshots/lists.png)
