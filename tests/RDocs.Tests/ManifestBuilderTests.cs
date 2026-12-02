@@ -182,7 +182,12 @@ public sealed class ManifestBuilderTests
         string directory = CopyFixtures();
         try
         {
-            try { File.CreateSymbolicLink(Path.Combine(directory, "first.html"), Path.Combine(directory, "second.rdoc")); }
+            try
+            {
+                string alias = Path.Combine(directory, "alias");
+                Directory.CreateSymbolicLink(alias, directory);
+                File.CreateSymbolicLink(Path.Combine(directory, "first.html"), Path.Combine(alias, "second.rdoc"));
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
             {
                 Assert.Inconclusive($"Symbolic links are unavailable: {ex.Message}");
