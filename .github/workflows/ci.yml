@@ -28,3 +28,6 @@ jobs:
       - run: dotnet publish src/RDocs/RDocs.csproj --property:PublishProfile=FrameworkDependent --no-restore
       - run: dotnet src/RDocs/bin/Release/net10.0/publish/RDocs.dll examples/example.rdoc --output src/RDocs/bin/Release/net10.0/publish/example.html
       - run: python -c "from pathlib import Path; import sys; sys.exit(Path('examples/example-output.html').read_bytes() != Path('src/RDocs/bin/Release/net10.0/publish/example.html').read_bytes())"
+      - run: python -c "from pathlib import Path; import shutil; shutil.copyfile('tests/RDocs.Tests/Fixtures/quickstart.rdoc', Path('src/RDocs/bin/Release/net10.0/publish/quickstart.rdoc'))"
+      - run: dotnet src/RDocs/bin/Release/net10.0/publish/RDocs.dll src/RDocs/bin/Release/net10.0/publish/quickstart.rdoc
+      - run: python -c "from pathlib import Path; import sys; sys.exit(Path('tests/RDocs.Tests/Fixtures/quickstart.expected.html').read_bytes() != Path('src/RDocs/bin/Release/net10.0/publish/quickstart.html').read_bytes())"
