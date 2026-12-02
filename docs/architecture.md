@@ -1,17 +1,13 @@
-# Architecture sketch
+# Architecture
 
 RDocs is a standalone .NET 10 CLI with no application NuGet dependencies.
-Phase 1 provides a document reader, typed metadata, include resolver, and CLI
-shell.
+The pipeline reads a document, parses its limited YAML-style header and raw
+body, resolves included template definitions, tokenizes and renders them, and
+writes the result. It renders fully before replacing the output using a
+temporary file in the destination directory. It rejects output paths that
+would replace the source document or an included template. The CLI reports
+processing errors without replacing an existing output.
 
-The intended pipeline is to read a document, parse its limited YAML-style
-header (including the reserved `%INCLUDE:` extension) and raw-text body,
-resolve referenced templates, render the result, and write output. Rendering
-and output generation are not implemented. Valid input currently ends in an
-explicit processing error without creating or overwriting output.
-
-The templates under `templates/HTMLKit/` illustrate the intended template
-syntax rather than a working template engine. The example output is a
-hand-written illustration, not generated output. Behavioral tests should
-accompany each future component as it is implemented; see
-[tests](../tests/README.md).
+The optional `templates/HTMLKit/` kit uses the supported template syntax.
+The example output is a hand-written illustration, not a generated snapshot.
+See [tests](../tests/README.md) for behavioral coverage.

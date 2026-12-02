@@ -1,18 +1,16 @@
-# Proposed document format
+# Document format
 
-This summarizes the initial format contract, which may evolve. The header
-parser is implemented; the renderer is not.
-An RDocs document is intended to contain a YAML-style header followed by a
+This summarizes the initial format contract, which may evolve.
+An RDocs document contains a YAML-style header followed by a
 line containing `---` and a raw-text body. The header in the example uses the
 reserved `%INCLUDE:` directive and a `title` context variable; the body
 demonstrates a `{# ... #}` template comment and
 `{% IMPORT title_block WITH title, summary %}`, adapted from the supplied
-example for the HTMLKit title block. Template comment removal, imports,
-escaping, and render-time error reporting are not implemented.
+example for the HTMLKit title block.
 
 ## Template inclusion
 
-The proposed `%INCLUDE:` directive specifies a YAML block sequence of
+The `%INCLUDE:` directive specifies a YAML block sequence of
 template-file paths:
 
 ```yaml
@@ -25,7 +23,8 @@ such as `title`. Its syntax is YAML-directive-style, but it is an RDocs
 extension, not a standard YAML directive or a valid ordinary YAML mapping key.
 Each template path resolves relative to its declaring `.rdoc` file; absolute
 paths are rejected. There is no project-root boundary or CLI root option.
-The resolver reads included files as UTF-8 and registers their named
+The resolver reads included `.html` files as UTF-8 (the extension is
+case-insensitive) and registers their named
 definitions. Names are case-sensitive and independent of file names; duplicate
 names and unreadable files are errors.
 
@@ -43,11 +42,11 @@ definition name is one nonempty, whitespace-free token excluding `{`, `}`, and
 `%`. Definitions cannot nest, and names must be unique across all included
 files. Outside definitions, only whitespace and template comments are allowed.
 Malformed or unclosed definition tags are errors. Bodies are retained as
-written; imports, interpolation, and rendering remain unimplemented.
+written and processed when rendered.
 
 ## Import arguments
 
-The proposed import syntax passes variables to a partial using
+The import syntax passes variables to a partial using
 `WITH source [AS alias], ...`. Variable names are case-sensitive. `AS`
 renames a source variable for use inside the partial; without `AS`, the
 original name is preserved. For example:
@@ -57,9 +56,16 @@ original name is preserved. For example:
 ```
 
 In the partial, `name1` is available as `name`, while `title` remains
-`title`. Import parsing and rendering are not implemented.
+`title`. Imports without `WITH` receive the full caller context; `WITH`
+passes only the named values. Duplicate aliases, missing values or templates,
+and import cycles are errors. Repeated non-cyclic imports are allowed.
 
-## Intended YAML subset
+`{{ name }}` interpolates a scalar string using HTML escaping. List-valued
+metadata can be passed through imports but cannot be interpolated. Literal
+body markup is preserved, and `{# ... #}` comments are removed. Comments
+cannot nest, and unterminated comments or directives are errors.
+
+## YAML subset
 
 The parser uses only the .NET base class library and does not support full
 YAML. The supported subset is:
@@ -86,5 +92,17 @@ preserved unchanged.
 Format errors report the source path and a one-based line and column when
 available.
 
+## CLI and output
+
+The CLI accepts `rdocs <input.rdoc> [-o|--output <path>] [--help]`. Without
+an output option, the generated file is a sibling of the input with a `.html`
+extension. Explicit relative output paths are resolved from the process working
+directory. Successful output is UTF-8 without a BOM and replaces an existing
+file. The input document and included templates cannot be used as output
+targets. Rendering completes before output replacement; failed generation
+leaves any existing output unchanged and does not leave a partial output file.
+Exit codes are 0 for success or help, 1 for processing errors, and 2 for
+invalid command usage. Diagnostics go to standard error and help goes to
+standard output.
 The `%INCLUDE:` extension above uses the same two-space block-sequence form.
 See [the example](../examples/example.rdoc).

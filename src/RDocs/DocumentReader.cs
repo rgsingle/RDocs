@@ -63,7 +63,8 @@ public static class DocumentReader
             if (line == "---")
             {
                 CompleteSequence();
-                return new Document(metadata, includes.ToArray(), text[position..], sourcePath, includeLocations.ToArray());
+                return new Document(metadata, includes.ToArray(), text[position..], sourcePath, includeLocations.ToArray(),
+                    new SourceLocation(lineNumber + 1, 1));
             }
             if (string.IsNullOrWhiteSpace(line))
                 continue;

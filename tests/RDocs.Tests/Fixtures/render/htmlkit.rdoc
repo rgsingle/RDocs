@@ -1,0 +1,11 @@
+%INCLUDE:
+  - ../HTMLKit/page.html
+  - ../HTMLKit/styles.html
+  - ../HTMLKit/title_block.html
+  - ../HTMLKit/section.html
+title: "A & B"
+summary: Welcome
+heading: Overview
+text: First section
+---
+{% IMPORT page %}

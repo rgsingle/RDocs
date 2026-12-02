@@ -1,0 +1,6 @@
+%INCLUDE:
+  - bundle.html
+name: A
+hidden: H
+---
+{% IMPORT full WITH name %}

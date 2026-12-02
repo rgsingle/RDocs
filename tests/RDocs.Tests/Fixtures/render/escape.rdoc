@@ -1,0 +1,3 @@
+value: "< & > '"
+---
+<span>{{ value }}</span>

@@ -25,6 +25,7 @@
   <ItemGroup>
     <None Update="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\assets\icon.png" Link="Fixtures\invalid-utf8.bin" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\templates\HTMLKit\*.html" Link="Fixtures\HTMLKit\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

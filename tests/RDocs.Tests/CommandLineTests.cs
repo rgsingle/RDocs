@@ -46,24 +46,122 @@ public sealed class CommandLineTests
         StringAssert.Contains(error.ToString(), "Usage:");
     }
 
-    /// <summary>Does not write output when rendering is unavailable.</summary>
+    /// <summary>Generates the expected UTF-8 output and replaces an existing file.</summary>
     [TestMethod]
-    public void ValidInputReportsRenderingUnavailableWithoutTouchingOutput()
+    public void ValidInputOverwritesOutputWithExpectedHtml()
     {
-        string input = FixturePaths.Get("cli", "valid.rdoc");
+        string input = FixturePaths.Get("render", "success.rdoc");
         string target = Path.Combine(Path.GetTempPath(), $"rdocs-output-{Guid.NewGuid():N}.html");
         try
         {
             File.Copy(FixturePaths.Get("cli", "existing-output.txt"), target);
-            byte[] expected = File.ReadAllBytes(target);
             using var output = new StringWriter();
             using var error = new StringWriter();
-            Assert.AreEqual(1, CommandLine.Run(new[] { input, "-o", target }, output, error));
-            StringAssert.Contains(error.ToString(), "Rendering is not implemented");
-            CollectionAssert.AreEqual(expected, File.ReadAllBytes(target));
-            Assert.IsFalse(File.Exists(Path.ChangeExtension(input, ".html")));
+            Assert.AreEqual(0, CommandLine.Run(new[] { input, "-o", target }, output, error), error.ToString());
+            CollectionAssert.AreEqual(File.ReadAllBytes(FixturePaths.Get("render", "success.expected.html")), File.ReadAllBytes(target));
+            Assert.AreEqual("", error.ToString());
         }
         finally { File.Delete(target); }
+    }
+
+    /// <summary>Writes the default sibling output path.</summary>
+    [TestMethod]
+    public void DefaultOutputIsSiblingHtml()
+    {
+        string input = FixturePaths.Get("render", "default-output.rdoc");
+        string target = Path.ChangeExtension(input, ".html");
+        Assert.IsFalse(File.Exists(target), "Default output path must be unused before the test.");
+        try
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            Assert.AreEqual(0, CommandLine.Run(new[] { input }, output, error), error.ToString());
+            CollectionAssert.AreEqual(File.ReadAllBytes(FixturePaths.Get("render", "default-output.expected.html")), File.ReadAllBytes(target));
+        }
+        finally { File.Delete(target); }
+    }
+
+    /// <summary>Leaves existing output untouched when rendering fails.</summary>
+    [TestMethod]
+    public void RenderingFailureDoesNotReplaceExistingOutput()
+    {
+        string target = Path.Combine(Path.GetTempPath(), $"rdocs-output-{Guid.NewGuid():N}.html");
+        try
+        {
+            File.Copy(FixturePaths.Get("cli", "existing-output.txt"), target);
+            byte[] original = File.ReadAllBytes(target);
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            Assert.AreEqual(1, CommandLine.Run(new[] { FixturePaths.Get("render", "missing-import.rdoc"), "-o", target }, output, error));
+            StringAssert.Contains(error.ToString(), "Unknown template");
+            CollectionAssert.AreEqual(original, File.ReadAllBytes(target));
+        }
+        finally { File.Delete(target); }
+    }
+
+    /// <summary>Does not create an output file when rendering fails.</summary>
+    [TestMethod]
+    public void RenderingFailureDoesNotCreateOutput()
+    {
+        string target = Path.Combine(Path.GetTempPath(), $"rdocs-output-{Guid.NewGuid():N}.html");
+        try
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            Assert.AreEqual(1, CommandLine.Run(new[] { FixturePaths.Get("render", "missing-variable.rdoc"), "-o", target }, output, error));
+            Assert.IsFalse(File.Exists(target));
+            StringAssert.Contains(error.ToString(), "Missing variable");
+        }
+        finally { File.Delete(target); }
+    }
+
+    /// <summary>Removes the temporary output if the destination cannot be replaced.</summary>
+    [TestMethod]
+    public void OutputFailureDoesNotLeavePartialFiles()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), $"rdocs-output-{Guid.NewGuid():N}");
+        string target = Path.Combine(directory, "existing-directory");
+        Directory.CreateDirectory(target);
+        try
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            Assert.AreEqual(1, CommandLine.Run(new[] { FixturePaths.Get("render", "success.rdoc"), "-o", target }, output, error));
+            Assert.IsTrue(Directory.Exists(target));
+            Assert.IsEmpty(Directory.GetFiles(directory));
+        }
+        finally
+        {
+            Directory.Delete(target);
+            Directory.Delete(directory);
+        }
+    }
+
+    /// <summary>Generates an explicit relative output from the process working directory.</summary>
+    [TestMethod]
+    public void ProgramGeneratesRelativeOutputInWorkingDirectory()
+    {
+        string name = $"rdocs-output-{Guid.NewGuid():N}.html";
+        string path = Path.Combine(Path.GetTempPath(), name);
+        try
+        {
+            var start = new ProcessStartInfo("dotnet")
+            {
+                RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetTempPath()
+            };
+            start.ArgumentList.Add(typeof(Program).Assembly.Location);
+            start.ArgumentList.Add(FixturePaths.Get("render", "success.rdoc"));
+            start.ArgumentList.Add("--output");
+            start.ArgumentList.Add(name);
+            using Process process = Process.Start(start)!;
+            string output = process.StandardOutput.ReadToEnd();
+            string error = process.StandardError.ReadToEnd();
+            process.WaitForExit();
+            Assert.AreEqual(0, process.ExitCode, error);
+            Assert.AreEqual("", output);
+            CollectionAssert.AreEqual(File.ReadAllBytes(FixturePaths.Get("render", "success.expected.html")), File.ReadAllBytes(path));
+        }
+        finally { File.Delete(path); }
     }
 
     /// <summary>Reports malformed documents and unreadable includes.</summary>

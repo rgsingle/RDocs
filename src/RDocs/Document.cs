@@ -12,4 +12,5 @@ public sealed record Document(
     IReadOnlyList<string> Includes,
     string Body,
     string? SourcePath = null,
-    IReadOnlyList<SourceLocation>? IncludeLocations = null);
+    IReadOnlyList<SourceLocation>? IncludeLocations = null,
+    SourceLocation? BodyLocation = null);

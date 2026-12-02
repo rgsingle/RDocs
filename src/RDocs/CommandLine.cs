@@ -5,12 +5,12 @@ namespace RDocs;
 /// <summary>Fully resolved input and output paths for a processing run.</summary>
 public sealed record CommandLinePaths(string InputPath, string OutputPath);
 
-/// <summary>Parses command-line arguments and runs the Phase 1 processing shell.</summary>
+/// <summary>Parses command-line arguments and runs document generation.</summary>
 public static class CommandLine
 {
     private const string Usage = "Usage: rdocs <input.rdoc> [-o|--output <path>] [--help]";
 
-    /// <summary>Validates arguments, reads the input, and resolves its includes.</summary>
+    /// <summary>Validates arguments and generates output.</summary>
     public static int Run(string[] args, TextWriter output, TextWriter error)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -50,10 +50,8 @@ public static class CommandLine
         try
         {
             CommandLinePaths paths = ResolvePaths(input, outputPath);
-            Document document = DocumentReader.Read(paths.InputPath);
-            _ = TemplateResolver.Resolve(paths.InputPath, document);
-            error.WriteLine("Rendering is not implemented; no output was written.");
-            return 1;
+            DocumentGenerator.Generate(paths.InputPath, paths.OutputPath);
+            return 0;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or RDocsFormatException or UnauthorizedAccessException or
                                    ArgumentException or NotSupportedException or DecoderFallbackException)
@@ -63,7 +61,7 @@ public static class CommandLine
         }
     }
 
-    /// <summary>Resolves the input and future output paths using CLI conventions.</summary>
+    /// <summary>Resolves the input and output paths using CLI conventions.</summary>
     public static CommandLinePaths ResolvePaths(string input, string? output)
     {
         string inputPath = Path.GetFullPath(input);

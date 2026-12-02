@@ -1,0 +1,6 @@
+%INCLUDE:
+  - sequence.html
+tags:
+  - first
+---
+{% IMPORT show WITH tags AS item %}

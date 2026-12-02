@@ -3,7 +3,7 @@
 title: "Getting started"
 summary: "An introduction to RDocs."
 ---
-{# Illustrative template import; not currently executable. #}
+{# Example template import. #}
 {% IMPORT title_block WITH title, summary %}
 
 This is an example RDocs document body.
