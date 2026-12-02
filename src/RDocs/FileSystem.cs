@@ -43,8 +43,12 @@ internal sealed class PhysicalFileSystem : IFileSystem
     public void Delete(string path) => File.Delete(path);
 
     /// <summary>Resolves existing symbolic links in a full path.</summary>
-    public string ResolveSymbolicLinks(string path)
+    public string ResolveSymbolicLinks(string path) => ResolvePath(path, 0);
+
+    /// <summary>Resolves link targets and their parent components with a bounded traversal.</summary>
+    private static string ResolvePath(string path, int depth)
     {
+        if (depth > 40) throw new IOException($"Too many symbolic links while resolving '{path}'.");
         string fullPath = Path.GetFullPath(path);
         string root = Path.GetPathRoot(fullPath)!;
         string current = root;
@@ -58,7 +62,7 @@ internal sealed class PhysicalFileSystem : IFileSystem
                 ? new DirectoryInfo(current)
                 : new FileInfo(current);
             if (entry.Exists && entry.ResolveLinkTarget(true) is FileSystemInfo target)
-                current = Path.GetFullPath(target.FullName);
+                current = ResolvePath(target.FullName, depth + 1);
         }
         return Path.GetFullPath(current);
     }

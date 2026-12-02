@@ -26,6 +26,12 @@ Output directories must already exist and be writable. Include read errors
 identify the referring document and include line; output errors identify the
 destination and directory. Run `rdocs --help` for path rules and examples.
 
+For multiple pages, `rdocs build <manifest.yaml>` reads an explicit list of
+source/output pairs. Both paths are relative to the manifest; includes remain
+relative to each source document. The build protects the manifest, all listed
+sources and all included templates, and rejects duplicate sources and outputs.
+See [manifest format and failure behavior](docs/format.md#build-manifests).
+
 ## Build
 
 Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
@@ -88,6 +94,9 @@ Generate the complete standalone example page from the repository root with:
 ```shell
 dotnet run --project src/RDocs -- examples/example.rdoc -o example.html
 ```
+
+For a two-page build, run `dotnet run --project src/RDocs -- build examples/site.yaml`.
+It writes `examples/index.html` and `examples/authoring.html`.
 
 Run functional unit tests with `dotnet test RDocs.sln`.
 
