@@ -1,0 +1,7 @@
+%IMPORT:
+  - nested/transitive.rdoc
+title: second
+shared:
+  source: second
+---
+Second template

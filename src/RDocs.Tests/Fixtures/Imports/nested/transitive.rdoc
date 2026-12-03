@@ -1,0 +1,4 @@
+transitive: true
+title: transitive
+---
+Transitive template

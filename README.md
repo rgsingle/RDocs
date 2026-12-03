@@ -19,7 +19,7 @@ args:
 {{ exe }} {% FOREACH arg IN args %}{{arg}} {% ENDFOR %}
 ```
 
-Can be generated with:
+Can generate:
 
 ```console
 RDocs.exe example.rdoc out.md

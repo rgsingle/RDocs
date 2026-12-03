@@ -1,0 +1,5 @@
+person:
+   name: RDocs
+	age: 3
+---
+Template

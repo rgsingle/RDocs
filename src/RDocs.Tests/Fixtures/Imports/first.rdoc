@@ -1,0 +1,6 @@
+title: first
+shared:
+  source: first
+fromFirst: 1
+---
+First template

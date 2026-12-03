@@ -22,10 +22,9 @@ public sealed class RDocDocumentTests
     [TestMethod]
     public void Constructor_ExposesData()
     {
-        var data = new Dictionary<string, object?> { ["title"] = "RDocs" };
-        var document = new RDocDocument("example.rdoc", data, "# {{ title }}");
+        var document = CreateDocument();
 
-        Assert.AreSame(data, document.Data);
+        Assert.AreEqual("RDocs", document.Data["title"]);
     }
 
     /// <summary>
@@ -40,11 +39,38 @@ public sealed class RDocDocumentTests
     }
 
     /// <summary>
+    /// Verifies that the parsed document retains its raw source object.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_ExposesSource()
+    {
+        var source = new RDocSource("title: RDocs\n---\nBody", "example.rdoc");
+        var document = new RDocDocument(source);
+
+        Assert.AreSame(source, document.Source);
+        Assert.AreEqual(source.Content, document.Source.Content);
+    }
+
+    /// <summary>
+    /// Verifies that import references are extracted before rendering.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_ExtractsImports()
+    {
+        var source = new RDocSource("%IMPORT:\n  - shared.rdoc\n---\nBody", "example.rdoc");
+        var document = new RDocDocument(source);
+
+        Assert.HasCount(1, document.Imports);
+        Assert.AreEqual("shared.rdoc", document.Imports[0].Path);
+        Assert.AreEqual(2, document.Imports[0].Location.Line);
+    }
+
+    /// <summary>
     /// Creates document.
     /// </summary>
     private static RDocDocument CreateDocument()
     {
-        var data = new Dictionary<string, object?> { ["title"] = "RDocs" };
-        return new RDocDocument("example.rdoc", data, "# {{ title }}");
+        var source = new RDocSource("title: RDocs\n---\n# {{ title }}", "example.rdoc");
+        return new RDocDocument(source);
     }
 }

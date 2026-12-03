@@ -1,0 +1,4 @@
+%IMPORT:
+  - invalid-child.rdoc
+---
+Root
