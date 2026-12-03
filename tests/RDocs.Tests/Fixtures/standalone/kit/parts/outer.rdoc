@@ -1,3 +1,0 @@
-title: Outer default
----
-{% DEFINE outer %}[{% IMPORT greeting WITH title %}]{% ENDDEFINE %}

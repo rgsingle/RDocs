@@ -1,3 +1,0 @@
----
-{% DEFINE unordered_list %}{% IF items %}<ul>{% FOREACH item IN items %}<li>{{ item }}</li>{% ENDFOREACH %}</ul>{% ELSE %}<p>No items.</p>{% ENDIF %}{% ENDDEFINE %}
-{% DEFINE ordered_list %}{% IF items %}<ol>{% FOREACH item IN items %}<li>{{ item }}</li>{% ENDFOREACH %}</ol>{% ELSE %}<p>No items.</p>{% ENDIF %}{% ENDDEFINE %}

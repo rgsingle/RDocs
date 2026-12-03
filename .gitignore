@@ -1,9 +1,43 @@
 # .NET build outputs
-**/bin/
-**/obj/
+**/[Bb]in/
+**/[Oo]bj/
+artifacts/
 
-# IDE and user-specific files
+# Visual Studio
 .vs/
-.idea/
-*.user
 *.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Test and coverage output
+TestResults/
+**/TestResults/
+coverage/
+*.coverage
+*.coveragexml
+*.trx
+
+# NuGet
+*.nupkg
+*.snupkg
+packages/
+.nuget/
+
+# Publish and diagnostic output
+publish/
+*.log
+*.binlog
+
+# Local tooling
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini

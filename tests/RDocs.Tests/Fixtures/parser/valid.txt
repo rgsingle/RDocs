@@ -1,1 +1,0 @@
-Hello {{ title }}{# ignored #}{% IMPORT card WITH title AS heading, subtitle %}

@@ -1,8 +1,15 @@
-namespace RDocs;
+﻿using System;
 
-/// <summary>Starts the RDocs command-line application.</summary>
-public static class Program
+namespace RDocs
 {
-    /// <summary>Runs the command with the process console streams.</summary>
-    public static int Main(string[] args) => CommandLine.Run(args, Console.Out, Console.Error);
+    internal class Program
+    {
+        /// <summary>
+        /// Runs the command-line application.
+        /// </summary>
+        static void Main(string[] args)
+        {
+            Console.WriteLine("Hello, World!");
+        }
+    }
 }

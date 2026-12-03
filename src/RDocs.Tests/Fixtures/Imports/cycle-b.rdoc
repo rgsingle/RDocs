@@ -1,0 +1,4 @@
+%IMPORT:
+  - cycle-a.rdoc
+---
+B

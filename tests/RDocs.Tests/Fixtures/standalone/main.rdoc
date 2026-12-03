@@ -1,9 +1,0 @@
-%INCLUDE:
-  - kit/bundle.rdoc
-title: Caller & title
-replacement: Explicit <value>
-hidden: not passed
----
-{% IMPORT greeting %}
-{% IMPORT greeting WITH replacement AS title %}
-{% IMPORT outer WITH replacement AS title %}

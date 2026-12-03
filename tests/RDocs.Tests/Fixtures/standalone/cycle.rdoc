@@ -1,3 +1,0 @@
-%INCLUDE:
-  - cycle-child.rdoc
----

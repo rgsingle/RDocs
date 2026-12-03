@@ -1,5 +1,0 @@
----
-{% DEFINE title_block %}<header class="rdoc-title">
-      <h1>{{ title }}</h1>
-      <p>{{ summary }}</p>
-    </header>{% ENDDEFINE %}

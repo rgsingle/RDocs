@@ -1,5 +1,0 @@
-documents:
-  - source: ../first.rdoc
-    output: ../generated/missing-source/first.html
-  - source: ../absent-source/second.rdoc
-    output: ../generated/missing-source/second.html

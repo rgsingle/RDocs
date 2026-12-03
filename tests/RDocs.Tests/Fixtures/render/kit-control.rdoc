@@ -1,7 +1,0 @@
-%INCLUDE:
-  - ../templates/HTMLKit/list.rdoc
-items:
-  - One
-  - Two & three
----
-{% IMPORT unordered_list WITH items %}{% IMPORT ordered_list WITH items %}

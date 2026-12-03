@@ -1,4 +1,0 @@
----
-{% DEFINE page_end %}</main>
-</body>
-</html>{% ENDDEFINE %}

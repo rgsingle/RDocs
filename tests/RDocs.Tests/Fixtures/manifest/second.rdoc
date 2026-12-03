@@ -1,5 +1,0 @@
-%INCLUDE:
-  - shared.html
-name: Second page
----
-{% IMPORT page %}

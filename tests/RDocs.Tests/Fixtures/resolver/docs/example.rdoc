@@ -1,4 +1,0 @@
-%INCLUDE:
-  - ../kit/Title.html
-  - ../other/title.html
----

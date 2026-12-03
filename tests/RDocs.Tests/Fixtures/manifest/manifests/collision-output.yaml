@@ -1,5 +1,0 @@
-documents:
-  - source: ../first.rdoc
-    output: ../generated/collision/first.html
-  - source: ../second.rdoc
-    output: ../generated/collision/./first.html

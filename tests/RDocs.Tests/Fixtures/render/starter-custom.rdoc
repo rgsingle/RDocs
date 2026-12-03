@@ -1,6 +1,0 @@
-%INCLUDE:
-  - ../templates/HTMLKit/starter.rdoc
-  - starter-custom.html
-label: "Custom & separate"
----
-{% IMPORT custom WITH label %}

@@ -1,5 +1,0 @@
----
-{% DEFINE note %}<aside class="rdoc-note" aria-label="{{ label }}">
-      <p><strong>{{ label }}</strong></p>
-      <p>{{ text }}</p>
-    </aside>{% ENDDEFINE %}

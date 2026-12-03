@@ -1,3 +1,0 @@
-documents:
-  - source: ../main.rdoc
-    output: ../kit/bundle.rdoc

@@ -1,4 +1,0 @@
-%INCLUDE:
-  - cycle.html
----
-{% IMPORT one %}

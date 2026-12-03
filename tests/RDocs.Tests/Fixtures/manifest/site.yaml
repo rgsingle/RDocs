@@ -1,6 +1,0 @@
-# Explicit pages use paths relative to this manifest.
-documents:
-  - source: first.rdoc
-    output: generated/build/first.html
-  - source: second.rdoc
-    output: generated/build/second.html

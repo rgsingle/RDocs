@@ -1,3 +1,0 @@
-# Preserve the encoding and line endings exercised by these fixtures.
-headers/valid.rdoc -text whitespace=cr-at-eol
-headers/utf8-bom.rdoc -text whitespace=cr-at-eol

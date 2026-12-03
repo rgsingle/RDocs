@@ -1,5 +1,0 @@
-documents:
-  - source: index.rdoc
-    output: index.html
-  - source: guide.rdoc
-    output: guide.html

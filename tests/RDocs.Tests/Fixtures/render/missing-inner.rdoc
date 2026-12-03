@@ -1,4 +1,0 @@
-%INCLUDE:
-  - bundle.html
----
-{% IMPORT full %}

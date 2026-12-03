@@ -1,1 +1,0 @@
-input:&lt;measure&gt;:^OK$|text:Done|

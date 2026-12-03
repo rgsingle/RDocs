@@ -1,5 +1,0 @@
-documents:
-  - source: stage-4.rdoc
-    output: index.html
-  - source: guide.rdoc
-    output: guide.html

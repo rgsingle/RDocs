@@ -1,4 +1,0 @@
-%INCLUDE:
-  - missing-default.rdoc
----
-{% IMPORT required %}

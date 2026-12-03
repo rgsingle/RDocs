@@ -1,5 +1,0 @@
-%INCLUDE:
-  - a
-%INCLUDE:
-  - b
----

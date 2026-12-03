@@ -1,6 +1,0 @@
-# Output paths and sources are relative to this file.
-documents:
-  - source: example.rdoc
-    output: index.html
-  - source: authoring.rdoc
-    output: authoring.html

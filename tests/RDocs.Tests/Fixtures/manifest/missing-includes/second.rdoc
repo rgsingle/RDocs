@@ -1,4 +1,0 @@
-%INCLUDE:
-  - absent.html
----
-Second page

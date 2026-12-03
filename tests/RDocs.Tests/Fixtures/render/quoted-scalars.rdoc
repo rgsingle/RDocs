@@ -1,5 +1,0 @@
-title: "She said \"go\": now"
-pages:
-  - title: "Backslash \\ and \"quotes\""
----
-{{ title }}|{% FOREACH page IN pages %}{{ page.title }}{% ENDFOREACH %}

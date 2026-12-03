@@ -1,5 +1,0 @@
-documents:
-  - source: ../first.rdoc
-    output: collision-manifest.yaml
-  - source: ../second.rdoc
-    output: ../second.html

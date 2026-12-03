@@ -1,2 +1,0 @@
----
-{% DEFINE link %}<a href="{{ href }}">{{ text }}</a>{% ENDDEFINE %}

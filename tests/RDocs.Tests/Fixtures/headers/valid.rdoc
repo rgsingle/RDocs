@@ -1,9 +1,0 @@
-%INCLUDE:
-  - ../kit/a.html
-title: "Example"
-tags:
-  - first
-  - second
----
-body
----

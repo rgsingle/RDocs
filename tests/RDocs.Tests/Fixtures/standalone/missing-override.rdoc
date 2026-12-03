@@ -1,4 +1,0 @@
-%INCLUDE:
-  - kit/parts/greeting.rdoc
----
-{% IMPORT greeting WITH absent AS title %}

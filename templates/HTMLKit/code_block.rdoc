@@ -1,5 +1,0 @@
----
-{% DEFINE code_block %}<div class="rdoc-code">
-      <p><strong>{{ label }}</strong></p>
-      <pre><code>{{ code }}</code></pre>
-    </div>{% ENDDEFINE %}

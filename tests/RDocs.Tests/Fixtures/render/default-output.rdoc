@@ -1,3 +1,0 @@
-title: "Plain & simple"
----
-<h1>{{ title }}</h1>
