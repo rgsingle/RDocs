@@ -1,0 +1,1285 @@
+﻿using RDocs.Dynamic.Helpers;
+using RDocs.Dynamic.SupportedOperands;
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Linq.Expressions;
+using System.Reflection;
+
+namespace RDocs.Dynamic
+{
+    /// <summary>
+    /// Parses supported expression syntax into executable expression trees.
+    /// </summary>
+    public class ExpressionParser
+    {
+        // Bound retained runtime types and delegates; insertion order controls eviction.
+        private const int IndexAccessorCacheLimit = 256;
+        private static readonly ConcurrentDictionary<IndexSignature, Func<object, object?[], object?>> IndexAccessors = new();
+        private static readonly Queue<IndexSignature> IndexAccessorOrder = new();
+        private static readonly object IndexAccessorLock = new();
+        private readonly IReadOnlyDictionary<string, object?> _variables;
+        private readonly IReadOnlyDictionary<string, object> _internalKeywords;
+        private readonly ExpressionLexer _lexer;
+        private Token currentToken;
+
+        public ExpressionParser(string expression, IReadOnlyDictionary<string, object?>? variables)
+        {
+            _variables = variables ?? new Dictionary<string, object?>();
+            _lexer = new ExpressionLexer(expression);
+
+            _internalKeywords = new Dictionary<string, object>()
+            {
+                { "true", Expression.Constant(true) },
+                { "false", Expression.Constant(false) },
+                { "null", Expression.Constant(null) },
+            };
+
+            NextToken();
+        }
+
+        public Expression Parse(Type? resultType)
+        {
+            Expression? expr = ParseOrOperator();
+
+            // Cast to result type
+            if (resultType != null)
+            {
+                if ((expr = ExpressionPromoter.Promote(expr, resultType, true, false)) == null)
+                {
+                    throw ParseError("Expression of type '{0}' expected", TypeHelper.GetTypeName(resultType));
+                }
+            }
+
+            ValidateToken(TokenId.End);
+
+            return expr;
+        }
+
+        // Or operator
+        // - ||
+        // - Or
+        // - OrElse
+        private Expression ParseOrOperator()
+        {
+            Expression left = ParseAndOperator();
+            while (currentToken.Id == TokenId.DoubleBar)
+            {
+                Token op = currentToken;
+                NextToken();
+
+                Expression right = ParseAndOperator();
+                ExpressionPromoter.CheckAndPromoteOperands(typeof(ILogicalSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
+                left = Expression.OrElse(left, right);
+            }
+            return left;
+        }
+
+        // And operator
+        // - &&
+        // - And
+        // - AndAlso
+        private Expression ParseAndOperator()
+        {
+            Expression left = ParseLogicalAndOrOperator();
+            while (currentToken.Id == TokenId.DoubleAmpersand)
+            {
+                Token op = currentToken;
+                NextToken();
+
+                Expression right = ParseLogicalAndOrOperator();
+                ExpressionPromoter.CheckAndPromoteOperands(typeof(ILogicalSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
+                left = Expression.AndAlso(left, right);
+            }
+            return left;
+        }
+
+        // &, | bitwise operators
+        private Expression ParseLogicalAndOrOperator()
+        {
+            Expression left = ParseComparisonOperator();
+
+            while (currentToken.Id is TokenId.Ampersand or TokenId.Bar)
+            {
+                Token op = currentToken;
+                NextToken();
+                Expression right = ParseComparisonOperator();
+
+                if (left.Type.GetTypeInfo().IsEnum || right.Type.GetTypeInfo().IsEnum)
+                {
+                    throw new NotImplementedException($"Operator '{op.Text}' not supported for enumerators.");
+                }
+
+                if (left.Type == typeof(string) || right.Type == typeof(string))
+                {
+                    throw new NotImplementedException($"Operator '{op.Text}' not supported for strings. For string concatenation, use '+' operator.");
+                }
+
+                switch (op.Id)
+                {
+                    case TokenId.Ampersand:
+                        ExpressionHelper.ConvertNumericTypeToBiggestCommonTypeForBinaryOperator(ref left, ref right);
+                        left = Expression.And(left, right);
+                        break;
+
+                    case TokenId.Bar:
+                        ExpressionHelper.ConvertNumericTypeToBiggestCommonTypeForBinaryOperator(ref left, ref right);
+                        left = Expression.Or(left, right);
+                        break;
+                }
+            }
+
+            return left;
+        }
+
+        // =, ==, !=, <>, >, >=, <, <= operators
+        private Expression ParseComparisonOperator()
+        {
+            Expression left = ParseShiftOperator();
+            while (currentToken.Id.IsComparisonOperator())
+            {
+                bool typesAreSameAndImplementCorrectInterface = false;
+
+                Token op = currentToken;
+                NextToken();
+
+                Expression right = ParseShiftOperator();
+
+                if (left.Type == right.Type)
+                {
+                    var interfaces = left.Type.GetInterfaces().Where(x => x.GetTypeInfo().IsGenericType);
+                    if (op.Id.IsEqualityOperator())
+                    {
+                        typesAreSameAndImplementCorrectInterface = interfaces.Any(x => x.GetGenericTypeDefinition() == typeof(IEquatable<>));
+                    }
+                    else
+                    {
+                        typesAreSameAndImplementCorrectInterface = interfaces.Any(x => x.GetGenericTypeDefinition() == typeof(IComparable<>));
+                    }
+                }
+
+                if (!typesAreSameAndImplementCorrectInterface)
+                {
+                    if (TypeHelper.HasImplicitConversion(right.Type, left.Type))
+                    {
+                        right = Expression.Convert(right, left.Type);
+                    }
+                    else if (TypeHelper.HasImplicitConversion(left.Type, right.Type))
+                    {
+                        left = Expression.Convert(left, right.Type);
+                    }
+                    else
+                    {
+                        ExpressionPromoter.CheckAndPromoteOperands(op.Id.IsEqualityOperator() ? typeof(IEqualitySignatures) : typeof(IRelationalSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
+                    }
+                }
+
+                switch (op.Id)
+                {
+                    case TokenId.Equal:
+                    case TokenId.DoubleEqual:
+                        left = ExpressionHelper.Equal(left, right);
+                        break;
+                    case TokenId.ExclamationEqual:
+                    case TokenId.LessGreater:
+                        left = ExpressionHelper.NotEqual(left, right);
+                        break;
+                    case TokenId.GreaterThan:
+                        left = ExpressionHelper.GreaterThan(left, right);
+                        break;
+                    case TokenId.GreaterThanEqual:
+                        left = ExpressionHelper.GreaterThanEqual(left, right);
+                        break;
+                    case TokenId.LessThan:
+                        left = ExpressionHelper.LessThan(left, right);
+                        break;
+                    case TokenId.LessThanEqual:
+                        left = ExpressionHelper.LessThanEqual(left, right);
+                        break;
+                }
+            }
+
+            return left;
+        }
+
+        // <<, >> operators
+        private Expression ParseShiftOperator()
+        {
+            Expression left = ParseAddition();
+
+            while (currentToken.Id == TokenId.DoubleLessThan || currentToken.Id == TokenId.DoubleGreaterThan)
+            {
+                Token op = currentToken;
+                NextToken();
+
+                Expression right = ParseAddition();
+                switch (op.Id)
+                {
+                    case TokenId.DoubleLessThan:
+                        ExpressionPromoter.CheckAndPromoteOperands(typeof(IShiftSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
+                        left = Expression.LeftShift(left, right);
+                        break;
+                    case TokenId.DoubleGreaterThan:
+                        ExpressionPromoter.CheckAndPromoteOperands(typeof(IShiftSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
+                        left = Expression.RightShift(left, right);
+                        break;
+                }
+            }
+            return left;
+        }
+
+        // +, - operators
+        private Expression ParseAddition()
+        {
+            Expression left = ParseArithmetic();
+            while (currentToken.Id is TokenId.Plus or TokenId.Minus)
+            {
+                Token op = currentToken;
+                NextToken();
+
+                Expression right = ParseArithmetic();
+                switch (op.Id)
+                {
+                    case TokenId.Plus:
+                        if (left.Type == typeof(string) || right.Type == typeof(string))
+                        {
+                            left = ExpressionHelper.StringConcat(left, right);
+                        }
+                        else
+                        {
+                            ExpressionPromoter.CheckAndPromoteOperands(typeof(IArithmeticSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
+                            left = ExpressionHelper.Add(left, right);
+                        }
+                        break;
+
+                    case TokenId.Minus:
+                        ExpressionPromoter.CheckAndPromoteOperands(typeof(IArithmeticSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
+                        left = ExpressionHelper.Subtract(left, right);
+                        break;
+                }
+            }
+            return left;
+        }
+
+        // *, /, %, mod operators
+        private Expression ParseArithmetic()
+        {
+            Expression left = ParseUnary();
+            while (currentToken.Id is TokenId.Asterisk or TokenId.Slash or TokenId.Percent)
+            {
+                Token op = currentToken;
+                NextToken();
+
+                Expression right = ParseUnary();
+                ExpressionPromoter.CheckAndPromoteOperands(typeof(IArithmeticSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
+
+                switch (op.Id)
+                {
+                    case TokenId.Asterisk:
+                        left = Expression.Multiply(left, right);
+                        break;
+
+                    case TokenId.Slash:
+                        left = Expression.Divide(left, right);
+                        break;
+
+                    case TokenId.Percent:
+                        left = Expression.Modulo(left, right);
+                        break;
+                }
+            }
+            return left;
+        }
+
+        private Expression ParseUnary()
+        {
+            if (currentToken.Id == TokenId.Minus || currentToken.Id == TokenId.Exclamation)
+            {
+                Token op = currentToken;
+
+                NextToken();
+
+                if (op.Id == TokenId.Minus && currentToken.Id is TokenId.IntegerLiteral or TokenId.RealLiteral)
+                {
+                    currentToken.Text = "-" + currentToken.Text;
+                    currentToken.Pos = op.Pos;
+                    return ParsePrimary();
+                }
+
+                Expression expr = ParseUnary();
+
+                if (op.Id == TokenId.Minus)
+                {
+                    ExpressionPromoter.CheckAndPromoteOperand(typeof(INegationSignatures), op.Text, ref expr, op.Pos);
+                    expr = Expression.Negate(expr);
+                }
+                else
+                {
+                    ExpressionPromoter.CheckAndPromoteOperand(typeof(INotSignatures), op.Text, ref expr, op.Pos);
+                    expr = Expression.Not(expr);
+                }
+
+                return expr;
+            }
+
+            return ParsePrimary();
+        }
+
+
+        private Expression ParsePrimary()
+        {
+            var expr = ParsePrimaryStart();
+
+            while (true)
+            {
+                if (currentToken.Id == TokenId.Dot)
+                {
+                    NextToken();
+                    expr = ParseMemberAccess(null, expr);
+                }
+                else if (currentToken.Id == TokenId.NullPropagation)
+                {
+                    throw new NotSupportedException("null propagating operator not supported");
+                }
+                else if (currentToken.Id == TokenId.OpenBracket)
+                {
+                    expr = ParseElementAccess(expr);
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            return expr;
+        }
+
+        private Expression ParsePrimaryStart()
+        {
+            switch (currentToken.Id)
+            {
+                case TokenId.Identifier:
+                    return ParseIdentifier();
+
+                case TokenId.StringLiteral:
+                    return ParseStringLiteral();
+
+                case TokenId.IntegerLiteral:
+                    return ParseIntegerLiteral();
+
+                case TokenId.RealLiteral:
+                    return ParseRealLiteral();
+
+                case TokenId.OpenParen:
+                    return ParseParenExpression();
+
+                default:
+                    throw ParseError("Expression expected");
+            }
+        }
+
+        private Expression ParseStringLiteral()
+        {
+            ValidateToken(TokenId.StringLiteral);
+
+            var text = currentToken.Text;
+            var parsedStringValue = StringParser.ParseStringAndUnescape(text, currentToken.Pos);
+
+            if (currentToken.Text[0] == '\'')
+            {
+                if (parsedStringValue.Length != 1)
+                    throw ParseError("Character literal must contain exactly one character");
+
+                NextToken();
+                return Expression.Constant(parsedStringValue[0]);
+            }
+
+            NextToken();
+
+            // While the next token is also a string, keep concatenating these strings and get next token
+            while (currentToken.Id == TokenId.StringLiteral)
+            {
+                text += currentToken.Text;
+                NextToken();
+            }
+
+            parsedStringValue = StringParser.ParseStringAndUnescape(text, currentToken.Pos);
+
+            return Expression.Constant(parsedStringValue);
+        }
+
+        private Expression ParseIntegerLiteral()
+        {
+            ValidateToken(TokenId.IntegerLiteral);
+
+            string text = currentToken.Text;
+            var tokenPosition = currentToken.Pos;
+
+            NextToken();
+
+            return NumberParser.ParseIntegerLiteral(tokenPosition, text);
+        }
+
+        private Expression ParseRealLiteral()
+        {
+            ValidateToken(TokenId.RealLiteral);
+
+            var text = currentToken.Text;
+            var tokenPosition = currentToken.Pos;
+
+            NextToken();
+
+            return NumberParser.ParseRealLiteral(tokenPosition, text, true, text[text.Length - 1]);
+        }
+
+        private Expression ParseParenExpression()
+        {
+            ValidateToken(TokenId.OpenParen, "'(' expected");
+            NextToken();
+
+            Expression e = ParseOrOperator();
+
+            ValidateToken(TokenId.CloseParen, "')' or operator expected");
+            NextToken();
+
+            return e;
+        }
+
+        private Expression ParseIdentifier()
+        {
+            ValidateToken(TokenId.Identifier);
+
+            if (TypeFinder.TryFindTypeByName(currentToken.Text, out var type))
+            {
+                NextToken();
+                ValidateToken(TokenId.Dot, "'.' or '(' or string literal expected");
+                NextToken();
+
+                return ParseMemberAccess(type, null);
+            }
+            else if (_variables.TryGetValue(currentToken.Text, out var value) ||
+                _internalKeywords.TryGetValue(currentToken.Text, out value))
+            {
+                var expr = value as Expression;
+
+                if (expr == null)
+                {
+                    expr = Expression.Constant(value);
+                }
+
+                NextToken();
+
+                return expr;
+            }
+
+            throw ParseError("Unknown identifier '{0}'", currentToken.Text);
+        }
+
+        /// <summary>
+        /// Parses a member reference or method invocation after an optional receiver.
+        /// </summary>
+        private Expression ParseMemberAccess(Type? type, Expression? expression, string? id = null)
+        {
+            var errorPos = currentToken.Pos;
+
+            // In case the expression is not null and the type is null, get the type from the expression.
+            if (expression != null)
+            {
+                type ??= expression.Type;
+            }
+
+            // In case the id is not defined, get it and move the TextParser forward.
+            if (id == null)
+            {
+                ValidateToken(TokenId.Identifier, "Identifier expected");
+
+                id = currentToken.Text;
+                NextToken();
+            }
+
+            // Method Call
+            if (currentToken.Id == TokenId.OpenParen)
+            {
+                NextToken();
+
+                Expression[] args = currentToken.Id != TokenId.CloseParen
+                    ? ParseArguments()
+                    : Array.Empty<Expression>();
+
+                ValidateToken(TokenId.CloseParen, "')' or ',' expected");
+                NextToken();
+
+                switch (MethodFinder.FindMethod(type, id, expression == null, ref expression, ref args, out var methodBase))
+                {
+                    case 0:
+                        throw ParseError("No applicable method '{0}' exists in type '{1}'", id, TypeHelper.GetTypeName(type));
+
+                    case 1:
+                        var method = (MethodInfo)methodBase!;
+                        MethodInfo methodToCall = method;
+
+                        if (method.IsGenericMethod)
+                        {
+                            var genericParameters = method.GetParameters().Where(p => p.ParameterType.IsGenericParameter);
+                            var typeArguments = genericParameters.Select(a => args[a.Position].Type);
+                            methodToCall = method.MakeGenericMethod(typeArguments.ToArray());
+                        }
+
+                        return MethodFinder.CallMethod(expression, methodToCall, args);
+
+                    default:
+                        throw ParseError("Ambiguous invocation of method '{0}' in type '{1}'", id, TypeHelper.GetTypeName(type));
+                }
+            }
+
+            // Nested Enum
+            if (TypeHelper.TryParseEnum(id, type, out var enumValue))
+            {
+                return Expression.Constant(enumValue);
+            }
+
+            // Property or Field Access
+            if (TypeHelper.TryFindPropertyOrField(type!, id, expression, out var propertyOrFieldExpression))
+            {
+                return propertyOrFieldExpression;
+            }
+
+            // This could be enum like "A.B.C.MyEnum.Value1".
+            //
+            // Or it's a nested (static) class with a
+            // - static property like "NestedClass.MyProperty"
+            // - static method like "NestedClass.MyMethod"
+            if (currentToken.Id is TokenId.Dot)
+            {
+                return ParseAsEnumOrNestedClass(id);
+            }
+
+            throw ParseError("No property or field '{0}' exists in type '{1}'", id, TypeHelper.GetTypeName(type));
+        }
+
+        private Expression ParseAsEnumOrNestedClass(string id)
+        {
+            var parts = new List<string> { id };
+
+            while (currentToken.Id is TokenId.Dot)
+            {
+                if (currentToken.Id is TokenId.Dot)
+                {
+                    parts.Add(currentToken.Text);
+                    NextToken();
+                }
+
+                if (currentToken.Id == TokenId.Identifier)
+                {
+                    parts.Add(currentToken.Text);
+                    NextToken();
+                }
+            }
+
+            var typeAsString = string.Concat(parts.Take(parts.Count - 2).ToArray());
+            if (!TypeFinder.TryFindTypeByName(typeAsString, out var type))
+            {
+                throw ParseError("Type '{0}' not found", typeAsString);
+            }
+
+            var isEnum = TypeHelper.IsEnumType(type);
+
+            var identifier = parts.LastOrDefault();
+            if (identifier == null)
+            {
+                if (isEnum)
+                {
+                    throw ParseError("Enum type '{0}' not found", typeAsString);
+                }
+
+                throw ParseError("Unknown identifier '{0}'", typeAsString);
+            }
+
+            if (isEnum)
+            {
+                if (TypeHelper.TryParseEnum(identifier, type, out var enumValue))
+                {
+                    return Expression.Constant(enumValue);
+                }
+
+                throw ParseError("Enum value '{0}' is not defined in enum type '{1}'", identifier, typeAsString);
+            }
+
+            return ParseMemberAccess(type, null, identifier);
+        }
+
+        private Expression ParseElementAccess(Expression expr)
+        {
+            ValidateToken(TokenId.OpenBracket, "'[' expected");
+            NextToken();
+
+            Expression[] args = ParseArguments();
+            ValidateToken(TokenId.CloseBracket, "']' or ',' expected");
+            NextToken();
+
+            if (expr.Type == typeof(object))
+            {
+                return Expression.Call(
+                    typeof(ExpressionParser),
+                    nameof(AccessObjectIndex),
+                    null,
+                    expr,
+                    Expression.NewArrayInit(typeof(object), args.Select(arg => Expression.Convert(arg, typeof(object)))),
+                    Expression.Constant(_lexer.TextPos));
+            }
+
+            return CreateElementAccess(expr, args, _lexer.TextPos);
+        }
+
+        /// <summary>
+        /// Resolves an object-valued receiver's indexer at execution time.
+        /// </summary>
+        private static object? AccessObjectIndex(object? receiver, object?[] values, int position)
+        {
+            if (receiver == null)
+                throw new InvalidOperationException("Cannot index a null value.");
+
+            var signature = new IndexSignature(receiver.GetType(), values);
+            if (!IndexAccessors.TryGetValue(signature, out var accessor))
+            {
+                lock (IndexAccessorLock)
+                {
+                    if (!IndexAccessors.TryGetValue(signature, out accessor))
+                    {
+                        accessor = CreateObjectIndexAccessor(signature, position);
+                        if (IndexAccessorOrder.Count == IndexAccessorCacheLimit)
+                            IndexAccessors.TryRemove(IndexAccessorOrder.Dequeue(), out _);
+                        IndexAccessors.TryAdd(signature, accessor);
+                        IndexAccessorOrder.Enqueue(signature);
+                    }
+                }
+            }
+
+            return accessor(receiver, values);
+        }
+
+        /// <summary>
+        /// Compiles an accessor without capturing any receiver or index values.
+        /// </summary>
+        private static Func<object, object?[], object?> CreateObjectIndexAccessor(IndexSignature signature, int position)
+        {
+            var receiver = Expression.Parameter(typeof(object), "receiver");
+            var values = Expression.Parameter(typeof(object[]), "values");
+            var args = signature.ArgumentTypes.Select((type, index) => type == null
+                ? (Expression)Expression.Constant(null)
+                : Expression.Convert(Expression.ArrayIndex(values, Expression.Constant(index)), type)).ToArray();
+            var access = CreateElementAccess(Expression.Convert(receiver, signature.ReceiverType), args, position);
+            return Expression.Lambda<Func<object, object?[], object?>>(
+                Expression.Convert(access, typeof(object)), receiver, values).Compile();
+        }
+
+        /// <summary>
+        /// Identifies a runtime indexer by receiver and argument types, including null arguments.
+        /// </summary>
+        private sealed class IndexSignature : IEquatable<IndexSignature>
+        {
+            internal IndexSignature(Type receiverType, object?[] values)
+            {
+                ReceiverType = receiverType;
+                ArgumentTypes = values.Select(value => value?.GetType()).ToArray();
+            }
+
+            internal Type ReceiverType { get; }
+            internal Type?[] ArgumentTypes { get; }
+
+            /// <summary>
+            /// Compares the runtime types used for indexer resolution.
+            /// </summary>
+            public bool Equals(IndexSignature? other) =>
+                other != null && ReceiverType == other.ReceiverType && ArgumentTypes.SequenceEqual(other.ArgumentTypes);
+
+            /// <summary>
+            /// Compares another object as an index signature.
+            /// </summary>
+            public override bool Equals(object? other) => Equals(other as IndexSignature);
+
+            /// <summary>
+            /// Hashes the receiver and argument types.
+            /// </summary>
+            public override int GetHashCode()
+            {
+                var hash = new HashCode();
+                hash.Add(ReceiverType);
+                foreach (var type in ArgumentTypes)
+                    hash.Add(type);
+                return hash.ToHashCode();
+            }
+        }
+
+        /// <summary>
+        /// Builds array and indexer access using the same rules for static and runtime types.
+        /// </summary>
+        private static Expression CreateElementAccess(Expression expr, Expression[] args, int position)
+        {
+            if (expr.Type.IsArray)
+            {
+                if (expr.Type.GetArrayRank() != 1 || args.Length != 1)
+                {
+                    throw new ExpressionParseException("Indexing of multi-dimensional arrays is not supported", position);
+                }
+
+                var indexExpression = ExpressionPromoter.Promote(args[0], typeof(int), true, false);
+
+                if (indexExpression == null)
+                {
+                    throw new ExpressionParseException("Array index must be an integer expression", position);
+                }
+
+                return Expression.ArrayIndex(expr, indexExpression);
+            }
+
+            switch (MethodFinder.FindIndexer(expr.Type, args, out var mb))
+            {
+                case 0:
+                    throw new ExpressionParseException(
+                        string.Format(CultureInfo.CurrentCulture, "No applicable indexer exists in type '{0}' with {1} parameters", TypeHelper.GetTypeName(expr.Type), args.Length), position);
+
+                case 1:
+                    var indexMethod = (MethodInfo)mb!;
+                    var indexMethodArguments = indexMethod.GetParameters();
+
+                    var indexArgumentExpressions = new Expression[args.Length];
+                    for (var i = 0; i < indexMethodArguments.Length; ++i)
+                    {
+                        var indexParameterType = indexMethodArguments[i].ParameterType;
+                        indexArgumentExpressions[i] = indexParameterType != args[i].Type
+                            ? Expression.Convert(args[i], indexParameterType)
+                            : args[i];
+                    }
+
+                    return Expression.Call(expr, indexMethod, indexArgumentExpressions);
+
+                default:
+                    throw new ExpressionParseException(
+                        string.Format(CultureInfo.CurrentCulture, "Ambiguous invocation of indexer in type '{0}'", TypeHelper.GetTypeName(expr.Type)), position);
+            }
+        }
+
+        private Expression[] ParseArguments()
+        {
+            var argList = new List<Expression>();
+
+            while (true)
+            {
+                var argumentExpression = ParseOrOperator();
+
+                argList.Add(argumentExpression);
+
+                if (currentToken.Id != TokenId.Comma)
+                {
+                    break;
+                }
+
+                NextToken();
+            }
+
+            return argList.ToArray();
+        }
+
+        private ExpressionParseException ParseError(string format, params object[] args)
+        {
+            return new ExpressionParseException(string.Format(CultureInfo.CurrentCulture, format, args), _lexer.TextPos);
+        }
+
+        #region Text Parser
+
+        private void NextToken()
+        {
+            currentToken = _lexer.NextToken();
+        }
+
+        private void ValidateToken(TokenId tokenId, string? errorMessage = null)
+        {
+            if (currentToken.Id != tokenId)
+            {
+                throw ParseError(errorMessage ?? "Syntax error");
+            }
+        }
+
+        #endregion
+    }
+
+    /// <summary>
+    /// Tokenizes expression text for the parser.
+    /// </summary>
+    internal sealed class ExpressionLexer
+    {
+        private const char NumberDecimalSeparator = '.';
+        private static readonly char[] EscapeCharacters =
+            { '\\', 'a', 'b', 'f', 'n', 'r', 't', 'v' };
+
+        private readonly string _text;
+        private readonly int _textLen;
+        private int _textPos;
+        private char _ch;
+
+        internal ExpressionLexer(string text)
+        {
+            _text = text;
+            _textLen = _text.Length;
+            SetTextPos(0);
+        }
+
+        internal int TextPos => _textPos;
+
+        internal Token NextToken()
+        {
+            while (char.IsWhiteSpace(_ch))
+            {
+                NextChar();
+            }
+
+            TokenId tokenId;
+            var tokenPos = _textPos;
+
+            switch (_ch)
+            {
+                case '!':
+                    NextChar();
+                    if (_ch == '=')
+                    {
+                        NextChar();
+                        tokenId = TokenId.ExclamationEqual;
+                    }
+                    else
+                    {
+                        tokenId = TokenId.Exclamation;
+                    }
+                    break;
+
+                case '%':
+                    NextChar();
+                    tokenId = TokenId.Percent;
+                    break;
+
+                case '&':
+                    NextChar();
+                    if (_ch == '&')
+                    {
+                        NextChar();
+                        tokenId = TokenId.DoubleAmpersand;
+                    }
+                    else
+                    {
+                        tokenId = TokenId.Ampersand;
+                    }
+                    break;
+
+                case '(':
+                    NextChar();
+                    tokenId = TokenId.OpenParen;
+                    break;
+
+                case ')':
+                    NextChar();
+                    tokenId = TokenId.CloseParen;
+                    break;
+
+                case '{':
+                    NextChar();
+                    tokenId = TokenId.OpenCurlyParen;
+                    break;
+
+                case '}':
+                    NextChar();
+                    tokenId = TokenId.CloseCurlyParen;
+                    break;
+
+                case '*':
+                    NextChar();
+                    tokenId = TokenId.Asterisk;
+                    break;
+
+                case '+':
+                    NextChar();
+                    tokenId = TokenId.Plus;
+                    break;
+
+                case ',':
+                    NextChar();
+                    tokenId = TokenId.Comma;
+                    break;
+
+                case '-':
+                    NextChar();
+                    tokenId = TokenId.Minus;
+                    break;
+
+                case '.':
+                    NextChar();
+                    tokenId = TokenId.Dot;
+                    break;
+
+                case '/':
+                    NextChar();
+                    tokenId = TokenId.Slash;
+                    break;
+
+                case ':':
+                    NextChar();
+                    tokenId = TokenId.Colon;
+                    break;
+
+                case '<':
+                    NextChar();
+                    if (_ch == '=')
+                    {
+                        NextChar();
+                        tokenId = TokenId.LessThanEqual;
+                    }
+                    else if (_ch == '>')
+                    {
+                        NextChar();
+                        tokenId = TokenId.LessGreater;
+                    }
+                    else if (_ch == '<')
+                    {
+                        NextChar();
+                        tokenId = TokenId.DoubleLessThan;
+                    }
+                    else
+                    {
+                        tokenId = TokenId.LessThan;
+                    }
+                    break;
+
+                case '=':
+                    NextChar();
+                    if (_ch == '=')
+                    {
+                        NextChar();
+                        tokenId = TokenId.DoubleEqual;
+                    }
+                    else if (_ch == '>')
+                    {
+                        NextChar();
+                        tokenId = TokenId.Lambda;
+                    }
+                    else
+                    {
+                        tokenId = TokenId.Equal;
+                    }
+                    break;
+
+                case '>':
+                    NextChar();
+                    if (_ch == '=')
+                    {
+                        NextChar();
+                        tokenId = TokenId.GreaterThanEqual;
+                    }
+                    else if (_ch == '>')
+                    {
+                        NextChar();
+                        tokenId = TokenId.DoubleGreaterThan;
+                    }
+                    else
+                    {
+                        tokenId = TokenId.GreaterThan;
+                    }
+                    break;
+
+                case '?':
+                    NextChar();
+                    if (_ch == '?')
+                    {
+                        NextChar();
+                        tokenId = TokenId.NullCoalescing;
+                    }
+                    else if (_ch == '.')
+                    {
+                        NextChar();
+                        tokenId = TokenId.NullPropagation;
+                    }
+                    else
+                    {
+                        tokenId = TokenId.Question;
+                    }
+                    break;
+
+                case '[':
+                    NextChar();
+                    tokenId = TokenId.OpenBracket;
+                    break;
+
+                case ']':
+                    NextChar();
+                    tokenId = TokenId.CloseBracket;
+                    break;
+
+                case '|':
+                    NextChar();
+                    if (_ch == '|')
+                    {
+                        NextChar();
+                        tokenId = TokenId.DoubleBar;
+                    }
+                    else
+                    {
+                        tokenId = TokenId.Bar;
+                    }
+                    break;
+
+                case '"':
+                case '\'':
+                    var quoteIsBalanced = false;
+                    var quote = _ch;
+
+                    NextChar();
+
+                    while (_textPos < _textLen && _ch != quote)
+                    {
+                        var nextChar = PeekNextChar();
+
+                        if (_ch == '\\')
+                        {
+                            if (EscapeCharacters.Contains(nextChar))
+                            {
+                                NextChar();
+                            }
+
+                            if (nextChar == '"')
+                            {
+                                NextChar();
+                            }
+                        }
+
+                        NextChar();
+
+                        if (_ch == quote)
+                        {
+                            quoteIsBalanced = !quoteIsBalanced;
+                        }
+                    }
+
+                    if (_textPos == _textLen && !quoteIsBalanced)
+                    {
+                        throw ParseError("Unterminated string literal");
+                    }
+
+                    NextChar();
+
+                    tokenId = TokenId.StringLiteral;
+                    break;
+
+                default:
+                    if (char.IsLetter(_ch) || _ch is '@' or '_' or '$' or '^' or '~')
+                    {
+                        do
+                        {
+                            NextChar();
+                        } while (char.IsLetterOrDigit(_ch) || _ch == '_');
+                        tokenId = TokenId.Identifier;
+                        break;
+                    }
+
+                    if (char.IsDigit(_ch))
+                    {
+                        tokenId = TokenId.IntegerLiteral;
+                        do
+                        {
+                            NextChar();
+                        } while (char.IsDigit(_ch));
+
+                        bool binaryInteger = false;
+                        if (_ch is 'B' or 'b')
+                        {
+                            NextChar();
+                            ValidateBinaryChar();
+                            do
+                            {
+                                NextChar();
+                            } while (IsZeroOrOne(_ch));
+
+                            binaryInteger = true;
+                        }
+
+                        if (binaryInteger)
+                        {
+                            break;
+                        }
+
+                        var isHexInteger = false;
+                        if (_ch is 'X' or 'x')
+                        {
+                            NextChar();
+                            ValidateHexChar();
+                            do
+                            {
+                                NextChar();
+                            } while (IsHexChar(_ch));
+
+                            isHexInteger = true;
+                        }
+
+                        if (_ch is 'U' or 'L' or 'u' or 'l')
+                        {
+                            NextChar();
+                            if (_ch is 'L' or 'l')
+                            {
+                                if (_text[_textPos - 1] is 'U' or 'u')
+                                {
+                                    NextChar();
+                                }
+                                else
+                                {
+                                    throw ParseError("Invalid integer literal qualifier '{0}'", _text.Substring(_textPos - 1, 2));
+                                }
+                            }
+                            ValidateExpression();
+                            break;
+                        }
+
+                        if (isHexInteger)
+                        {
+                            break;
+                        }
+
+                        if (_ch == NumberDecimalSeparator)
+                        {
+                            tokenId = TokenId.RealLiteral;
+                            NextChar();
+                            ValidateDigit();
+                            do
+                            {
+                                NextChar();
+                            } while (char.IsDigit(_ch));
+                        }
+
+                        if (_ch is 'E' or 'e')
+                        {
+                            tokenId = TokenId.RealLiteral;
+                            NextChar();
+                            if (_ch is '+' or '-')
+                            {
+                                NextChar();
+                            }
+
+                            ValidateDigit();
+                            do
+                            {
+                                NextChar();
+                            } while (char.IsDigit(_ch));
+                        }
+
+                        if (_ch is 'F' or 'f')
+                        {
+                            NextChar();
+                        }
+
+                        if (_ch is 'D' or 'd')
+                        {
+                            NextChar();
+                        }
+
+                        if (_ch is 'M' or 'm')
+                        {
+                            NextChar();
+                        }
+
+                        break;
+                    }
+
+                    if (_textPos == _textLen)
+                    {
+                        tokenId = TokenId.End;
+                        break;
+                    }
+
+                    throw ParseError("Syntax error '{0}'", _ch);
+            }
+
+            return new Token
+            {
+                Pos = tokenPos,
+                Text = _text.Substring(tokenPos, _textPos - tokenPos),
+                Id = tokenId
+            };
+        }
+
+        private char PeekNextChar()
+        {
+            return _textPos + 1 < _textLen ? _text[_textPos + 1] : '\0';
+        }
+
+        private void SetTextPos(int pos)
+        {
+            _textPos = pos;
+            _ch = _textPos < _textLen ? _text[_textPos] : '\0';
+        }
+
+        private void NextChar()
+        {
+            if (_textPos < _textLen)
+            {
+                _textPos++;
+            }
+            _ch = _textPos < _textLen ? _text[_textPos] : '\0';
+        }
+
+        private void ValidateExpression()
+        {
+            if (char.IsLetterOrDigit(_ch))
+            {
+                throw ParseError("Expression expected");
+            }
+        }
+
+        private void ValidateDigit()
+        {
+            if (!char.IsDigit(_ch))
+            {
+                throw ParseError("Digit expected");
+            }
+        }
+
+        private void ValidateHexChar()
+        {
+            if (!IsHexChar(_ch))
+            {
+                throw ParseError("Hexadecimal character expected");
+            }
+        }
+
+        private void ValidateBinaryChar()
+        {
+            if (!IsZeroOrOne(_ch))
+            {
+                throw ParseError("Binary character expected");
+            }
+        }
+
+        private static bool IsHexChar(char c)
+        {
+            if (char.IsDigit(c))
+            {
+                return true;
+            }
+
+            if (c <= '\x007f')
+            {
+                c |= (char)0x20;
+                return c is >= 'a' and <= 'f';
+            }
+
+            return false;
+        }
+
+        private static bool IsZeroOrOne(char c)
+        {
+            return c is '0' or '1';
+        }
+
+        private ExpressionParseException ParseError(string format, params object[] args)
+        {
+            return new ExpressionParseException(string.Format(CultureInfo.CurrentCulture, format, args), _textPos);
+        }
+    }
+}

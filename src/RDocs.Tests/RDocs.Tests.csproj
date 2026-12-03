@@ -16,7 +16,6 @@
 
   <ItemGroup>
     <Folder Include="CLI\" />
-    <Folder Include="Dynamic\" />
     <Folder Include="Core\" />
   </ItemGroup>
 
