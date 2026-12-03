@@ -237,7 +237,8 @@ Exit codes are 0 for success or help, 1 for processing errors, and 2 for
 invalid command usage. Diagnostics go to standard error and help goes to
 standard output.
 The `%INCLUDE:` extension above uses the same two-space block-sequence form.
-See [the example](../examples/example.rdoc).
+See [the example](../examples/example.rdoc) and
+[troubleshooting](troubleshooting.md).
 
 ## Build manifests
 
