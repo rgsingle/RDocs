@@ -8,6 +8,8 @@ namespace RDocs;
 public sealed class TemplateRenderer
 {
     private const int MaximumIterations = 100000;
+    private const int MaximumImportDepth = 64;
+    private const int MaximumRenderDepth = 256;
     private readonly TemplateParser parser = new();
     /// <summary>Renders the raw document body and its named imports.</summary>
     public string Render(Document document, IReadOnlyDictionary<string, Template> templates)
@@ -31,7 +33,7 @@ public sealed class TemplateRenderer
         var body = ParseProgram(document.Body, document.SourcePath, document.BodyLocation);
         var result = new StringBuilder();
         int iterations = 0;
-        RenderNodes(body, documentContext, document.SourcePath, templateRegistry, parsed, new List<string>(), result, ref iterations);
+        RenderNodes(body, documentContext, document.SourcePath, templateRegistry, parsed, new List<ImportFrame>(), result, ref iterations, 0);
         return result.ToString();
     }
 
@@ -43,8 +45,10 @@ public sealed class TemplateRenderer
     private static void RenderNodes(
         IReadOnlyList<TemplateNode> nodes, IReadOnlyDictionary<string, MetadataValue> context, string? path,
         IReadOnlyDictionary<string, Template> templates, IReadOnlyDictionary<string, IReadOnlyList<TemplateNode>> parsed,
-        List<string> stack, StringBuilder output, ref int iterations)
+        List<ImportFrame> stack, StringBuilder output, ref int iterations, int depth)
     {
+        if (depth > MaximumRenderDepth && nodes.Count > 0)
+            throw Error(path, nodes[0].Token, "Render nesting limit exceeded.");
         foreach (TemplateNode node in nodes)
         {
             TemplateToken token = node.Token;
@@ -71,7 +75,7 @@ public sealed class TemplateRenderer
                             ? TryResolve(context, branch.Condition.Value, out _)
                             : IsTrue(context, branch.Condition.Value)))
                     {
-                        RenderNodes(branch.Body, context, path, templates, parsed, stack, output, ref iterations);
+                        RenderNodes(branch.Body, context, path, templates, parsed, stack, output, ref iterations, depth + 1);
                         break;
                     }
                 }
@@ -82,10 +86,12 @@ public sealed class TemplateRenderer
                 IEnumerable<MetadataValue> values;
                 if (token.Kind == TemplateTokenKind.Foreach)
                 {
-                    if (!context.TryGetValue(token.Value, out MetadataValue? sequence))
+                    if (!TryResolve(context, token.Value, out MetadataValue? sequence))
                         throw Error(path, token, $"Missing variable '{token.Value}'.");
-                    if (!sequence.IsSequence) throw Error(path, token, $"Variable '{token.Value}' is not a sequence.");
-                    values = sequence.Objects is null
+                    if (!sequence!.IsSequence) throw Error(path, token, $"Variable '{token.Value}' is not a sequence.");
+                    values = sequence.ObjectValues is not null
+                        ? sequence.ObjectValues.Select(item => new MetadataValue(false, Array.Empty<string>()) { ObjectValues = new[] { item } })
+                        : sequence.Objects is null
                         ? sequence.Values.Select(value => new MetadataValue(false, new[] { value }))
                         : sequence.Objects.Select(item => new MetadataValue(false, Array.Empty<string>()) { Objects = new[] { item } });
                 }
@@ -107,15 +113,12 @@ public sealed class TemplateRenderer
                     {
                         [token.Arguments![0].Source] = value
                     };
-                    RenderNodes(node.Body!, local, path, templates, parsed, stack, output, ref iterations);
+                    RenderNodes(node.Body!, local, path, templates, parsed, stack, output, ref iterations, depth + 1);
                 }
                 continue;
             }
             if (!templates.TryGetValue(token.Value, out Template? template))
                 throw Error(path, token, $"Unknown template '{token.Value}'.");
-            if (stack.Contains(token.Value, StringComparer.Ordinal))
-                throw Error(path, token, $"Import cycle: {string.Join(" -> ", stack.Append(token.Value))}.");
-
             var childContext = template.Defaults is null
                 ? new Dictionary<string, MetadataValue>(StringComparer.Ordinal)
                 : new Dictionary<string, MetadataValue>(template.Defaults, StringComparer.Ordinal);
@@ -123,15 +126,21 @@ public sealed class TemplateRenderer
             {
                 foreach (ImportArgument argument in token.Arguments)
                 {
-                    if (!context.TryGetValue(argument.Source, out MetadataValue? value))
+                    if (!TryResolve(context, argument.Source, out MetadataValue? value))
                         throw Error(path, token, $"Missing variable '{argument.Source}'.");
-                    childContext[argument.Alias] = value;
+                    childContext[argument.Alias] = value!;
                 }
             }
             else
                 foreach (var entry in context) childContext[entry.Key] = entry.Value;
-            stack.Add(token.Value);
-            RenderNodes(parsed[token.Value], childContext, template.Path, templates, parsed, stack, output, ref iterations);
+            ImportFrame? previous = stack.LastOrDefault(frame => frame.Name == token.Value);
+            if (previous is not null && (token.Arguments is null ||
+                !token.Arguments.Any(argument => IsDescendant(previous.Context.Values, childContext[argument.Alias]))))
+                throw Error(path, token, $"Import cycle: {string.Join(" -> ", stack.Select(frame => frame.Name).Append(token.Value))}.");
+            if (stack.Count >= MaximumImportDepth)
+                throw Error(path, token, "Import depth limit exceeded.");
+            stack.Add(new ImportFrame(token.Value, childContext));
+            RenderNodes(parsed[token.Value], childContext, template.Path, templates, parsed, stack, output, ref iterations, depth + 1);
             stack.RemoveAt(stack.Count - 1);
         }
     }
@@ -139,21 +148,53 @@ public sealed class TemplateRenderer
     // Missing and empty strings or sequences are false; object bindings are true.
     private static bool IsTrue(IReadOnlyDictionary<string, MetadataValue> context, string name) =>
         TryResolve(context, name, out MetadataValue? value) &&
-        (value!.IsSequence ? (value.Objects?.Count ?? value.Values.Count) > 0 :
-            value.Objects is { Count: 1 } || value.Values.Count == 1 && value.Values[0].Length > 0);
+        (value!.IsSequence ? (value.ObjectValues?.Count ?? value.Objects?.Count ?? value.Values.Count) > 0 :
+            value.ObjectValues is { Count: 1 } || value.Objects is { Count: 1 } || value.Values.Count == 1 && value.Values[0].Length > 0);
 
     /// <summary>Resolves a scalar or a field on the current object item.</summary>
     private static bool TryResolve(IReadOnlyDictionary<string, MetadataValue> context, string name, out MetadataValue? value)
     {
-        int dot = name.IndexOf('.');
-        if (dot < 0) return context.TryGetValue(name, out value);
-        if (context.TryGetValue(name[..dot], out MetadataValue? item) && !item.IsSequence &&
-            item.Objects is { Count: 1 } && item.Objects[0].TryGetValue(name[(dot + 1)..], out string? field))
+        string[] parts = name.Split('.');
+        if (!context.TryGetValue(parts[0], out value)) return false;
+        for (int i = 1; i < parts.Length; i++)
         {
-            value = new MetadataValue(false, new[] { field });
-            return true;
+            if (value is not null && !value.IsSequence && value.ObjectValues is { Count: 1 } &&
+                value.ObjectValues[0].TryGetValue(parts[i], out MetadataValue? nested))
+                value = nested;
+            else if (value is not null && !value.IsSequence && value.Objects is { Count: 1 } &&
+                value.Objects[0].TryGetValue(parts[i], out string? field))
+                value = new MetadataValue(false, new[] { field });
+            else
+            {
+                value = null;
+                return false;
+            }
         }
-        value = null;
+        return true;
+    }
+
+    /// <summary>Tracks the context of an active import for cycle checks.</summary>
+    private sealed record ImportFrame(string Name, IReadOnlyDictionary<string, MetadataValue> Context);
+
+    /// <summary>Checks that a recursive argument is a strict nested sequence descendant.</summary>
+    private static bool IsDescendant(IEnumerable<MetadataValue> roots, MetadataValue target)
+    {
+        if (!target.IsSequence) return false;
+        var rootValues = roots.ToArray();
+        if (rootValues.Any(root => ReferenceEquals(root, target))) return false;
+        var seen = new HashSet<MetadataValue>(ReferenceEqualityComparer.Instance);
+        var pending = new Stack<MetadataValue>(rootValues);
+        while (pending.Count > 0)
+        {
+            MetadataValue value = pending.Pop();
+            if (!seen.Add(value) || value.ObjectValues is null) continue;
+            foreach (var item in value.ObjectValues)
+                foreach (MetadataValue field in item.Values)
+                {
+                    if (ReferenceEquals(field, target)) return true;
+                    pending.Push(field);
+                }
+        }
         return false;
     }
 

@@ -1,0 +1,16 @@
+%INCLUDE:
+  - ../templates/HTMLKit/navigation.rdoc
+label: "Docs & guides"
+pages:
+  - title: "Home <start>"
+    href: index.html
+  - title: "Guide & reference"
+    href: guide.html?one=1&two=2
+    children:
+      - title: Setup
+        href: guide.html#setup
+        children:
+          - title: Advanced
+            href: guide.html#advanced
+---
+{% IMPORT sidebar WITH label, pages %}

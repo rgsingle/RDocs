@@ -18,7 +18,7 @@ used by these files.
 | `code_block.rdoc` | Labeled, preformatted text or code | `label`, `code` |
 | `link.rdoc` | `link` inline link | `href`, `text` |
 | `list.rdoc` | List wrappers, `list_item`, `unordered_list`, and `rating_scale` | `list_item`: `text`; `unordered_list`: `items`; `rating_scale`: `label` |
-| `navigation.rdoc` | `navigation_start/end` around a list of links | `navigation_start`: `label` |
+| `navigation.rdoc` | `navigation_start/end` and a collapsible hierarchical `sidebar` | `navigation_start`: `label`; `sidebar`: `label`, `pages` |
 | `table.rdoc` | `table_start/end`, `table_row_start/end`, `table_column_header`, `table_row_header`, `table_cell` | `table_start`: `caption`; headers and cells: `text` |
 
 `page.rdoc` imports `styles`, `title_block`, and `section`; `page_start.rdoc`
@@ -119,6 +119,59 @@ To reproduce the complete example without the bundle, include
 `list.rdoc`, and `table.rdoc`; `page_start` requires `styles`. Do not include
 the bundle alongside any of these files.
 
+### Collapsible sidebar
+
+Import `sidebar` from `navigation.rdoc` (or the starter bundle) inside a page
+shell. Its `label` names the navigation landmark and its `pages` sequence
+contains objects with a `title`, an `href`, and an optional `children`
+sequence using the same structure:
+
+```yaml
+nav_label: Documentation
+pages:
+  - title: Home
+    href: index.html
+  - title: Guide
+    href: guide.html
+    children:
+      - title: Getting started
+        href: guide.html#getting-started
+        children:
+          - title: Next steps
+            href: guide.html#next-steps
+```
+
+```text
+{% IMPORT sidebar WITH nav_label AS label, pages %}
+```
+
+Every page title is a link, including parents; the adjacent disclosure
+control expands its children independently. The full-height left pane starts
+open and subpage groups start closed. The hamburger control collapses the
+pane to a small button; native disclosure controls support keyboard activation
+and expose their state without JavaScript. The pane scrolls independently of
+the document, and its toggle remains visible as the pane scrolls. On narrow
+screens the open pane overlays the document; collapse it to see the content
+underneath. The layout uses CSS `:has()` and requires a browser that supports
+it. Use a unique label if a page has multiple
+navigation landmarks. A directly imported sidebar supports up to 63 page
+levels; additional enclosing imports reduce that limit. Exceeding the renderer's
+import limit fails the build rather than dropping deeper pages. See the
+[format limits](../../docs/format.md#import-arguments).
+
+Links are emitted as supplied and resolve relative to the **output HTML
+page**, not the source or manifest. Adjust them for each output directory;
+provide trusted URLs as described above. Use the same `pages` data in each
+source page, or define a wrapper template with `pages` as its default and
+import the sidebar from that wrapper.
+The complete [two-page example](../../examples/sidebar/site.yaml) can be
+built with `dotnet run --project src/RDocs -- build examples/sidebar/site.yaml`.
+It works offline; open `examples/sidebar/index.html`.
+
+![Sidebar with nested pages expanded](screenshots/sidebar-expanded.png)
+
+![Sidebar collapsed](screenshots/sidebar-collapsed.png)
+
 Use descriptive link text, a meaningful distinct navigation label, a caption
 that describes each table, and logical heading levels. Column and row headers
 use `scope="col"` and `scope="row"`; complex tables may need custom HTML and
@@ -173,9 +226,10 @@ components or trusted literal markup between them:
 Both shells import `styles`, which emits the inline stylesheet in the document
 head. Include `styles.rdoc` with an individual shell, or import `styles`
 inside the `<head>` of a custom HTML shell. Its rules style ordinary links,
-buttons, lists, navigation and tables as well as `rdoc-*` components. Buttons
-use a logo-inspired dark blue, larger rounded targets, and distinct hover,
-keyboard-focus and disabled states; adjust the
+buttons, text and file inputs, lists, navigation and tables as well as
+`rdoc-*` components. Shared colors, spacing and focus treatments keep the
+components consistent. Buttons use a logo-inspired dark blue, larger rounded
+targets, and distinct hover, keyboard-focus and disabled states; adjust the
 stylesheet if your custom markup needs different styling. The screenshot
 shows the composed shell, not the shorter `page` preset.
 

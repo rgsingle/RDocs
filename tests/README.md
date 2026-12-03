@@ -20,3 +20,13 @@ button sizing, hover, focus and contrast, keyboard progression, verification
 gates, final completion, input, file, unavailable workers, invalid acceptance
 and failure patterns, timeout and read-error paths. Files in
 `tests/browser` are checked-in upload fixtures.
+
+Run `python tests/browser/sidebar_test.py` with the same prerequisites to
+exercise the generated two-page sidebar, independent pane/document scrolling,
+nested disclosures, keyboard focus, responsive layout, and page navigation.
+Add `--screenshots` to regenerate the
+HTMLKit sidebar screenshots from the actual rendered example.
+
+Run `python tests/browser/htmlkit_visual_test.py` to check the showcase and
+procedure layouts and contrast. Add `--screenshots` to regenerate the
+component and procedure screenshots from the rendered examples.

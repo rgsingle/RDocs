@@ -5,6 +5,9 @@ public sealed record MetadataValue(bool IsSequence, IReadOnlyList<string> Values
 {
     /// <summary>Mapping items in a sequence, or the single mapping bound by a loop.</summary>
     public IReadOnlyList<IReadOnlyDictionary<string, string>>? Objects { get; init; }
+
+    /// <summary>Object items with scalar or sequence fields, or one bound object.</summary>
+    public IReadOnlyList<IReadOnlyDictionary<string, MetadataValue>>? ObjectValues { get; init; }
 }
 
 /// <summary>A one-based source line and column.</summary>

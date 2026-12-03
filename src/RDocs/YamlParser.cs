@@ -7,44 +7,15 @@ public sealed class YamlParser
 {
     private static readonly Regex KeyPattern = new("^[A-Za-z_][A-Za-z0-9_-]*$", RegexOptions.CultureInvariant);
 
+    private const int MaximumSequenceDepth = 64;
+
     /// <summary>Parses a document while preserving the body exactly.</summary>
     public Document ParseDocument(string text, string? sourcePath = null)
     {
         ArgumentNullException.ThrowIfNull(text);
-        if (text.StartsWith('\uFEFF'))
-            text = text[1..];
-
-        var metadata = new Dictionary<string, MetadataValue>(StringComparer.Ordinal);
-        var includes = new List<string>();
-        var includeLocations = new List<SourceLocation>();
-        string? pendingKey = null;
-        int pendingLine = 0;
-        var pendingValues = new List<string>();
-        var pendingObjects = new List<IReadOnlyDictionary<string, string>>();
-        Dictionary<string, string>? currentObject = null;
-        bool includeSeen = false;
-        int position = 0;
-        int lineNumber = 0;
-
-        /* Commits a completed sequence before parsing the next entry. */
-        void CompleteSequence()
-        {
-            if (pendingKey is null) return;
-            if (pendingValues.Count == 0 && pendingObjects.Count == 0)
-                throw Error(pendingLine, $"'{pendingKey}' requires at least one sequence item", sourcePath);
-            if (pendingKey == "%INCLUDE")
-                includes.AddRange(pendingValues);
-            else
-                metadata.Add(pendingKey, new MetadataValue(true, pendingValues.ToArray())
-                {
-                    Objects = pendingObjects.Count == 0 ? null : pendingObjects.ToArray()
-                });
-            pendingKey = null;
-            pendingValues.Clear();
-            pendingObjects.Clear();
-            currentObject = null;
-        }
-
+        if (text.StartsWith('\uFEFF')) text = text[1..];
+        var lines = new List<(string Text, int Number)>();
+        int position = 0, number = 0, bodyPosition = -1;
         while (position < text.Length)
         {
             int newline = text.IndexOf('\n', position);
@@ -52,60 +23,29 @@ public sealed class YamlParser
             string line = text[position..end];
             if (newline >= 0 && line.EndsWith('\r')) line = line[..^1];
             position = newline < 0 ? text.Length : newline + 1;
-            lineNumber++;
-            if (line == "---")
-            {
-                CompleteSequence();
-                return new Document(metadata, includes.ToArray(), text[position..], sourcePath, includeLocations.ToArray(),
-                    new SourceLocation(lineNumber + 1, 1));
-            }
-            if (string.IsNullOrWhiteSpace(line))
-                continue;
+            number++;
+            if (line == "---") { bodyPosition = position; break; }
+            if (string.IsNullOrWhiteSpace(line)) continue;
             int leading = 0;
             while (leading < line.Length && char.IsWhiteSpace(line[leading]))
             {
-                if (line[leading] == '\t') throw Error(lineNumber, "tabs are not allowed in header indentation", sourcePath, leading + 1);
+                if (line[leading] == '\t') throw Error(number, "tabs are not allowed in header indentation", sourcePath, leading + 1);
                 leading++;
             }
-            if (line[leading] == '#') continue;
-            if (line.StartsWith("    ", StringComparison.Ordinal) && currentObject is not null)
-            {
-                AddObjectField(currentObject, line[4..], lineNumber, sourcePath, 5);
-                continue;
-            }
-            if (line.StartsWith("  - ", StringComparison.Ordinal))
-            {
-                if (pendingKey is null) throw Error(lineNumber, "unexpected sequence item", sourcePath);
-                if (line.Length > 4 && char.IsWhiteSpace(line[4]))
-                    throw Error(lineNumber, "expected exactly one space after '-'", sourcePath, 5);
-                string itemText = line[4..];
-                int itemColon = itemText.IndexOf(':');
-                if (itemColon > 0 && KeyPattern.IsMatch(itemText[..itemColon]) &&
-                    itemColon + 2 < itemText.Length && itemText[itemColon + 1] == ' ' &&
-                    !char.IsWhiteSpace(itemText[itemColon + 2]))
-                {
-                    if (pendingKey == "%INCLUDE" || pendingValues.Count != 0)
-                        throw Error(lineNumber, "cannot mix scalar and object sequence items", sourcePath);
-                    currentObject = new Dictionary<string, string>(StringComparer.Ordinal);
-                    AddObjectField(currentObject, itemText, lineNumber, sourcePath, 5);
-                    pendingObjects.Add(currentObject);
-                    continue;
-                }
-                if (pendingObjects.Count != 0)
-                    throw Error(lineNumber, "cannot mix scalar and object sequence items", sourcePath);
-                string item = ParseScalar(itemText, lineNumber, sourcePath, 5);
-                if (pendingKey == "%INCLUDE" && item.Length == 0)
-                    throw Error(lineNumber, "include path cannot be empty", sourcePath, 5);
-                if (pendingKey == "%INCLUDE")
-                    includeLocations.Add(new SourceLocation(lineNumber, 5));
-                pendingValues.Add(item);
-                continue;
-            }
+            if (line[leading] != '#') lines.Add((line, number));
+        }
+        if (bodyPosition < 0) throw Error(Math.Max(number, 1), "missing required --- header separator", sourcePath);
 
-            CompleteSequence();
+        var metadata = new Dictionary<string, MetadataValue>(StringComparer.Ordinal);
+        var includes = new List<string>();
+        var locations = new List<SourceLocation>();
+        bool includeSeen = false;
+        int index = 0;
+        while (index < lines.Count)
+        {
+            var (line, lineNumber) = lines[index++];
             int colon = line.IndexOf(':');
-            if (colon < 1 || char.IsWhiteSpace(line[0]))
-                throw Error(lineNumber, "invalid header entry", sourcePath);
+            if (colon < 1 || char.IsWhiteSpace(line[0])) throw Error(lineNumber, "invalid header entry", sourcePath);
             string key = line[..colon];
             string rest = line[(colon + 1)..];
             if (rest.Length > 0 && (rest[0] != ' ' ||
@@ -113,42 +53,94 @@ public sealed class YamlParser
                 (string.IsNullOrWhiteSpace(rest) && rest.Contains('\t'))))
                 throw Error(lineNumber, "expected exactly one space after ':'", sourcePath, colon + 2);
             rest = rest.Trim();
-
             if (key == "%INCLUDE")
             {
                 if (includeSeen) throw Error(lineNumber, "duplicate %INCLUDE directive", sourcePath);
                 includeSeen = true;
                 if (rest.Length != 0) throw Error(lineNumber, "%INCLUDE requires a block sequence", sourcePath);
-                pendingKey = key;
-                pendingLine = lineNumber;
+                MetadataValue sequence = ParseSequence(2, 1, key, lineNumber, true);
+                includes.AddRange(sequence.Values);
             }
             else
             {
                 if (!KeyPattern.IsMatch(key)) throw Error(lineNumber, $"invalid metadata key '{key}'", sourcePath);
                 if (metadata.ContainsKey(key)) throw Error(lineNumber, $"duplicate metadata key '{key}'", sourcePath);
-                if (rest.Length == 0)
-                {
-                    pendingKey = key;
-                    pendingLine = lineNumber;
-                }
-                else
-                    metadata.Add(key, new MetadataValue(false, new[] { ParseScalar(rest, lineNumber, sourcePath, colon + 3) }));
+                metadata.Add(key, rest.Length == 0 ? ParseSequence(2, 1, key, lineNumber, false) :
+                    new MetadataValue(false, new[] { ParseScalar(rest, lineNumber, sourcePath, colon + 3) }));
             }
         }
-        throw Error(Math.Max(lineNumber, 1), "missing required --- header separator", sourcePath);
-    }
+        return new Document(metadata, includes.ToArray(), text[bodyPosition..], sourcePath, locations.ToArray(),
+            new SourceLocation(number + 1, 1));
 
-    /// <summary>Parses one scalar field of a sequence item mapping.</summary>
-    private void AddObjectField(Dictionary<string, string> fields, string text, int line, string? path, int column)
-    {
-        int colon = text.IndexOf(':');
-        if (colon < 1 || !KeyPattern.IsMatch(text[..colon]) || colon + 2 > text.Length ||
-            text[colon + 1] != ' ' || (colon + 2 < text.Length && char.IsWhiteSpace(text[colon + 2])))
-            throw Error(line, "expected an object field with a scalar value", path, column);
-        string key = text[..colon];
-        string value = ParseScalar(text[(colon + 2)..], line, path, column + colon + 2);
-        if (!fields.TryAdd(key, value))
-            throw Error(line, $"duplicate object field '{key}'", path, column);
+        /* Reads a sequence and its object fields at the exact required indentation. */
+        MetadataValue ParseSequence(int indent, int depth, string key, int startLine, bool isInclude)
+        {
+            if (depth > MaximumSequenceDepth) throw Error(startLine, "sequence nesting limit exceeded", sourcePath);
+            var scalars = new List<string>();
+            var objects = new List<IReadOnlyDictionary<string, MetadataValue>>();
+            string prefix = new string(' ', indent) + "- ";
+            while (index < lines.Count && lines[index].Text.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                var (line, lineNumber) = lines[index++];
+                string item = line[prefix.Length..];
+                int column = prefix.Length + 1;
+                if (item.Length > 0 && char.IsWhiteSpace(item[0]))
+                    throw Error(lineNumber, "expected exactly one space after '-'", sourcePath, column);
+                int colon = item.IndexOf(':');
+                bool objectItem = colon > 0 && KeyPattern.IsMatch(item[..colon]) &&
+                    ((colon + 2 < item.Length && item[colon + 1] == ' ' && !char.IsWhiteSpace(item[colon + 2])) ||
+                     (colon == item.Length - 1 && index < lines.Count &&
+                      lines[index].Text.StartsWith(new string(' ', indent + 4) + "- ", StringComparison.Ordinal)));
+                if (objectItem)
+                {
+                    if (isInclude || scalars.Count != 0) throw Error(lineNumber, "cannot mix scalar and object sequence items", sourcePath);
+                    var fields = new Dictionary<string, MetadataValue>(StringComparer.Ordinal);
+                    AddField(fields, item, lineNumber, column, indent + 2, depth);
+                    while (index < lines.Count && lines[index].Text.StartsWith(new string(' ', indent + 2), StringComparison.Ordinal))
+                    {
+                        var (fieldLine, fieldNumber) = lines[index++];
+                        AddField(fields, fieldLine[(indent + 2)..], fieldNumber, indent + 3, indent + 2, depth);
+                    }
+                    objects.Add(fields);
+                }
+                else
+                {
+                    if (objects.Count != 0) throw Error(lineNumber, "cannot mix scalar and object sequence items", sourcePath);
+                    string value = ParseScalar(item, lineNumber, sourcePath, column);
+                    if (isInclude && value.Length == 0) throw Error(lineNumber, "include path cannot be empty", sourcePath, column);
+                    if (isInclude) locations.Add(new SourceLocation(lineNumber, column));
+                    scalars.Add(value);
+                }
+            }
+            if (scalars.Count == 0 && objects.Count == 0)
+                throw Error(startLine, $"'{key}' requires at least one sequence item", sourcePath);
+            if (objects.Count == 0) return new MetadataValue(true, scalars.ToArray());
+            var legacy = objects.Select(fields => (IReadOnlyDictionary<string, string>)fields
+                .Where(field => !field.Value.IsSequence && field.Value.Values.Count == 1)
+                .ToDictionary(field => field.Key, field => field.Value.Values[0], StringComparer.Ordinal)).ToArray();
+            return new MetadataValue(true, Array.Empty<string>()) { Objects = legacy, ObjectValues = objects.ToArray() };
+        }
+
+        /* Adds one scalar or nested sequence field, preserving duplicate diagnostics. */
+        void AddField(Dictionary<string, MetadataValue> fields, string field, int line, int column, int indent, int depth)
+        {
+            int colon = field.IndexOf(':');
+            if (colon < 1 || !KeyPattern.IsMatch(field[..colon]))
+                throw Error(line, "expected an object field with a scalar value", sourcePath, column);
+            string key = field[..colon];
+            if (fields.ContainsKey(key)) throw Error(line, $"duplicate object field '{key}'", sourcePath, column);
+            string rest = field[(colon + 1)..];
+            MetadataValue value;
+            if (rest.Length == 0)
+                value = ParseSequence(indent + 2, depth + 1, key, line, false);
+            else
+            {
+                if (rest[0] != ' ' || (rest.Length > 1 && char.IsWhiteSpace(rest[1])))
+                    throw Error(line, "expected an object field with a scalar value", sourcePath, column);
+                value = new MetadataValue(false, new[] { ParseScalar(rest[1..], line, sourcePath, column + colon + 2) });
+            }
+            fields.Add(key, value);
+        }
     }
 
     /// <summary>Validates and decodes a scalar in the supported YAML subset.</summary>
