@@ -37,11 +37,11 @@ public sealed class RDocEngine : IRDocEngine
     {
         ArgumentNullException.ThrowIfNull(document);
 
-        throw new NotSupportedException("Template rendering is not implemented in this phase.");
+        return new RDocRenderer().Render(document, overrides);
     }
 
     /// <summary>
-    /// Loads a document path and delegates to the explicitly unsupported renderer.
+    /// Loads and renders a document path.
     /// </summary>
     public string RenderPath(string path, IReadOnlyDictionary<string, object?>? overrides = null)
     {

@@ -4,9 +4,9 @@ using System.Collections.ObjectModel;
 namespace RDocs.Core.Parsing;
 
 /// <summary>
-/// Represents the local data and import declarations parsed from a YAML section.
+/// Represents metadata and include directives parsed from a YAML section.
 /// </summary>
-internal sealed class RDocYamlDocument
+public sealed class YamlDeserializationResult
 {
     /// <summary>
     /// Gets the local data mapping.
@@ -16,14 +16,16 @@ internal sealed class RDocYamlDocument
     /// <summary>
     /// Gets the ordered import declarations.
     /// </summary>
-    public IReadOnlyList<RDocSource> Imports { get; }
+    public IReadOnlyList<RDocSource> IncludeDirectives { get; }
 
     /// <summary>
     /// Initializes a parsed YAML document.
     /// </summary>
-    public RDocYamlDocument(IReadOnlyDictionary<string, object?> data, IReadOnlyList<RDocSource> imports)
+    public YamlDeserializationResult(
+        IReadOnlyDictionary<string, object?> data,
+        IReadOnlyList<RDocSource> includeDirectives)
     {
         Data = data;
-        Imports = new ReadOnlyCollection<RDocSource>(new List<RDocSource>(imports));
+        IncludeDirectives = new ReadOnlyCollection<RDocSource>(new List<RDocSource>(includeDirectives));
     }
 }

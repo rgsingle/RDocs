@@ -29,20 +29,18 @@ public sealed class RDocEngineContractTests
     }
 
     /// <summary>
-    /// Verifies that Phase 2 rendering is explicitly unsupported.
+    /// Verifies that parsed documents render through the template pipeline.
     /// </summary>
     [TestMethod]
-    public void Render_ThrowsExplicitNotSupportedException()
+    public void Render_ReturnsRenderedTemplate()
     {
         var document = new RDocDocument(new RDocSource("---\nBody", "example.rdoc"));
 
-        var exception = Assert.ThrowsExactly<NotSupportedException>(() => _engine.Render(document));
-
-        StringAssert.Contains(exception.Message, "not implemented");
+        Assert.AreEqual("Body", _engine.Render(document));
     }
 
     /// <summary>
-    /// Verifies that path rendering loads the document before reporting unsupported rendering.
+    /// Verifies that path rendering reports missing documents as parse errors.
     /// </summary>
     [TestMethod]
     public void RenderPath_MissingFile_ThrowsDocumentParseException()
