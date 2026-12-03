@@ -170,8 +170,8 @@ YAML. The supported subset is:
   scalar strings or objects. Object fields may themselves be block sequences.
 - Block sequence items on their own lines, indented by two spaces and
   introduced by `-` and one space.
-- Simple unquoted keys and values, or double-quoted string values without
-  escape sequences.
+- Simple unquoted keys and values, or double-quoted string values with the
+  escape sequences described below.
 - Scalar values follow the key's colon and exactly one space; tabs are not
   accepted for header indentation.
 - Blank lines and lines beginning with `#` as comments.
@@ -207,8 +207,15 @@ Nested mappings outside sequence items, flow sequences, multiline scalars, tags,
 aliases, implicit typing, and other YAML features are outside this initial subset.
 Metadata keys match `[A-Za-z_][A-Za-z0-9_-]*` and must be unique. Header
 sequences must contain at least one item; an empty scalar must be quoted.
-Comments occupy whole lines. Quoted strings do not support escapes, and
-unsupported scalar syntax is rejected. Input is strict UTF-8 with an optional
+Comments occupy whole lines. In double-quoted strings, `\"` represents a
+double quote and `\\` represents one backslash. These are the only supported
+escapes: other escapes, a trailing backslash, unescaped internal quotes, and
+missing closing quotes are errors. For example, `title: "She said \"go\": now"`
+decodes to `She said "go": now`, and `pattern: "C:\\temp"` decodes to
+`C:\temp`. Plain scalar restrictions are unchanged; quote prose containing
+quotes or a colon followed by whitespace. The same rules apply to sequence
+items, object fields, includes, and manifest paths. Unsupported scalar syntax
+is rejected. Input is strict UTF-8 with an optional
 BOM. The first exact `---` line is required, and the body after it is
 preserved unchanged.
 Format errors report the source path and a one-based line and column when
@@ -248,7 +255,7 @@ documents:
 This BCL-only YAML subset consists of exactly one `documents:` key and a
 nonempty sequence. Each item must have `source` followed by `output`, using
 the exact indentation shown. Values are nonempty unquoted or double-quoted
-strings using the scalar rules above; quoted strings have no escapes.
+strings using the scalar rules above, including the two supported escapes.
 Comments occupy whole lines, blank lines are allowed, and tabs in indentation,
 other keys, inline comments, anchors, tags, flow syntax and other YAML features
 are rejected. Each path is relative to the manifest directory, regardless of

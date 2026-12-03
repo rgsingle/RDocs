@@ -1,0 +1,3 @@
+documents:
+  - source: "pages\q.rdoc"
+    output: first.html
