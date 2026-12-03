@@ -264,7 +264,21 @@ steps:
 {% IMPORT page_end %}
 ```
 
-![Example procedure rendered in HTMLKit](screenshots/procedure.png)
+**Text instruction**
+
+![Text instruction with a Next button, step 1 of 4](screenshots/procedure.png)
+
+**Acknowledgment**
+
+![Acknowledgment step with a checked completion box and Next button, step 2 of 4](screenshots/procedure-check.png)
+
+**Entered-value verification**
+
+![Entered value READY with a passing pattern match and Next button, step 3 of 4](screenshots/procedure-input.png)
+
+**Local text-file verification**
+
+![Selected ready.txt file with a passing pattern match and Next button, step 4 of 4](screenshots/procedure-file.png)
 
 ### Code block
 
