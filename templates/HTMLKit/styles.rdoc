@@ -25,6 +25,20 @@
     a { color: #1857a4; text-underline-offset: .16em; }
     a:hover { color: #103f79; }
     a:focus-visible { outline: 3px solid #b05b00; outline-offset: 3px; }
+    button {
+      min-height: 2.75rem;
+      padding: .6rem 1.2rem;
+      border: 1px solid transparent;
+      border-radius: .55rem;
+      background: #012658;
+      color: #fff;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #17477c; }
+    button:focus-visible { outline: 3px solid #b05b00; outline-offset: 3px; }
+    button:disabled { background: #566b81; color: #fff; cursor: not-allowed; }
     .rdoc-title { border-bottom: 1px solid #dce5ef; padding-bottom: 1.5rem; margin-bottom: 2rem; }
     .rdoc-title h1 { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.035em; margin: 0 0 .5rem; }
     .rdoc-title p { color: #4a5d75; font-size: 1.1rem; margin: 0; }

@@ -173,7 +173,9 @@ components or trusted literal markup between them:
 Both shells import `styles`, which emits the inline stylesheet in the document
 head. Include `styles.rdoc` with an individual shell, or import `styles`
 inside the `<head>` of a custom HTML shell. Its rules style ordinary links,
-lists, navigation and tables as well as `rdoc-*` components; adjust the
+buttons, lists, navigation and tables as well as `rdoc-*` components. Buttons
+use a logo-inspired dark blue, larger rounded targets, and distinct hover,
+keyboard-focus and disabled states; adjust the
 stylesheet if your custom markup needs different styling. The screenshot
 shows the composed shell, not the shorter `page` preset.
 

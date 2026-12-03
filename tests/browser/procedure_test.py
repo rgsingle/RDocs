@@ -81,8 +81,52 @@ def main():
                   throw new Error('Only the first step should be visible');
                 if (![...steps].every(step => step.querySelector('.rdoc-procedure-next')))
                   throw new Error('Every step needs Next');
-                steps[0].querySelector('.rdoc-procedure-next').focus();
+                const button = steps[0].querySelector('.rdoc-procedure-next');
+                const contrast = () => {
+                  const css = getComputedStyle(button);
+                  const luminance = color => {
+                    const rgb = color.match(/\\d+/g).slice(0, 3).map(Number).map(value => {
+                      value /= 255;
+                      return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+                    });
+                    return .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2];
+                  };
+                  const a = luminance(css.color), b = luminance(css.backgroundColor);
+                  return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+                };
+                const style = getComputedStyle(button);
+                if (button.getBoundingClientRect().height < 44 || parseFloat(style.borderRadius) < 4)
+                  throw new Error('Button target or corners are too small');
+                if (contrast() < 4.5) throw new Error('Button text contrast is insufficient');
+                const enabledBackground = style.backgroundColor;
+                button.disabled = true;
+                if (contrast() < 4.5 || getComputedStyle(button).cursor !== 'not-allowed' ||
+                    getComputedStyle(button).backgroundColor === enabledBackground)
+                  throw new Error('Disabled button styling is insufficient');
+                button.disabled = false;
+                button.focus();
+                if (getComputedStyle(button).outlineStyle === 'none')
+                  throw new Error('Keyboard focus indicator is missing');
             """)
+            position = evaluate("""(() => {
+                const rect = document.querySelector('.rdoc-procedure-next').getBoundingClientRect();
+                return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
+            })()""")
+            before_hover = evaluate("getComputedStyle(document.querySelector('.rdoc-procedure-next')).backgroundColor")
+            call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": position["x"], "y": position["y"]})
+            if evaluate("getComputedStyle(document.querySelector('.rdoc-procedure-next')).backgroundColor") == before_hover:
+                raise AssertionError("Hover should visibly change the button")
+            run("""
+                const style = getComputedStyle(document.querySelector('.rdoc-procedure-next'));
+                const rgb = style.backgroundColor.match(/\\d+/g).slice(0, 3).map(Number).map(value => {
+                  value /= 255;
+                  return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+                });
+                const luminance = .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2];
+                if (style.color !== 'rgb(255, 255, 255)' || 1.05 / (luminance + .05) < 4.5)
+                  throw new Error('Hover button text contrast is insufficient');
+            """)
+            call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 1, "y": 1})
             call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Enter", "code": "Enter",
                                             "text": "\r", "unmodifiedText": "\r", "windowsVirtualKeyCode": 13})
             call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13})
