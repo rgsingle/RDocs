@@ -103,6 +103,13 @@ def main():
             wait_for("document.readyState === 'complete' && !!document.querySelector('.rdoc-code')")
             assert evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert evaluate("""(() => {
+                const link = document.querySelector('nav a[href="#overview"]');
+                const target = document.getElementById('overview');
+                link.click();
+                return location.hash === '#overview' && target.matches('section.rdoc-section') &&
+                       target.querySelector('h2').textContent === 'A clear starting point';
+            })()""")
+            assert evaluate("""(() => {
                 const table = document.querySelector('.rdoc-table-scroll');
                 return table.getAttribute('role') === 'region' &&
                        table.getAttribute('aria-label') === 'Supported output' &&

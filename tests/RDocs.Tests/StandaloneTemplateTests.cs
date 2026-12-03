@@ -11,6 +11,29 @@ public sealed class StandaloneTemplateTests
     private readonly TemplateRenderer _templateRenderer = new();
     private readonly DocumentGenerator _documentGenerator = new();
 
+    /// <summary>Renders optional section anchors safely without changing the default output.</summary>
+    [TestMethod]
+    public void SectionRendersOptionalEscapedId()
+    {
+        string path = FixturePaths.Get("render", "section.rdoc");
+        Document document = _documentReader.Read(path);
+        var templates = _templateResolver.Resolve(path, document);
+        string html = _templateRenderer.Render(document, templates).Replace("\r\n", "\n");
+        Assert.AreEqual("<section class=\"rdoc-section\">\n      <h2>Example</h2>\n      <p>Section text</p>\n    </section>\n" +
+            "<section class=\"rdoc-section\" id=\"a&amp;&lt;b&gt;\">\n      <h2>Example</h2>\n      <p>Section text</p>\n    </section>\n", html);
+
+        var metadata = new Dictionary<string, MetadataValue>(document.Metadata)
+        {
+            ["section_id"] = new(false, new[] { "x\" onmouseover=\"alert(1)" })
+        };
+        string escaped = _templateRenderer.Render(document with { Metadata = metadata }, templates);
+        StringAssert.Contains(escaped, "id=\"x&quot; onmouseover=&quot;alert(1)\"");
+
+        metadata["section_id"] = new(false, new[] { "" });
+        string empty = _templateRenderer.Render(document with { Metadata = metadata }, templates);
+        Assert.AreEqual(0, empty.Split(" id=\"").Length - 1);
+    }
+
     /// <summary>Renders nested sidebar links and escaped values from the standalone component.</summary>
     [TestMethod]
     public void SidebarRendersNestedPages()

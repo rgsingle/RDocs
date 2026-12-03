@@ -17,24 +17,23 @@ rdocs/
   ... other published files
   templates/HTMLKit/
 field-guide-project/
-  stage-1.rdoc
-  stage-2.rdoc
-  stage-3.rdoc
-  stage-4.rdoc
-  guide.rdoc
-  site.yaml
+  docs/HTMLKit/
+    stage-1.rdoc
+    stage-2.rdoc
+    stage-3.rdoc
+    stage-4.rdoc
+    guide.rdoc
+    site.yaml
   templates/HTMLKit/
     starter.rdoc
     procedure.rdoc
     ... other kit files
 ```
 
-The checked-in sources use `../../templates/HTMLKit/...` because they live in
-`docs/HTMLKit`. In each project source, change that prefix to
-`templates/HTMLKit/`. This updates the starter include in every page and the
-optional `procedure.rdoc` include in `guide.rdoc`. Includes resolve relative
-to each `.rdoc` file, not to the current directory. The generated HTML is
-self-contained and can be opened offline.
+The examples' `../../templates/HTMLKit/...` includes work unchanged in this
+layout, including the optional `procedure.rdoc` in `guide.rdoc`. Includes
+resolve relative to each `.rdoc` file, not to the current directory. The
+generated HTML is self-contained and can be opened offline.
 
 Run the following commands from the folder containing `rdocs/` and
 `field-guide-project/`.
@@ -44,7 +43,7 @@ Run the following commands from the folder containing `rdocs/` and
 Generate [stage 1](stage-1.rdoc):
 
 ```shell
-dotnet rdocs/RDocs.dll field-guide-project/stage-1.rdoc
+dotnet rdocs/RDocs.dll field-guide-project/docs/HTMLKit/stage-1.rdoc
 ```
 
 The page uses `page_start`, `title_block`, `section`, and `page_end`. The
@@ -59,7 +58,7 @@ The next version adds a labeled [note](README.md#core-templates) and an escaped
 code block:
 
 ```shell
-dotnet rdocs/RDocs.dll field-guide-project/stage-2.rdoc
+dotnet rdocs/RDocs.dll field-guide-project/docs/HTMLKit/stage-2.rdoc
 ```
 
 Every component gets one import, with `WITH` selecting the header values and
@@ -73,10 +72,11 @@ Stage 3 uses a single `navigation` import, one complete import per list, and a
 single `table` import:
 
 ```shell
-dotnet rdocs/RDocs.dll field-guide-project/stage-3.rdoc
+dotnet rdocs/RDocs.dll field-guide-project/docs/HTMLKit/stage-3.rdoc
 ```
 
-List items, navigation links, table columns, and table rows are sequences in
+The Overview link points to the stock section's explicit `section_id`. List
+items, navigation links, table columns, and table rows are sequences in
 the header. Each table row contains a row-header value and a `cells` sequence
 whose length is one fewer than `columns`. See the [component reference](README.md#lists-navigation-and-tables)
 for the exact schemas and limitations.
@@ -90,10 +90,10 @@ The final home page and the inspection guide share a hierarchical sidebar.
 `guide.html`. Build both pages from the project:
 
 ```shell
-dotnet rdocs/RDocs.dll build field-guide-project/site.yaml
+dotnet rdocs/RDocs.dll build field-guide-project/docs/HTMLKit/site.yaml
 ```
 
-Open `field-guide-project/index.html`. The sidebar links to both pages and expands
+Open `field-guide-project/docs/HTMLKit/index.html`. The sidebar links to both pages and expands
 subpage groups with keyboard-operable native disclosure controls. Links are
 relative to the generated HTML output, and both outputs share the same
 directory in this manifest. The layout uses CSS `:has()` and requires a
