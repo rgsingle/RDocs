@@ -15,9 +15,11 @@ processing errors without replacing an existing output. File reads and output
 replacement, including symbolic-link resolution for protected paths, pass
 through an internal file-system boundary.
 
-Metadata supports scalars and sequences of scalars or flat objects. Object
-loop bindings resolve fields in their local scope and can be passed to imports;
-interpolated fields remain HTML-escaped.
+Metadata supports scalars and sequences of scalars or objects. Object fields
+may contain scalars or nested sequences, including sequences of further
+objects. Object loop bindings resolve fields in their local scope and can be
+passed to imports; interpolated scalar fields remain HTML-escaped. See the
+[format](format.md#yaml-subset) for the nesting and syntax limits.
 
 The same parser handles the manifest's supported YAML subset. The manifest
 builder resolves explicit source/output pairs relative to the manifest,
