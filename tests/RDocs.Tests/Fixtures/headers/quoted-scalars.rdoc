@@ -1,0 +1,17 @@
+title: "She said \"go\": now"
+empty: ""
+pattern: "C:\\temp\\file"
+plain: C:\temp
+items:
+  - "One \"quote\""
+  - "backslash \\"
+groups:
+  - label: "A \"group\""
+    children:
+      - label: "Nested \\ value"
+        values:
+          - "inner \"value\""
+%INCLUDE:
+  - "template\\name.rdoc"
+---
+body

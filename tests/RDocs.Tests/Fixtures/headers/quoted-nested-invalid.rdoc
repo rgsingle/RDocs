@@ -1,0 +1,5 @@
+groups:
+  - label: "ok"
+    children:
+      - label: "bad \t"
+---
