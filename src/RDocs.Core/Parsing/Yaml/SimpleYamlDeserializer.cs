@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using RDocs.Core.Documents;
 
-namespace RDocs.Core.Parsing;
+namespace RDocs.Core.Parsing.Yaml;
 
 /// <summary>
 /// Deserializes the intentionally small YAML subset supported by RDocs without external dependencies.

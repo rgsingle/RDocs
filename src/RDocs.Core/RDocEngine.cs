@@ -1,4 +1,5 @@
 using RDocs.Core.Parsing;
+using RDocs.Core.Documents;
 using System;
 using System.Collections.Generic;
 
@@ -37,11 +38,11 @@ public sealed class RDocEngine : IRDocEngine
     {
         ArgumentNullException.ThrowIfNull(document);
 
-        return new RDocRenderer().Render(document, overrides);
+        throw new NotSupportedException("Template rendering is not implemented in this phase.");
     }
 
     /// <summary>
-    /// Loads and renders a document path.
+    /// Loads a document path and delegates to the explicitly unsupported renderer.
     /// </summary>
     public string RenderPath(string path, IReadOnlyDictionary<string, object?>? overrides = null)
     {

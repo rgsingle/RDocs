@@ -1,4 +1,5 @@
 using RDocs.Core;
+using RDocs.Core.Documents;
 using System;
 using System.IO;
 

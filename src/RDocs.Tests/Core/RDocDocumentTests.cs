@@ -1,4 +1,5 @@
 using RDocs.Core;
+using RDocs.Core.Documents;
 
 namespace RDocs.Tests.Core;
 
@@ -92,14 +93,14 @@ public sealed class RDocDocumentTests
 
         Assert.AreEqual("Example", document.Data["title"]);
         Assert.AreEqual("{{ title }}", document.Template);
-        var expression = (RDocs.Core.Parsing.ExpressionTemplateSection)document.Sections[0];
+        var expression = (RDocs.Core.Parsing.Templates.ExpressionTemplateSection)document.Sections[0];
         Assert.AreEqual(3, expression.Location.Line);
         Assert.AreEqual(4, expression.Location.Column);
         Assert.AreEqual(25, expression.Location.Offset);
     }
 
     /// <summary>
-    /// Verifies an empty body produces an empty parsed program.
+    /// Verifies an empty body produces no parsed template sections.
     /// </summary>
     [TestMethod]
     [DataRow("---")]

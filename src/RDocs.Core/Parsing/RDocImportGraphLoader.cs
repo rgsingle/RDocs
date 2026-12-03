@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using RDocs.Core.Documents;
 
 namespace RDocs.Core.Parsing;
 
@@ -13,11 +14,6 @@ internal sealed class RDocImportGraphLoader
     /// Stores the graph-wide merged data mapping.
     /// </summary>
     private readonly Dictionary<string, object?> _data;
-
-    /// <summary>
-    /// Stores definitions merged in import and declaration order.
-    /// </summary>
-    private readonly Dictionary<string, StatementTemplateSection> _definitions;
 
     /// <summary>
     /// Stores document paths already merged into the result.
@@ -35,7 +31,6 @@ internal sealed class RDocImportGraphLoader
     public RDocImportGraphLoader()
     {
         _data = new Dictionary<string, object?>(StringComparer.Ordinal);
-        _definitions = new Dictionary<string, StatementTemplateSection>(StringComparer.Ordinal);
         _completed = new HashSet<string>(PathComparer);
         _stack = new List<string>();
     }
@@ -74,7 +69,7 @@ internal sealed class RDocImportGraphLoader
     private RDocDocument LoadCore(string fullPath, string displayName, string? rootContent)
     {
         var root = Visit(fullPath, displayName, rootContent, null);
-        return root.WithResolvedImports(_data, _definitions);
+        return root.WithData(_data);
     }
 
     /// <summary>
@@ -98,7 +93,7 @@ internal sealed class RDocImportGraphLoader
         try
         {
             var content = suppliedContent ?? ReadDocument(fullPath, displayName, referenceLocation);
-            var document = new RDocDocument(displayName, content, fullPath);
+            var document = new RDocDocument(displayName, content);
 
             foreach (var import in document.Imports)
             {
@@ -111,9 +106,6 @@ internal sealed class RDocImportGraphLoader
 
             foreach (var pair in document.Data)
                 _data[pair.Key] = pair.Value;
-
-            foreach (var pair in document.TemplateProgram.Definitions)
-                _definitions[pair.Key] = pair.Value;
 
             _completed.Add(fullPath);
             return document;

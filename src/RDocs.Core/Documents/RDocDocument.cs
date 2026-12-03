@@ -1,10 +1,10 @@
-using RDocs.Core.Parsing;
+using RDocs.Core.Parsing.Yaml;
+using RDocs.Core.Parsing.Templates;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
 
-namespace RDocs.Core;
+namespace RDocs.Core.Documents;
 
 /// <summary>
 /// Represents an immutable parsed RDocs document ready for pre-render processing.
@@ -17,11 +17,6 @@ public sealed class RDocDocument
     /// Gets the file path or logical source name supplied when the document was created.
     /// </summary>
     public string FilePath { get; }
-
-    /// <summary>
-    /// Gets the absolute path used to resolve relative template references.
-    /// </summary>
-    internal string AbsolutePath { get; }
 
     /// <summary>
     /// Gets the unmodified document text.
@@ -54,14 +49,9 @@ public sealed class RDocDocument
     public string Template { get; }
 
     /// <summary>
-    /// Gets the parsed template program in source order.
+    /// Gets the lexically parsed template sections in source order.
     /// </summary>
     public IReadOnlyList<TemplateSection> Sections => _sections;
-
-    /// <summary>
-    /// Gets the parsed template program used by the renderer.
-    /// </summary>
-    public TemplateProgram TemplateProgram { get; }
 
     /// <summary>
     /// Gets the ordered direct import references.
@@ -77,30 +67,20 @@ public sealed class RDocDocument
     /// Initializes a parsed document from a file path and raw text.
     /// </summary>
     public RDocDocument(string filePath, string rawText)
-        : this(filePath, rawText, Path.GetFullPath(filePath), null)
-    {
-    }
-
-    /// <summary>
-    /// Initializes a parsed document with an already-resolved absolute path.
-    /// </summary>
-    internal RDocDocument(string filePath, string rawText, string absolutePath)
-        : this(filePath, rawText, absolutePath, null)
+        : this(filePath, rawText, null)
     {
     }
 
     /// <summary>
     /// Initializes and optionally preserves a compatibility source object.
     /// </summary>
-    private RDocDocument(string filePath, string rawText, string absolutePath, RDocSource? source)
+    private RDocDocument(string filePath, string rawText, RDocSource? source)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         ArgumentNullException.ThrowIfNull(rawText);
-        ArgumentException.ThrowIfNullOrWhiteSpace(absolutePath);
 
         var framed = Split(rawText, filePath);
         FilePath = filePath;
-        AbsolutePath = absolutePath;
         RawText = rawText;
         Yaml = framed.Yaml;
         Template = framed.Template;
@@ -111,8 +91,11 @@ public sealed class RDocDocument
             : new SimpleYamlDeserializer(Yaml, filePath).Deserialize();
         Data = CreateData(yaml.Data);
         Imports = new ReadOnlyCollection<RDocSource>(new List<RDocSource>(yaml.IncludeDirectives));
-        TemplateProgram = new TemplateParser().Parse(Template, filePath, framed.TemplateOffset, framed.TemplateLine);
-        _sections = TemplateProgram.Sections;
+        _sections = new TemplateParser().Parse(
+            Template,
+            filePath,
+            framed.TemplateOffset,
+            framed.TemplateLine);
     }
 
     /// <summary>
@@ -122,7 +105,6 @@ public sealed class RDocDocument
         : this(
             source?.Path ?? throw new ArgumentNullException(nameof(source)),
             source.Content,
-            Path.GetFullPath(source.Path),
             source)
     {
     }
@@ -130,30 +112,23 @@ public sealed class RDocDocument
     /// <summary>
     /// Initializes a parsed document with graph-merged data.
     /// </summary>
-    private RDocDocument(
-        RDocDocument document,
-        IReadOnlyDictionary<string, object?> data,
-        IReadOnlyDictionary<string, StatementTemplateSection> definitions)
+    private RDocDocument(RDocDocument document, IReadOnlyDictionary<string, object?> data)
     {
         FilePath = document.FilePath;
-        AbsolutePath = document.AbsolutePath;
         RawText = document.RawText;
         Yaml = document.Yaml;
         Source = document.Source;
         Template = document.Template;
-        TemplateProgram = new TemplateProgram(document.TemplateProgram.Sections, definitions);
-        _sections = TemplateProgram.Sections;
+        _sections = document.Sections;
         Data = CreateData(data);
         Imports = document.Imports;
     }
 
     /// <summary>
-    /// Returns an immutable document using data and definitions merged by an import graph.
+    /// Returns an immutable document using data merged by an import graph.
     /// </summary>
-    internal RDocDocument WithResolvedImports(
-        IReadOnlyDictionary<string, object?> data,
-        IReadOnlyDictionary<string, StatementTemplateSection> definitions) =>
-        new(this, data, definitions);
+    internal RDocDocument WithData(IReadOnlyDictionary<string, object?> data) =>
+        new(this, data);
 
     /// <summary>
     /// Copies parsed data into a read-only mapping.
@@ -164,7 +139,9 @@ public sealed class RDocDocument
     /// <summary>
     /// Splits raw document text into YAML and template sections.
     /// </summary>
-    private static FramedDocument Split(string content, string sourceName)
+    private static (string Yaml, string Template, int TemplateOffset, int TemplateLine) Split(
+        string content,
+        string sourceName)
     {
         var line = 1;
         var lineStart = 0;
@@ -192,7 +169,7 @@ public sealed class RDocDocument
                     yaml = string.Empty;
                 }
 
-                return new FramedDocument(yaml, template, templateOffset, line + (newline < 0 ? 0 : 1));
+                return (yaml, template, templateOffset, line + (newline < 0 ? 0 : 1));
             }
 
             if (newline < 0)
@@ -207,8 +184,4 @@ public sealed class RDocDocument
             new SourceLocation(sourceName, content.Length, line, 1));
     }
 
-    /// <summary>
-    /// Stores the sections and offsets produced by document framing.
-    /// </summary>
-    private sealed record FramedDocument(string Yaml, string Template, int TemplateOffset, int TemplateLine);
 }

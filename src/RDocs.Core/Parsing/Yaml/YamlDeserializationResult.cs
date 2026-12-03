@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using RDocs.Core.Documents;
 
-namespace RDocs.Core.Parsing;
+namespace RDocs.Core.Parsing.Yaml;
 
 /// <summary>
 /// Represents metadata and include directives parsed from a YAML section.

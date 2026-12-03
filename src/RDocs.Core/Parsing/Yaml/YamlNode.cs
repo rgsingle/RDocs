@@ -1,4 +1,4 @@
-namespace RDocs.Core.Parsing;
+namespace RDocs.Core.Parsing.Yaml;
 
 /// <summary>
 /// Associates a parsed YAML value with its source location.

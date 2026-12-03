@@ -1,4 +1,5 @@
 using RDocs.Core;
+using RDocs.Core.Documents;
 using System;
 using System.Collections.Generic;
 
@@ -29,14 +30,16 @@ public sealed class RDocEngineContractTests
     }
 
     /// <summary>
-    /// Verifies that parsed documents render through the template pipeline.
+    /// Verifies that Phase 2 rendering remains explicitly unsupported.
     /// </summary>
     [TestMethod]
-    public void Render_ReturnsRenderedTemplate()
+    public void Render_ThrowsExplicitNotSupportedException()
     {
         var document = new RDocDocument(new RDocSource("---\nBody", "example.rdoc"));
 
-        Assert.AreEqual("Body", _engine.Render(document));
+        var exception = Assert.ThrowsExactly<NotSupportedException>(() => _engine.Render(document));
+
+        StringAssert.Contains(exception.Message, "not implemented");
     }
 
     /// <summary>

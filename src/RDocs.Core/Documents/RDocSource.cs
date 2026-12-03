@@ -1,6 +1,6 @@
 using System;
 
-namespace RDocs.Core;
+namespace RDocs.Core.Documents;
 
 /// <summary>
 /// Stores the raw and framed sections of an RDocs source document.
