@@ -9,18 +9,20 @@ run on any supported operating system with that runtime.
 .NET 6 reached end of support on November 12, 2024 and no longer receives
 security updates. Prefer a supported runtime; see the [.NET support policy](https://dotnet.microsoft.com/platform/support/policy/dotnet-core).
 
-Publish from the repository root with the checked-in profile:
+Obtain a published distribution for `net6.0`, `net8.0`, or `net10.0` and
+place all its files together, preserving their directory structure:
 
-```shell
-dotnet publish src/RDocs/RDocs.csproj --property:PublishProfile=FrameworkDependent --framework net10.0
+```text
+rdocs/
+  RDocs.dll
+  ... other published files
+  templates/
+    HTMLKit/
+      starter.rdoc
+      ... other kit files
 ```
 
-Choose `--framework net6.0`, `--framework net8.0`, or `--framework net10.0`
-when publishing from the command line.
-
-The output is written to
-`src/RDocs/bin/Release/<framework>/publish/`. Distribute the contents of
-that directory, then invoke the CLI through `dotnet`:
+From `rdocs/`, invoke the CLI through `dotnet`:
 
 ```shell
 dotnet RDocs.dll --help
@@ -36,8 +38,5 @@ templates remain separate inputs, and `%INCLUDE` paths resolve relative to
 each declaring `.rdoc` file. For a first document using the published files,
 follow the [quick start](../README.md#first-document).
 
-The repository example can be run from a checkout with the published CLI:
-
-```shell
-dotnet src/RDocs/bin/Release/net10.0/publish/RDocs.dll examples/example.rdoc -o example.html
-```
+For an example run from a source checkout, see the
+[repository example](../README.md#repository-example).

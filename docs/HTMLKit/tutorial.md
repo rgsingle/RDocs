@@ -1,19 +1,22 @@
 # Build a site with HTMLKit
 
 This walkthrough creates a two-page, offline field guide. Each `stage-N.rdoc`
-is a complete source file you can place in your project and run. The
-screenshots are of pages generated from these sources.
+is a complete source file you can place in a project and run. The screenshots
+are of pages generated from these sources.
 
 ## Set up a project
 
-Obtain the published RDocs files as described in [distribution](../distribution.md)
-and install the corresponding .NET runtime. Place them and the checked-in
-tutorial sources in a project folder with this layout:
+Obtain a published RDocs distribution and install its matching .NET runtime;
+see [distribution](../distribution.md). Place all published files in `rdocs/`,
+the complete included HTMLKit in the project, and the linked tutorial sources
+and manifest from `docs/HTMLKit/` alongside it:
 
 ```text
+rdocs/
+  RDocs.dll
+  ... other published files
+  templates/HTMLKit/
 field-guide-project/
-  RDocs.dll and the other published application files
-  templates/HTMLKit/    (all published kit .rdoc files)
   docs/HTMLKit/
     stage-1.rdoc
     stage-2.rdoc
@@ -21,19 +24,26 @@ field-guide-project/
     stage-4.rdoc
     guide.rdoc
     site.yaml
+  templates/HTMLKit/
+    starter.rdoc
+    procedure.rdoc
+    ... other kit files
 ```
 
 The examples' `../../templates/HTMLKit/...` includes work unchanged in this
 layout, including the optional `procedure.rdoc` in `guide.rdoc`. Includes
-resolve relative to each `.rdoc` file. Run the following commands from
-`field-guide-project`; generated HTML is self-contained and works offline.
+resolve relative to each `.rdoc` file, not to the current directory. The
+generated HTML is self-contained and can be opened offline.
+
+Run the following commands from the folder containing `rdocs/` and
+`field-guide-project/`.
 
 ## 1. Start with one composable page
 
 Generate [stage 1](stage-1.rdoc):
 
 ```shell
-dotnet RDocs.dll docs/HTMLKit/stage-1.rdoc
+dotnet rdocs/RDocs.dll field-guide-project/docs/HTMLKit/stage-1.rdoc
 ```
 
 The page uses `page_start`, `title_block`, `section`, and `page_end`. The
@@ -48,7 +58,7 @@ The next version adds a labeled [note](README.md#core-templates) and an escaped
 code block:
 
 ```shell
-dotnet RDocs.dll docs/HTMLKit/stage-2.rdoc
+dotnet rdocs/RDocs.dll field-guide-project/docs/HTMLKit/stage-2.rdoc
 ```
 
 Every component gets one import, with `WITH` selecting the header values and
@@ -62,7 +72,7 @@ Stage 3 uses a single `navigation` import, one complete import per list, and a
 single `table` import:
 
 ```shell
-dotnet RDocs.dll docs/HTMLKit/stage-3.rdoc
+dotnet rdocs/RDocs.dll field-guide-project/docs/HTMLKit/stage-3.rdoc
 ```
 
 The Overview link points to the stock section's explicit `section_id`. List
@@ -77,13 +87,13 @@ for the exact schemas and limitations.
 
 The final home page and the inspection guide share a hierarchical sidebar.
 `site.yaml` maps `stage-4.rdoc` to `index.html` and `guide.rdoc` to
-`guide.html`. Build both pages:
+`guide.html`. Build both pages from the project:
 
 ```shell
-dotnet RDocs.dll build docs/HTMLKit/site.yaml
+dotnet rdocs/RDocs.dll build field-guide-project/docs/HTMLKit/site.yaml
 ```
 
-Open `docs/HTMLKit/index.html`. The sidebar links to both pages and expands
+Open `field-guide-project/docs/HTMLKit/index.html`. The sidebar links to both pages and expands
 subpage groups with keyboard-operable native disclosure controls. Links are
 relative to the generated HTML output, and both outputs share the same
 directory in this manifest. The layout uses CSS `:has()` and requires a
