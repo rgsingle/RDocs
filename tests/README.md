@@ -26,3 +26,7 @@ exercise the generated two-page sidebar, independent pane/document scrolling,
 nested disclosures, keyboard focus, responsive layout, and page navigation.
 Add `--screenshots` to regenerate the
 HTMLKit sidebar screenshots from the actual rendered example.
+
+Run `python tests/browser/htmlkit_visual_test.py` to check the showcase and
+procedure layouts and contrast. Add `--screenshots` to regenerate the
+component and procedure screenshots from the rendered examples.

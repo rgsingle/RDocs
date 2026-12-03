@@ -1,9 +1,20 @@
 ---
 {% DEFINE procedure %}<style>
-  .rdoc-procedure { margin: 1.75rem 0; }
-  .rdoc-procedure-step { padding: .5rem 0; }
+  .rdoc-procedure {
+    margin: 2rem 0; padding: clamp(1rem, 3vw, 1.5rem);
+    border: 1px solid #dce5ef; border-radius: .5rem; background: #f7faff;
+  }
+  .rdoc-procedure h2 { margin: 0 0 .5rem; }
+  .rdoc-procedure > p { margin: .5rem 0 1rem; }
+  .rdoc-procedure ol { padding-left: 1.5rem; }
+  .rdoc-procedure-step { padding: .25rem 0; }
+  .rdoc-procedure-instruction { margin: 0 0 1rem; font-weight: 600; }
+  .rdoc-procedure-instruction:focus, .rdoc-procedure-progress:focus { outline: 3px solid #b05b00; outline-offset: 3px; }
+  .rdoc-procedure-control label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
   .rdoc-procedure-control input:not([type="checkbox"]) { max-width: 100%; }
-  .rdoc-procedure-result { font-weight: 600; }
+  .rdoc-procedure-result { margin: .75rem 0; font-weight: 600; }
+  .rdoc-procedure-result:empty { margin: 0; }
+  .rdoc-procedure-progress { color: #4a5d75; font-weight: 600; }
   .rdoc-procedure-step[hidden] { display: none; }
 </style>
 <section class="rdoc-procedure" aria-label="{{ procedure_title }}">
