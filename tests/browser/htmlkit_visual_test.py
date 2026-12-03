@@ -21,11 +21,12 @@ EDGE = Path(os.environ.get("EDGE_PATH", r"C:\Program Files (x86)\Microsoft\Edge\
 
 def main():
     """Generate examples and inspect their layout and interactive controls."""
-    with tempfile.TemporaryDirectory(prefix="rdocs-kit-visual-") as directory:
+    with tempfile.TemporaryDirectory(prefix=".rdocs-kit-visual-", dir=ROOT) as directory:
         temp = Path(directory)
-        for name in ("showcase", "procedure-example"):
+        pages = ("showcase", "procedure-example", "stage-1", "stage-2", "stage-3", "stage-4", "guide")
+        for name in pages:
             subprocess.run(["dotnet", "run", "--project", str(ROOT / "src" / "RDocs"), "--framework", "net10.0",
-                            "--", str(ROOT / "templates" / "HTMLKit" / (name + ".rdoc")),
+                            "--", str(ROOT / "docs" / "HTMLKit" / (name + ".rdoc")),
                             "-o", str(temp / (name + ".html"))], check=True, cwd=ROOT)
         profile = temp / "profile"
         browser = subprocess.Popen([str(EDGE), "--headless", "--disable-gpu", "--no-first-run",
@@ -79,8 +80,15 @@ def main():
                         return {{x, y, width: r.right + scrollX + 12 - x, height: r.bottom + scrollY + 12 - y, scale: 1}};
                     }})()""")
                     params["clip"] = rect
+                else:
+                    params["clip"] = evaluate("""(() => ({
+                        x: 0, y: 0,
+                        width: document.documentElement.scrollWidth,
+                        height: document.documentElement.scrollHeight,
+                        scale: 1
+                    }))()""")
                 data = call("Page.captureScreenshot", params)["data"]
-                (ROOT / "templates" / "HTMLKit" / "screenshots" / name).write_bytes(base64.b64decode(data))
+                (ROOT / "docs" / "HTMLKit" / name).write_bytes(base64.b64decode(data))
 
             def wait_for(expression):
                 """Wait for the requested page or verification result."""
@@ -94,6 +102,18 @@ def main():
             call("Runtime.enable")
             wait_for("document.readyState === 'complete' && !!document.querySelector('.rdoc-code')")
             assert evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert evaluate("""(() => {
+                const table = document.querySelector('.rdoc-table-scroll');
+                return table.getAttribute('role') === 'region' &&
+                       table.getAttribute('aria-label') === 'Supported output' &&
+                       table.tabIndex === 0 &&
+                       table.querySelector('caption').textContent === 'Supported output' &&
+                       [...table.querySelectorAll('thead th')].length === 2 &&
+                       [...table.querySelectorAll('thead th')].every(cell => cell.scope === 'col') &&
+                       [...table.querySelectorAll('tbody th')].length === 1 &&
+                       table.querySelector('tbody th').scope === 'row' &&
+                       table.querySelectorAll('tbody td').length === 1;
+            })()""")
             assert evaluate("""(() => {
                 const luminance = color => {
                     const rgb = color.match(/\\d+/g).slice(0, 3).map(Number).map(c => {
@@ -116,8 +136,46 @@ def main():
                                    ("note.png", ".rdoc-note"), ("code.png", ".rdoc-code"),
                                    ("navigation-link.png", "nav"), ("lists.png", "#lists"), ("table.png", "table")):
                 screenshot(name, selector)
+            assert evaluate("""(() => {
+                const wrapper = document.querySelector('.rdoc-table-scroll');
+                wrapper.querySelector('table').style.width = '1200px';
+                wrapper.focus();
+                wrapper.scrollLeft = 100;
+                return wrapper.scrollWidth > wrapper.clientWidth &&
+                       wrapper.scrollLeft > 0;
+            })()""")
             call("Emulation.setDeviceMetricsOverride", {"width": 375, "height": 800, "deviceScaleFactor": 1, "mobile": True})
             assert evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert evaluate("document.querySelector('.rdoc-table-scroll').scrollWidth > document.querySelector('.rdoc-table-scroll').clientWidth")
+            evaluate("document.querySelector('nav a').focus()")
+            call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Tab", "code": "Tab",
+                                             "windowsVirtualKeyCode": 9, "nativeVirtualKeyCode": 9})
+            call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Tab", "code": "Tab",
+                                             "windowsVirtualKeyCode": 9, "nativeVirtualKeyCode": 9})
+            call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Tab", "code": "Tab",
+                                             "windowsVirtualKeyCode": 9, "nativeVirtualKeyCode": 9})
+            call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Tab", "code": "Tab",
+                                             "windowsVirtualKeyCode": 9, "nativeVirtualKeyCode": 9})
+            assert evaluate("""(() => {
+                const wrapper = document.querySelector('.rdoc-table-scroll');
+                return wrapper.scrollWidth > wrapper.clientWidth &&
+                       wrapper.tabIndex === 0 &&
+                       document.activeElement === wrapper &&
+                       getComputedStyle(wrapper).outlineStyle !== 'none';
+            })()""")
+            call("Emulation.setDeviceMetricsOverride", {"width": 1100, "height": 850, "deviceScaleFactor": 1, "mobile": False})
+            for name in ("stage-1", "stage-2", "stage-3", "stage-4", "guide"):
+                call("Page.navigate", {"url": (temp / (name + ".html")).as_uri()})
+                wait_for("document.readyState === 'complete' && !!document.querySelector('.rdoc-page')")
+                assert evaluate("document.documentElement.scrollWidth <= innerWidth")
+                screenshot(name + ".png")
+            call("Page.navigate", {"url": (temp / "stage-4.html").as_uri()})
+            wait_for("document.readyState === 'complete' && !!document.querySelector('.rdoc-sidebar')")
+            call("Emulation.setDeviceMetricsOverride", {"width": 375, "height": 800, "deviceScaleFactor": 1, "mobile": True})
+            assert evaluate("document.documentElement.scrollWidth <= innerWidth")
+            evaluate("document.querySelector('.rdoc-sidebar > details > summary').click()")
+            assert evaluate("document.documentElement.scrollWidth <= innerWidth")
+            screenshot("stage-4-mobile.png")
             call("Emulation.setDeviceMetricsOverride", {"width": 1100, "height": 850, "deviceScaleFactor": 1, "mobile": False})
             call("Page.navigate", {"url": (temp / "procedure-example.html").as_uri()})
             wait_for("document.readyState === 'complete' && document.querySelectorAll('.rdoc-procedure-step input').length === 3")

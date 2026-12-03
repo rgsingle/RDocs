@@ -1,8 +1,3 @@
 ---
-{% DEFINE unordered_list_start %}<ul>{% ENDDEFINE %}
-{% DEFINE unordered_list_end %}</ul>{% ENDDEFINE %}
-{% DEFINE ordered_list_start %}<ol>{% ENDDEFINE %}
-{% DEFINE ordered_list_end %}</ol>{% ENDDEFINE %}
-{% DEFINE list_item %}<li>{{ text }}</li>{% ENDDEFINE %}
 {% DEFINE unordered_list %}{% IF items %}<ul>{% FOREACH item IN items %}<li>{{ item }}</li>{% ENDFOREACH %}</ul>{% ELSE %}<p>No items.</p>{% ENDIF %}{% ENDDEFINE %}
-{% DEFINE rating_scale %}<div aria-label="{{ label }}"><ol>{% FOR rating IN 1..6 %}<li>{{ rating }}</li>{% ENDFOR %}</ol></div>{% ENDDEFINE %}
+{% DEFINE ordered_list %}{% IF items %}<ol>{% FOREACH item IN items %}<li>{{ item }}</li>{% ENDFOREACH %}</ol>{% ELSE %}<p>No items.</p>{% ENDIF %}{% ENDDEFINE %}

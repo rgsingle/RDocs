@@ -18,11 +18,11 @@ EDGE = Path(os.environ.get("EDGE_PATH", r"C:\Program Files (x86)\Microsoft\Edge\
 
 def main():
     """Generate the real example and drive its controls through DevTools."""
-    with tempfile.TemporaryDirectory(prefix="rdocs-browser-test-") as directory:
+    with tempfile.TemporaryDirectory(prefix=".rdocs-browser-test-", dir=ROOT) as directory:
         temp = Path(directory)
         page = temp / "procedure.html"
         subprocess.run(["dotnet", "run", "--project", str(ROOT / "src" / "RDocs"),
-                        "--framework", "net10.0", "--", str(ROOT / "templates" / "HTMLKit" / "procedure-example.rdoc"),
+                        "--framework", "net10.0", "--", str(ROOT / "docs" / "HTMLKit" / "procedure-example.rdoc"),
                         "-o", str(page)], check=True, cwd=ROOT)
         profile = temp / "profile"
         browser = subprocess.Popen([str(EDGE), "--headless", "--disable-gpu", "--no-first-run",

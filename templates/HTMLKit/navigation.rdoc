@@ -1,6 +1,5 @@
 ---
-{% DEFINE navigation_start %}<nav aria-label="{{ label }}"><ul>{% ENDDEFINE %}
-{% DEFINE navigation_end %}</ul></nav>{% ENDDEFINE %}
+{% DEFINE navigation %}<nav aria-label="{{ label }}"><ul>{% FOREACH item IN links %}<li><a href="{{ item.href }}">{{ item.title }}</a></li>{% ENDFOREACH %}</ul></nav>{% ENDDEFINE %}
 {% DEFINE sidebar %}<style>
   body:has(.rdoc-sidebar) { padding-left: calc(3.75rem + clamp(1rem, 3vw, 2.5rem)); }
   body:has(.rdoc-sidebar > details[open]) { padding-left: calc(16rem + clamp(1rem, 3vw, 2.5rem)); }
@@ -37,15 +36,15 @@
 <nav class="rdoc-sidebar" aria-label="{{ label }}">
   <details open>
     <summary aria-label="Toggle {{ label }}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"></path></svg><span>{{ label }}</span></summary>
-    {% IMPORT sidebar_nodes WITH pages %}
+    {% IMPORT _sidebar_nodes WITH pages %}
   </details>
 </nav>{% ENDDEFINE %}
-{% DEFINE sidebar_nodes %}<ul>
+{% DEFINE _sidebar_nodes %}<ul>
   {% FOREACH node IN pages %}<li>
     <a href="{{ node.href }}">{{ node.title }}</a>
     {% IF node.children %}<details>
       <summary>Subpages of {{ node.title }}</summary>
-      {% IMPORT sidebar_nodes WITH node.children AS pages %}
+      {% IMPORT _sidebar_nodes WITH node.children AS pages %}
     </details>{% ENDIF %}
   </li>{% ENDFOREACH %}
 </ul>{% ENDDEFINE %}

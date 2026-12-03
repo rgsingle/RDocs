@@ -3,6 +3,5 @@
 items:
   - One
   - Two & three
-label: Rating
 ---
-{% IMPORT unordered_list WITH items %}{% IMPORT rating_scale WITH label %}
+{% IMPORT unordered_list WITH items %}{% IMPORT ordered_list WITH items %}

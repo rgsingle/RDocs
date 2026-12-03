@@ -1,0 +1,7 @@
+%INCLUDE:
+  - ../templates/HTMLKit/navigation.rdoc
+label: Guide
+links:
+  - title: Home
+---
+{% IMPORT navigation WITH label, links %}

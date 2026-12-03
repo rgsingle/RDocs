@@ -21,7 +21,7 @@ EDGE = Path(os.environ.get("EDGE_PATH", r"C:\Program Files (x86)\Microsoft\Edge\
 
 def main():
     """Generate the example and check native keyboard and link behavior."""
-    with tempfile.TemporaryDirectory(prefix="rdocs-sidebar-test-") as directory:
+    with tempfile.TemporaryDirectory(prefix=".rdocs-sidebar-test-", dir=ROOT) as directory:
         temp = Path(directory)
         for name in ("index", "guide"):
             subprocess.run(["dotnet", "run", "--project", str(ROOT / "src" / "RDocs"),
@@ -79,7 +79,7 @@ def main():
                 """Capture the rendered viewport for the component documentation."""
                 if "--screenshots" in sys.argv:
                     data = call("Page.captureScreenshot", {"format": "png"})["data"]
-                    (ROOT / "templates" / "HTMLKit" / "screenshots" / name).write_bytes(base64.b64decode(data))
+                    (ROOT / "docs" / "HTMLKit" / name).write_bytes(base64.b64decode(data))
 
             def expanded_state():
                 """Read the disclosure's state from the browser accessibility tree."""

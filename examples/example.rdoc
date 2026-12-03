@@ -11,7 +11,8 @@ note_text: "Values are HTML-escaped, while authored page markup remains intact."
 code_label: "Generate this page"
 command: "dotnet run --project src/RDocs -- examples/example.rdoc -o example.html"
 ---
-{# Compose a complete page from reusable HTMLKit templates. #}{% IMPORT page_start WITH title %}
+{# Compose a complete page from reusable HTMLKit templates. #}
+{% IMPORT page_start WITH title %}
     {% IMPORT title_block WITH title, summary %}
     {% IMPORT section WITH overview_heading AS heading, overview_text AS text %}
     {% IMPORT note WITH note_label AS label, note_text AS text %}

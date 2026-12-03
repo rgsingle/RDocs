@@ -65,6 +65,20 @@ public sealed class StandaloneTemplateTests
             html.IndexOf("data-type=\"text\"", StringComparison.Ordinal));
     }
 
+    /// <summary>Allows the optional procedure to be included beside the core starter.</summary>
+    [TestMethod]
+    public void ProcedureCanBeIncludedWithStarter()
+    {
+        string path = FixturePaths.Get("render", "procedure.rdoc");
+        Document source = _documentReader.Read(path);
+        Document document = source with
+        {
+            Includes = new[] { "../templates/HTMLKit/starter.rdoc", "../templates/HTMLKit/procedure.rdoc" }
+        };
+        string html = _templateRenderer.Render(document, _templateResolver.Resolve(path, document));
+        StringAssert.Contains(html, "Fixture &lt;procedure&gt;");
+    }
+
     /// <summary>Includes an HTML definition alongside an RDocs definition with no metadata.</summary>
     [TestMethod]
     public void AuthoringExampleCombinesTemplateFormats()

@@ -7,9 +7,25 @@ href: "https://example.com/?a=1&b=2"
 text: "<strong>A & B</strong>"
 label: "Guide & reference"
 caption: "Items & values"
+links:
+  - title: "<Guide & reference>"
+    href: "https://example.com/?a=1&b=2"
+items:
+  - "<strong>A & B</strong>"
+columns:
+  - "Name & type"
+  - "Value <text>"
+rows:
+  - header: "First & row"
+    cells:
+      - "<strong>A & B</strong>"
+  - header: Second
+    cells:
+      - Other
 ---
-{% IMPORT navigation_start WITH label %}<li>{% IMPORT link WITH href, text %}</li>{% IMPORT navigation_end %}
-{% IMPORT unordered_list_start %}{% IMPORT list_item WITH text %}{% IMPORT unordered_list_end %}
-{% IMPORT ordered_list_start %}{% IMPORT list_item WITH text %}{% IMPORT ordered_list_end %}
-{% IMPORT table_start WITH caption %}{% IMPORT table_row_start %}{% IMPORT table_column_header WITH text %}{% IMPORT table_row_end %}{% IMPORT table_row_start %}{% IMPORT table_row_header WITH text %}{% IMPORT table_cell WITH text %}{% IMPORT table_row_end %}{% IMPORT table_end %}
+{% IMPORT navigation WITH label, links %}
+{% IMPORT link WITH href, text %}
+{% IMPORT unordered_list WITH items %}
+{% IMPORT ordered_list WITH items %}
+{% IMPORT table WITH caption, columns, rows %}
 <p>Trusted <em>markup</em>.</p>

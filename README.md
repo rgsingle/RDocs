@@ -76,7 +76,10 @@ summary: A short introduction.
 heading: Overview
 text: My first RDocs page.
 ---
-{% IMPORT page %}
+{% IMPORT page_start WITH title %}
+{% IMPORT title_block WITH title, summary %}
+{% IMPORT section WITH heading, text %}
+{% IMPORT page_end %}
 ```
 
 From the folder containing `rdocs` and `my-docs`, run:
@@ -88,8 +91,8 @@ dotnet rdocs/RDocs.dll my-docs/index.rdoc
 Open `my-docs/index.html` in a browser. Includes resolve relative to the
 document, and the default output is written beside it. The generated page
 does not need RDocs, HTMLKit, or a network connection to be viewed.
-See [HTMLKit](templates/HTMLKit/README.md) for additional components.
-The [HTMLKit tutorial](examples/tutorial/README.md) walks through a complete
+See [HTMLKit](docs/HTMLKit/README.md) for additional components.
+The [HTMLKit tutorial](docs/HTMLKit/tutorial.md) walks through a complete
 multi-page site.
 
 ## Repository example
@@ -113,7 +116,7 @@ Run functional unit tests with `dotnet test RDocs.sln`.
 - `templates/HTMLKit/` — HTML site template library; other
   template types belong in separate sibling kit folders.
 - `examples/` — sample RDocs input and its generated HTML snapshot.
-- `docs/` — format and architecture notes.
+- `docs/` — format and architecture notes plus the HTMLKit reference and tutorial.
 - `tests/` — MSTest project for behavioral tests.
 
 See [the format notes](docs/format.md) for the supported YAML subset and

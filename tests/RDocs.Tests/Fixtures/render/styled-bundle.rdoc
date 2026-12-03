@@ -5,4 +5,7 @@ summary: Standalone documentation
 heading: Overview
 text: "Use <templates> safely."
 ---
-{% IMPORT page %}
+{% IMPORT page_start WITH title %}
+{% IMPORT title_block WITH title, summary %}
+{% IMPORT section WITH heading, text %}
+{% IMPORT page_end %}
