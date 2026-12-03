@@ -1,3 +1,30 @@
 ---
 {% DEFINE navigation_start %}<nav aria-label="{{ label }}"><ul>{% ENDDEFINE %}
 {% DEFINE navigation_end %}</ul></nav>{% ENDDEFINE %}
+{% DEFINE sidebar %}<style>
+  .rdoc-sidebar { float: left; width: min(16rem, 35%); margin: 0 1.5rem 1.5rem 0; padding: 1rem; }
+  .rdoc-sidebar summary { cursor: pointer; font-weight: 700; }
+  .rdoc-sidebar summary:focus-visible { outline: 3px solid #b05b00; outline-offset: 3px; }
+  .rdoc-sidebar ul { display: block; list-style: none; margin: .5rem 0; padding: 0; }
+  .rdoc-sidebar li { margin: .5rem 0; }
+  .rdoc-sidebar li ul { margin-left: 1rem; padding-left: .75rem; border-left: 1px solid #c7d7e8; }
+  .rdoc-sidebar li summary { font-size: .9em; font-weight: 400; }
+  @media (max-width: 42rem) {
+    .rdoc-sidebar { float: none; width: 100%; margin: 0 0 1.5rem; }
+  }
+</style>
+<nav class="rdoc-sidebar" aria-label="{{ label }}">
+  <details open>
+    <summary>{{ label }}</summary>
+    {% IMPORT sidebar_nodes WITH pages %}
+  </details>
+</nav>{% ENDDEFINE %}
+{% DEFINE sidebar_nodes %}<ul>
+  {% FOREACH node IN pages %}<li>
+    <a href="{{ node.href }}">{{ node.title }}</a>
+    {% IF node.children %}<details>
+      <summary>Subpages of {{ node.title }}</summary>
+      {% IMPORT sidebar_nodes WITH node.children AS pages %}
+    </details>{% ENDIF %}
+  </li>{% ENDFOREACH %}
+</ul>{% ENDDEFINE %}

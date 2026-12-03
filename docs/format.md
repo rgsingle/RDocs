@@ -74,8 +74,34 @@ remain inaccessible unless the template declares its own default for them.
 Each nested import applies its own declaring document's defaults first, then
 its immediate caller's selected context. Defaults may be scalars or sequences
 and follow the normal header validation rules. Missing `WITH` sources are
-errors even when a default exists. Duplicate aliases, missing values or
-templates, and import cycles are errors. Repeated non-cyclic imports are allowed.
+errors even when a default exists. Duplicate aliases, missing values or templates, and unproductive import cycles
+are errors. Repeated non-cyclic imports are allowed.
+
+A source may also be an object field, with an explicit simple alias:
+`{% IMPORT sidebar_nodes WITH node.children AS pages %}`. A dotted source
+without `AS` is invalid. The field can be scalar or sequence-valued.
+
+Recursive imports are permitted only with `WITH`, and only when at least one
+selected argument is a sequence strictly nested inside a context value of the
+previous active invocation of that same template, and is not itself a value
+in that invocation's context. Passing the same sequence again, or omitting
+`WITH`, is an import cycle error. This rule also applies to indirect recursion.
+Use a condition to stop at leaves:
+
+```text
+{% DEFINE sidebar_nodes %}
+{% FOREACH node IN pages %}
+  <li>{{ node.title }}
+  {% IF node.children %}<ul>{% IMPORT sidebar_nodes WITH node.children AS pages %}</ul>{% ENDIF %}
+  </li>
+{% ENDFOREACH %}
+{% ENDDEFINE %}
+```
+
+Invoke it with `{% IMPORT sidebar_nodes WITH pages %}`. Every import, recursive
+or otherwise, counts toward a maximum of 64 simultaneously active imports.
+Evaluation also permits at most 256 combined nested block and import calls.
+Exceeding either limit is a source-located error, not truncated output.
 
 `{{ name }}` interpolates a scalar string using HTML escaping. List-valued
 metadata can be passed through imports but cannot be interpolated. Literal
@@ -124,10 +150,12 @@ source location. Template blocks may nest at most 128 levels, and a render
 may execute at most 100,000 loop iterations in total, including nested loops
 and imports. Literal markup and included files remain trusted input.
 
-Sequences may instead contain flat objects with scalar fields. In an object
+Sequences may instead contain objects with scalar or sequence fields. In an object
 loop, use `{{ item.field }}` or `{% IF item.field %}`; missing fields are false
-in conditions and errors when interpolated. Object fields cannot be passed
-individually with `WITH`; the bound item can be passed under an alias.
+in conditions and errors when interpolated. Use
+`{% FOREACH child IN item.children %}` to iterate a sequence field.
+Field references consist of a variable and one field; bind each nested object
+in a loop to access its fields. Fields and bound items may be passed with `WITH`.
 An object loop binding is true in a condition, even if its fields are empty.
 `{% IFDEFINED item.field %}...{% ENDIF %}` tests whether the field exists,
 including when its value is empty. `IFDEFINED` also works with ordinary
@@ -139,7 +167,7 @@ The parser uses only the .NET base class library and does not support full
 YAML. The supported subset is:
 
 - A top-level mapping whose values are scalar strings or block sequences of
-  scalar strings or flat objects. `title` is a scalar string.
+  scalar strings or objects. Object fields may themselves be block sequences.
 - Block sequence items on their own lines, indented by two spaces and
   introduced by `-` and one space.
 - Simple unquoted keys and values, or double-quoted string values without
@@ -150,9 +178,12 @@ YAML. The supported subset is:
 - A `---` line terminating the RDocs header.
 
 An object sequence uses `  - key: value` for its first field and
-`    key: value` for subsequent fields. Keys and values use the same rules as
-top-level scalar entries. Fields must be unique; scalar and object items cannot
-be mixed in one sequence. For example:
+`    key: value` for subsequent fields. A field may instead end at the colon
+and contain a sequence indented two further spaces. A first field ending in a
+colon is treated as a scalar item unless followed by such a sequence. The same rules
+apply at each level, up to 64 nested sequence levels including the top-level
+sequence. Fields must be unique; scalar and object items cannot be mixed in one
+sequence. For example:
 
 ```yaml
 steps:
@@ -161,9 +192,18 @@ steps:
     pattern: ^READY$
   - type: text
     text: Continue
+pages:
+  - title: Guide
+    href: guide.html
+    children:
+      - title: Setup
+        href: setup.html
+        children:
+          - title: Advanced
+            href: advanced.html
 ```
 
-Other nested mappings, nested or flow sequences, multiline scalars, tags, anchors,
+Nested mappings outside sequence items, flow sequences, multiline scalars, tags, anchors,
 aliases, implicit typing, and other YAML features are outside this initial subset.
 Metadata keys match `[A-Za-z_][A-Za-z0-9_-]*` and must be unique. Header
 sequences must contain at least one item; an empty scalar must be quoted.

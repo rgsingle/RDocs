@@ -73,7 +73,7 @@ public sealed class TemplateParser
                     if (!argument.Success) throw Error(path, lexeme.Location, "Invalid import argument.");
                     string source = argument.Groups["source"].Value;
                     string alias = argument.Groups["alias"].Success ? argument.Groups["alias"].Value : source;
-                    if (!VariablePattern.IsMatch(source) || !VariablePattern.IsMatch(alias))
+                    if (!ReferencePattern.IsMatch(source) || !VariablePattern.IsMatch(alias))
                         throw Error(path, lexeme.Location, "Import variable names must match the metadata key format.");
                     if (!aliases.Add(alias)) throw Error(path, lexeme.Location, $"Duplicate import alias '{alias}'.");
                     arguments.Add(new ImportArgument(source, alias));
@@ -102,7 +102,7 @@ public sealed class TemplateParser
             Match loop = LoopPattern.Match(operand);
             if (!loop.Success || (kind == TemplateTokenKind.For
                 ? !RangePattern.IsMatch(loop.Groups["source"].Value)
-                : !VariablePattern.IsMatch(loop.Groups["source"].Value)))
+                : !ReferencePattern.IsMatch(loop.Groups["source"].Value)))
                 throw Error(path, lexeme.Location, "Invalid loop syntax.");
             // A loop's arguments encode the bound variable and source for the block parser.
             return new TemplateToken(kind, loop.Groups["source"].Value,

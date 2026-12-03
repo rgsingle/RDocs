@@ -11,7 +11,7 @@ includes a reserved `%INCLUDE:` extension.
 ## Status
 
 RDocs parses documents and named template definitions, renders imports,
-conditionals, loops over scalar or flat-object sequences, and HTML-escaped
+conditionals, loops over scalar or nested-object sequences, and HTML-escaped
 scalar values, and writes the result as
 UTF-8 without a BOM. See the [control-flow syntax](docs/format.md#conditional-and-loop-statements).
 It implements a limited YAML subset, not full YAML.
@@ -100,6 +100,8 @@ dotnet run --project src/RDocs --framework net10.0 -- examples/example.rdoc -o e
 
 For a two-page build, run `dotnet run --project src/RDocs --framework net10.0 -- build examples/site.yaml`.
 It writes `examples/index.html` and `examples/authoring.html`.
+The [sidebar example](examples/sidebar/site.yaml) demonstrates a separate
+two-page site with nested navigation.
 
 Run functional unit tests with `dotnet test RDocs.sln`.
 

@@ -11,6 +11,43 @@ public sealed class StandaloneTemplateTests
     private readonly TemplateRenderer _templateRenderer = new();
     private readonly DocumentGenerator _documentGenerator = new();
 
+    /// <summary>Renders nested sidebar links and escaped values from the standalone component.</summary>
+    [TestMethod]
+    public void SidebarRendersNestedPages()
+    {
+        string path = FixturePaths.Get("render", "sidebar.rdoc");
+        Document document = _documentReader.Read(path);
+        string html = _templateRenderer.Render(document, _templateResolver.Resolve(path, document));
+        string expected = File.ReadAllText(FixturePaths.Get("render", "sidebar.expected.html"));
+        Assert.AreEqual(expected.Replace("\r\n", "\n"), html.Replace("\r\n", "\n"));
+    }
+
+    /// <summary>Renders the supported depth and rejects deeper sidebars without truncation.</summary>
+    [TestMethod]
+    public void SidebarEnforcesImportDepth()
+    {
+        string path = FixturePaths.Get("render", "sidebar.rdoc");
+        /* Renders a generated chain through the real standalone template. */
+        string RenderDepth(int levels)
+        {
+            var source = new System.Text.StringBuilder("%INCLUDE:\n  - ../templates/HTMLKit/navigation.rdoc\nlabel: Docs\npages:\n");
+            for (int i = 0; i < levels; i++)
+            {
+                source.Append(' ', 2 + i * 4).Append("- title: Page\n");
+                source.Append(' ', 4 + i * 4).Append("href: page.html\n");
+                if (i + 1 < levels) source.Append(' ', 4 + i * 4).Append("children:\n");
+            }
+            source.Append("---\n{% IMPORT sidebar WITH label, pages %}");
+            Document document = new YamlParser().ParseDocument(source.ToString(), path);
+            return _templateRenderer.Render(document, _templateResolver.Resolve(path, document));
+        }
+
+        string html = RenderDepth(63);
+        Assert.AreEqual(63, html.Split("href=\"page.html\"").Length - 1);
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() => RenderDepth(64));
+        StringAssert.Contains(error.Message, "Import depth limit");
+    }
+
     /// <summary>Renders the standalone procedure with escaped object fields in order.</summary>
     [TestMethod]
     public void ProcedureRendersObjectStepsSafely()
