@@ -25,8 +25,13 @@ namespace RDocs.Dynamic
         private readonly ExpressionLexer _lexer;
         private Token currentToken;
 
+        /// <summary>
+        /// Initializes a parser for an expression and an optional variable scope.
+        /// </summary>
         public ExpressionParser(string expression, IReadOnlyDictionary<string, object?>? variables)
         {
+            ArgumentNullException.ThrowIfNull(expression);
+
             _variables = variables ?? new Dictionary<string, object?>();
             _lexer = new ExpressionLexer(expression);
 
@@ -40,6 +45,9 @@ namespace RDocs.Dynamic
             NextToken();
         }
 
+        /// <summary>
+        /// Parses the expression and optionally promotes it to a requested result type.
+        /// </summary>
         public Expression Parse(Type? resultType)
         {
             Expression? expr = ParseOrOperator();
@@ -156,7 +164,8 @@ namespace RDocs.Dynamic
                     }
                     else
                     {
-                        typesAreSameAndImplementCorrectInterface = interfaces.Any(x => x.GetGenericTypeDefinition() == typeof(IComparable<>));
+                        typesAreSameAndImplementCorrectInterface = left.Type != typeof(bool) &&
+                            interfaces.Any(x => x.GetGenericTypeDefinition() == typeof(IComparable<>));
                     }
                 }
 
@@ -384,8 +393,7 @@ namespace RDocs.Dynamic
         {
             ValidateToken(TokenId.StringLiteral);
 
-            var text = currentToken.Text;
-            var parsedStringValue = StringParser.ParseStringAndUnescape(text, currentToken.Pos);
+            var parsedStringValue = StringParser.ParseStringAndUnescape(currentToken.Text, currentToken.Pos);
 
             if (currentToken.Text[0] == '\'')
             {
@@ -397,15 +405,11 @@ namespace RDocs.Dynamic
             }
 
             NextToken();
-
-            // While the next token is also a string, keep concatenating these strings and get next token
-            while (currentToken.Id == TokenId.StringLiteral)
+            while (currentToken.Id == TokenId.StringLiteral && currentToken.Text[0] == '"')
             {
-                text += currentToken.Text;
+                parsedStringValue += StringParser.ParseStringAndUnescape(currentToken.Text, currentToken.Pos);
                 NextToken();
             }
-
-            parsedStringValue = StringParser.ParseStringAndUnescape(text, currentToken.Pos);
 
             return Expression.Constant(parsedStringValue);
         }
@@ -812,9 +816,6 @@ namespace RDocs.Dynamic
     internal sealed class ExpressionLexer
     {
         private const char NumberDecimalSeparator = '.';
-        private static readonly char[] EscapeCharacters =
-            { '\\', 'a', 'b', 'f', 'n', 'r', 't', 'v' };
-
         private readonly string _text;
         private readonly int _textLen;
         private int _textPos;
@@ -1029,43 +1030,28 @@ namespace RDocs.Dynamic
 
                 case '"':
                 case '\'':
-                    var quoteIsBalanced = false;
                     var quote = _ch;
-
                     NextChar();
 
+                    // Skip an escaped character without treating its quote as the terminator.
                     while (_textPos < _textLen && _ch != quote)
                     {
-                        var nextChar = PeekNextChar();
-
                         if (_ch == '\\')
                         {
-                            if (EscapeCharacters.Contains(nextChar))
-                            {
-                                NextChar();
-                            }
-
-                            if (nextChar == '"')
-                            {
-                                NextChar();
-                            }
+                            NextChar();
+                            if (_textPos >= _textLen)
+                                break;
                         }
 
                         NextChar();
-
-                        if (_ch == quote)
-                        {
-                            quoteIsBalanced = !quoteIsBalanced;
-                        }
                     }
 
-                    if (_textPos == _textLen && !quoteIsBalanced)
+                    if (_textPos >= _textLen || _ch != quote)
                     {
                         throw ParseError("Unterminated string literal");
                     }
 
                     NextChar();
-
                     tokenId = TokenId.StringLiteral;
                     break;
 
@@ -1088,7 +1074,6 @@ namespace RDocs.Dynamic
                             NextChar();
                         } while (char.IsDigit(_ch));
 
-                        bool binaryInteger = false;
                         if (_ch is 'B' or 'b')
                         {
                             NextChar();
@@ -1097,13 +1082,6 @@ namespace RDocs.Dynamic
                             {
                                 NextChar();
                             } while (IsZeroOrOne(_ch));
-
-                            binaryInteger = true;
-                        }
-
-                        if (binaryInteger)
-                        {
-                            break;
                         }
 
                         var isHexInteger = false;
@@ -1202,11 +1180,6 @@ namespace RDocs.Dynamic
                 Text = _text.Substring(tokenPos, _textPos - tokenPos),
                 Id = tokenId
             };
-        }
-
-        private char PeekNextChar()
-        {
-            return _textPos + 1 < _textLen ? _text[_textPos + 1] : '\0';
         }
 
         private void SetTextPos(int pos)

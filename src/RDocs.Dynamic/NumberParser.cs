@@ -2,7 +2,6 @@
 using System;
 using System.Globalization;
 using System.Linq.Expressions;
-using System.Text.RegularExpressions;
 
 namespace RDocs.Dynamic
 {
@@ -11,51 +10,42 @@ namespace RDocs.Dynamic
     /// </summary>
     public static class NumberParser
     {
-        private static readonly Regex RegexBinary32 = new("^[01]{1,32}$", RegexOptions.Compiled);
-        private static readonly Regex RegexBinary64 = new("^[01]{1,64}$", RegexOptions.Compiled);
         private static readonly char[] Qualifiers = { 'U', 'u', 'L', 'l', 'F', 'f', 'D', 'd', 'M', 'm' };
         private static readonly char[] QualifiersHex = { 'U', 'u', 'L', 'l' };
         private static readonly string[] QualifiersReal = { "F", "f", "D", "d", "M", "m" };
 
         /// <summary>
-        /// Attempts to call the appropriate Type.Parse function.
+        /// Parses a numeric value into the requested underlying numeric type, or returns null when it cannot be represented.
         /// </summary>
         public static object? ParseNumber(string text, Type type)
         {
-            try
+            switch (Type.GetTypeCode(TypeHelper.GetNonNullableType(type)))
             {
-                switch (Type.GetTypeCode(TypeHelper.GetNonNullableType(type)))
-                {
-                    case TypeCode.SByte:
-                        return sbyte.Parse(text, CultureInfo.InvariantCulture);
-                    case TypeCode.Byte:
-                        return byte.Parse(text, CultureInfo.InvariantCulture);
-                    case TypeCode.Int16:
-                        return short.Parse(text, CultureInfo.InvariantCulture);
-                    case TypeCode.UInt16:
-                        return ushort.Parse(text, CultureInfo.InvariantCulture);
-                    case TypeCode.Int32:
-                        return int.Parse(text, CultureInfo.InvariantCulture);
-                    case TypeCode.UInt32:
-                        return uint.Parse(text, CultureInfo.InvariantCulture);
-                    case TypeCode.Int64:
-                        return long.Parse(text, CultureInfo.InvariantCulture);
-                    case TypeCode.UInt64:
-                        return ulong.Parse(text, CultureInfo.InvariantCulture);
-                    case TypeCode.Single:
-                        return float.Parse(text, CultureInfo.InvariantCulture);
-                    case TypeCode.Double:
-                        return double.Parse(text, CultureInfo.InvariantCulture);
-                    case TypeCode.Decimal:
-                        return decimal.Parse(text, CultureInfo.InvariantCulture);
-                }
+                case TypeCode.SByte:
+                    return sbyte.TryParse(text, CultureInfo.InvariantCulture, out var sbyteValue) ? sbyteValue : null;
+                case TypeCode.Byte:
+                    return byte.TryParse(text, CultureInfo.InvariantCulture, out var byteValue) ? byteValue : null;
+                case TypeCode.Int16:
+                    return short.TryParse(text, CultureInfo.InvariantCulture, out var shortValue) ? shortValue : null;
+                case TypeCode.UInt16:
+                    return ushort.TryParse(text, CultureInfo.InvariantCulture, out var ushortValue) ? ushortValue : null;
+                case TypeCode.Int32:
+                    return int.TryParse(text, CultureInfo.InvariantCulture, out var intValue) ? intValue : null;
+                case TypeCode.UInt32:
+                    return uint.TryParse(text, CultureInfo.InvariantCulture, out var uintValue) ? uintValue : null;
+                case TypeCode.Int64:
+                    return long.TryParse(text, CultureInfo.InvariantCulture, out var longValue) ? longValue : null;
+                case TypeCode.UInt64:
+                    return ulong.TryParse(text, CultureInfo.InvariantCulture, out var ulongValue) ? ulongValue : null;
+                case TypeCode.Single:
+                    return float.TryParse(text, CultureInfo.InvariantCulture, out var floatValue) ? floatValue : null;
+                case TypeCode.Double:
+                    return double.TryParse(text, CultureInfo.InvariantCulture, out var doubleValue) ? doubleValue : null;
+                case TypeCode.Decimal:
+                    return decimal.TryParse(text, CultureInfo.InvariantCulture, out var decimalValue) ? decimalValue : null;
+                default:
+                    return null;
             }
-            catch
-            {
-                return null;
-            }
-
-            return null;
         }
 
 
@@ -69,7 +59,6 @@ namespace RDocs.Dynamic
             if (string.IsNullOrWhiteSpace(text))
                 throw new ArgumentNullException(nameof(text));
 
-            var textOriginal = text;
             var last = text[text.Length - 1];
             var isNegative = text[0] == '-';
             var isHexadecimal = text.StartsWith(isNegative ? "-0x" : "0x", StringComparison.OrdinalIgnoreCase);
@@ -79,112 +68,91 @@ namespace RDocs.Dynamic
             string? qualifier = null;
             if (Array.IndexOf(qualifiers, last) >= 0)
             {
-                int pos = text.Length - 1, count = 0;
-                while (Array.IndexOf(qualifiers, text[pos]) >= 0)
-                {
-                    ++count;
-                    --pos;
-                }
-                qualifier = text.Substring(text.Length - count, count);
-                text = text.Substring(0, text.Length - count);
+                var pos = text.Length - 1;
+                while (pos >= 0 && Array.IndexOf(qualifiers, text[pos]) >= 0)
+                    pos--;
+
+                qualifier = text.Substring(pos + 1);
+                text = text.Substring(0, pos + 1);
             }
 
-            if (!isNegative)
+            if (qualifier != null)
             {
-                if (isHexadecimal || isBinary)
-                {
-                    text = text.Substring(2);
-                }
-
-                if (isBinary)
-                {
-                    return ParseAsBinary(tokenPosition, text, isNegative);
-                }
-
-                if (!ulong.TryParse(text, isHexadecimal ? NumberStyles.HexNumber : NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong unsignedValue))
-                {
-                    throw new ExpressionParseException($"Invalid integer literal '{text}'", tokenPosition);
-                }
-
-                if (!string.IsNullOrEmpty(qualifier) && qualifier!.Length > 0)
-                {
-                    if (qualifier == "U" || qualifier == "u")
-                    {
-                        return Expression.Constant((uint)unsignedValue);
-                    }
-
-                    if (qualifier == "L" || qualifier == "l")
-                    {
-                        return Expression.Constant((long)unsignedValue);
-                    }
-
-                    if (Array.IndexOf(QualifiersReal, qualifier) >= 0)
-                    {
-                        return ParseRealLiteral(tokenPosition, text, false, qualifier[0]);
-                    }
-
-                    return Expression.Constant(unsignedValue);
-                }
-
-                if (unsignedValue <= int.MaxValue)
-                {
-                    return Expression.Constant((int)unsignedValue);
-                }
-
-                if (unsignedValue <= uint.MaxValue)
-                {
-                    return Expression.Constant((uint)unsignedValue);
-                }
-
-                if (unsignedValue <= long.MaxValue)
-                {
-                    return Expression.Constant((long)unsignedValue);
-                }
-
-                return Expression.Constant(unsignedValue);
-            }
-
-            if (isHexadecimal || isBinary)
-            {
-                text = text.Substring(3);
-            }
-
-            if (isBinary)
-            {
-                return ParseAsBinary(tokenPosition, text, isNegative);
-            }
-
-            if (!long.TryParse(text, isHexadecimal ? NumberStyles.HexNumber : NumberStyles.Integer, CultureInfo.InvariantCulture, out long value))
-            {
-                throw new ExpressionParseException($"Invalid integer literal '{text}'", tokenPosition);
-            }
-
-            if (isHexadecimal)
-            {
-                value = -value;
-            }
-
-            if (!string.IsNullOrEmpty(qualifier) && qualifier!.Length > 0)
-            {
-                if (qualifier == "L" || qualifier == "l")
-                {
-                    return Expression.Constant(value);
-                }
-
                 if (Array.IndexOf(QualifiersReal, qualifier) >= 0)
                 {
-                    return ParseRealLiteral(tokenPosition, text, false, qualifier[0]);
+                    var realText = isNegative ? "-" + text.Substring(1) : text;
+                    return ParseRealLiteral(tokenPosition, realText, false, qualifier[0]);
                 }
 
+                var normalizedQualifier = qualifier.ToUpperInvariant();
+                if (normalizedQualifier is not ("U" or "L" or "UL" or "LU"))
+                    throw new ExpressionParseException($"Invalid integer literal qualifier '{qualifier}'", tokenPosition);
+            }
+
+            if (isNegative && qualifier != null && qualifier.IndexOf('U', StringComparison.OrdinalIgnoreCase) >= 0)
                 throw new ExpressionParseException("'-' cannot be applied to unsigned integers.", tokenPosition);
-            }
 
-            if (value >= int.MinValue && value <= int.MaxValue)
+            var prefixLength = (isHexadecimal || isBinary ? 2 : 0) + (isNegative ? 1 : 0);
+            var digits = prefixLength > 0 ? text.Substring(prefixLength) : text;
+            if (!TryParseUnsignedInteger(digits, isHexadecimal, isBinary, out var unsignedValue))
+                throw new ExpressionParseException($"Invalid integer literal '{digits}'", tokenPosition);
+
+            if (isNegative)
             {
-                return Expression.Constant((int)value);
+                if (qualifier != null && qualifier.IndexOf('L', StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    if (unsignedValue <= (ulong)long.MaxValue + 1)
+                    {
+                        return Expression.Constant(unsignedValue == (ulong)long.MaxValue + 1
+                            ? long.MinValue
+                            : -(long)unsignedValue);
+                    }
+
+                    throw new ExpressionParseException($"Integer literal magnitude is too large: '{digits}'", tokenPosition);
+                }
+
+                if (unsignedValue <= (ulong)int.MaxValue + 1)
+                {
+                    return Expression.Constant(unsignedValue == (ulong)int.MaxValue + 1
+                        ? int.MinValue
+                        : -(int)unsignedValue);
+                }
+
+                if (unsignedValue <= (ulong)long.MaxValue + 1)
+                    return Expression.Constant(unsignedValue == (ulong)long.MaxValue + 1
+                        ? long.MinValue
+                        : -(long)unsignedValue);
+
+                throw new ExpressionParseException($"Integer literal magnitude is too large: '{digits}'", tokenPosition);
             }
 
-            return Expression.Constant(value);
+            if (qualifier != null && qualifier.IndexOf('U', StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                if (qualifier.IndexOf('L', StringComparison.OrdinalIgnoreCase) >= 0)
+                    return Expression.Constant(unsignedValue);
+
+                if (unsignedValue <= uint.MaxValue)
+                    return Expression.Constant((uint)unsignedValue);
+
+                throw new ExpressionParseException($"Integer literal does not fit UInt32: '{digits}'", tokenPosition);
+            }
+
+            if (qualifier != null && qualifier.IndexOf('L', StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                if (unsignedValue <= long.MaxValue)
+                    return Expression.Constant((long)unsignedValue);
+
+                throw new ExpressionParseException($"Integer literal does not fit Int64: '{digits}'", tokenPosition);
+            }
+
+            if (unsignedValue <= int.MaxValue)
+                return Expression.Constant((int)unsignedValue);
+            if (unsignedValue <= uint.MaxValue)
+                return Expression.Constant((uint)unsignedValue);
+            if (unsignedValue <= long.MaxValue)
+                return Expression.Constant((long)unsignedValue);
+
+            return Expression.Constant(unsignedValue);
         }
 
         /// <summary>
@@ -196,20 +164,16 @@ namespace RDocs.Dynamic
         /// <returns></returns>
         public static ConstantExpression ParseRealLiteral(int tokenPosition, string text, bool stripQualifier, char qualifier = 'd')
         {
-            if (stripQualifier)
+            if (stripQualifier && text.Length > 0 && Array.IndexOf(QualifiersReal, text[text.Length - 1].ToString()) >= 0)
             {
-                var pos = text.Length - 1;
-                while (pos >= 0 && Array.IndexOf(Qualifiers, text[pos]) >= 0)
-                {
-                    pos--;
-                }
-
-                if (pos < text.Length - 1)
-                {
-                    qualifier = text[pos + 1];
-                    text = text.Substring(0, pos + 1);
-                }
+                qualifier = text[text.Length - 1];
+                text = text.Substring(0, text.Length - 1);
+                if (text.Length > 0 && Array.IndexOf(Qualifiers, text[text.Length - 1]) >= 0)
+                    throw new ExpressionParseException($"Invalid real literal qualifier '{qualifier}'", tokenPosition);
             }
+
+            if (qualifier is not ('f' or 'F' or 'd' or 'D' or 'm' or 'M'))
+                throw new ExpressionParseException($"Invalid real literal qualifier '{qualifier}'", tokenPosition);
 
             if (qualifier is 'f' or 'F' && float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float @float))
             {
@@ -227,19 +191,27 @@ namespace RDocs.Dynamic
             throw new ExpressionParseException($"Invalid real literal {text}", tokenPosition);
         }
 
-        private static ConstantExpression ParseAsBinary(int tokenPosition, string text, bool isNegative)
+        private static bool TryParseUnsignedInteger(string text, bool hexadecimal, bool binary, out ulong value)
         {
-            if (RegexBinary32.IsMatch(text))
+            value = 0;
+            if (text.Length == 0)
+                return false;
+
+            if (!binary)
+                return ulong.TryParse(text, hexadecimal ? NumberStyles.HexNumber : NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
+
+            if (text.Length > 64)
+                return false;
+
+            foreach (var character in text)
             {
-                return Expression.Constant((isNegative ? -1 : 1) * Convert.ToInt32(text, 2));
+                if (character is not ('0' or '1'))
+                    return false;
+
+                value = (value << 1) | (uint)(character - '0');
             }
 
-            if (RegexBinary64.IsMatch(text))
-            {
-                return Expression.Constant((isNegative ? -1 : 1) * Convert.ToInt64(text, 2));
-            }
-
-            throw new ExpressionParseException(string.Format("Invalid binary integer literal '{0}'", text), tokenPosition);
+            return true;
         }
     }
 }

@@ -11,6 +11,7 @@ public sealed class StringParserTests
     [DataRow("\"line\\nnext\"", "line\nnext")]
     [DataRow("\"tab\\tvalue\"", "tab\tvalue")]
     [DataRow("\"quoted: \\\"value\\\"\"", "quoted: \"value\"")]
+    [DataRow("'\\''", "'")]
     public void ParseStringAndUnescape_ValidString_ReturnsUnescapedValue(string text, string expected)
     {
         var actual = StringParser.ParseStringAndUnescape(text, 0);

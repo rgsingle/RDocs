@@ -86,6 +86,36 @@ public sealed class ExpressionParserTests
     }
 
     [TestMethod]
+    public void Constructor_NullExpression_ThrowsArgumentNullException()
+    {
+        Assert.ThrowsExactly<ArgumentNullException>(() => new ExpressionParser(null!, null));
+    }
+
+    [TestMethod]
+    public void Parse_AdjacentStringLiterals_ReturnsUnquotedConcatenatedValue()
+    {
+        var actual = Evaluate<string>("\"R\" \"Docs\"");
+
+        Assert.AreEqual("RDocs", actual);
+    }
+
+    [TestMethod]
+    public void Parse_EscapedQuoteInString_ReturnsUnescapedValue()
+    {
+        var actual = Evaluate<string>("\"value: \\\"RDocs\\\"\"");
+
+        Assert.AreEqual("value: \"RDocs\"", actual);
+    }
+
+    [TestMethod]
+    public void Parse_EscapedSingleQuoteCharacter_ReturnsCharacter()
+    {
+        var actual = Evaluate<char>("'\\''");
+
+        Assert.AreEqual('\'', actual);
+    }
+
+    [TestMethod]
     public void Parse_StringConcatenation_CoercesNonStringOperand()
     {
         var actual = Evaluate<string>("\"RDocs \" + 10");
@@ -118,11 +148,13 @@ public sealed class ExpressionParserTests
     }
 
     [TestMethod]
-    public void Parse_InvalidOperatorOperands_ThrowsExpressionParseException()
+    [DataRow("1 - \"x\"", "Operator '-' incompatible")]
+    [DataRow("true < false", "Operator '<' incompatible")]
+    public void Parse_InvalidOperatorOperands_ThrowsExpressionParseException(string expression, string message)
     {
-        var exception = Assert.ThrowsExactly<ExpressionParseException>(() => Evaluate<int>("1 - \"x\""));
+        var exception = Assert.ThrowsExactly<ExpressionParseException>(() => Evaluate<object>(expression));
 
-        StringAssert.Contains(exception.Message, "Operator '-' incompatible");
+        StringAssert.Contains(exception.Message, message);
     }
 
     [TestMethod]

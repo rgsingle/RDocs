@@ -339,12 +339,9 @@ namespace RDocs.Dynamic.Helpers
         }
 
         /// <summary>
-        /// 
+        /// Ranks two candidate parameter types for a source argument.
         /// </summary>
-        /// <param name="source"></param>
-        /// <param name="first"></param>
-        /// <param name="second"></param>
-        /// <returns>'-1' if 'first' is better than 'second', '1' if 'second is better than 'first', '0' otherwise.</returns>
+        /// <returns>-1 when <paramref name="first"/> is preferred, 1 when <paramref name="second"/> is preferred, otherwise 0.</returns>
         private static int CompareConversions(Type source, Type first, Type second)
         {
             if (first == second)

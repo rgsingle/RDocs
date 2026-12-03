@@ -12,7 +12,11 @@ public sealed class NumberParserTests
     [DataRow("42L", typeof(long), 42L)]
     [DataRow("0xFF", typeof(int), 255)]
     [DataRow("0b101010", typeof(int), 42)]
+    [DataRow("0b101010U", typeof(uint), 42U)]
+    [DataRow("0b101010L", typeof(long), 42L)]
     [DataRow("-42", typeof(int), -42)]
+    [DataRow("-42L", typeof(long), -42L)]
+    [DataRow("-2147483648", typeof(int), -2147483648)]
     [DataRow("2147483648", typeof(uint), 2147483648U)]
     public void ParseIntegerLiteral_ValidLiteral_ReturnsExpectedTypeAndValue(string literal, Type expectedType, object expected)
     {
@@ -57,6 +61,37 @@ public sealed class NumberParserTests
     }
 
     [TestMethod]
+    public void ParseIntegerLiteral_NegativeFloatSuffix_PreservesSignAndType()
+    {
+        var expression = NumberParser.ParseIntegerLiteral(0, "-12.5F");
+
+        Assert.AreEqual(typeof(float), expression.Type);
+        Assert.AreEqual(-12.5f, expression.Value);
+    }
+
+    [TestMethod]
+    public void ParseIntegerLiteral_NegativeDecimalSuffix_PreservesSignAndType()
+    {
+        var expression = NumberParser.ParseIntegerLiteral(0, "-12.5M");
+
+        Assert.AreEqual(typeof(decimal), expression.Type);
+        Assert.AreEqual(-12.5m, expression.Value);
+    }
+
+    [TestMethod]
+    [DataRow("4294967296U")]
+    [DataRow("9223372036854775808L")]
+    [DataRow("18446744073709551616")]
+    [DataRow("0b11111111111111111111111111111111111111111111111111111111111111111")]
+    public void ParseIntegerLiteral_OutOfRangeLiteral_ThrowsExpressionParseException(string literal)
+    {
+        var exception = Assert.ThrowsExactly<ExpressionParseException>(
+            () => NumberParser.ParseIntegerLiteral(3, literal));
+
+        Assert.AreEqual(3, exception.Position);
+    }
+
+    [TestMethod]
     [DataRow("", 0)]
     [DataRow(" ", 0)]
     public void ParseIntegerLiteral_EmptyText_ThrowsArgumentNullException(string literal, int position)
@@ -67,9 +102,17 @@ public sealed class NumberParserTests
     [TestMethod]
     [DataRow("0b102")]
     [DataRow("not-a-number")]
+    [DataRow("12FM")]
     public void ParseIntegerLiteral_InvalidLiteral_ThrowsExpressionParseException(string literal)
     {
         Assert.ThrowsExactly<ExpressionParseException>(() => NumberParser.ParseIntegerLiteral(7, literal));
+    }
+
+    [TestMethod]
+    public void ParseRealLiteral_RepeatedQualifier_ThrowsExpressionParseException()
+    {
+        Assert.ThrowsExactly<ExpressionParseException>(() =>
+            NumberParser.ParseRealLiteral(2, "1.5FM", true));
     }
 
     [TestMethod]
