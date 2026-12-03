@@ -33,4 +33,4 @@ See [tests](../tests/README.md) for behavioral coverage.
 
 The portable publish profile is framework-dependent: users need the runtime
 corresponding to the selected target, but the published files do not bundle it. See
-[distribution](distribution.md) for publish and run instructions.
+[distribution](distribution.md) for the layout and run instructions.

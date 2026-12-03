@@ -48,18 +48,19 @@ The MSTest project has test-only NuGet dependencies.
 RDocs is distributed as a portable framework-dependent application and requires
 the corresponding .NET runtime on the user's machine. .NET 6 is out of support
 and no longer receives security updates; use a supported runtime when possible. See
-[distribution](docs/distribution.md) for the publish command and run examples.
+[distribution](docs/distribution.md) for the distribution layout and run examples.
 
 ## First document
 
-Publish RDocs as described in [distribution](docs/distribution.md), or obtain
-the published files. Copy the included `templates/HTMLKit` folder into a
+Obtain the published files described in [distribution](docs/distribution.md)
+and place them in `rdocs/`. Place the included `templates/HTMLKit` folder in a
 separate project folder; the kit is optional and can be replaced by your own
 templates. For example, arrange the folders like this:
 
 ```text
 rdocs/
   RDocs.dll
+  ... other published files
   templates/HTMLKit/
 my-docs/
   index.rdoc
