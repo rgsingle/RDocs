@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace RDocs;
 
 /// <summary>Identifies the supported template token types.</summary>
-public enum TemplateTokenKind { Text, Variable, Import, If, ElseIf, Else, EndIf, For, EndFor, Foreach, EndForeach }
+public enum TemplateTokenKind { Text, Variable, Import, If, ElseIf, Else, EndIf, For, EndFor, Foreach, EndForeach, IfDefined }
 
 /// <summary>Maps a caller variable to a name in an imported template.</summary>
 public sealed record ImportArgument(string Source, string Alias);
@@ -22,6 +22,7 @@ public sealed class TemplateParser
         @"\A(?<source>[^\s{},%]+)(?:\s+AS\s+(?<alias>[^\s{},%]+))?\z",
         RegexOptions.CultureInvariant);
     internal static readonly Regex VariablePattern = new(@"\A[A-Za-z_][A-Za-z0-9_-]*\z", RegexOptions.CultureInvariant);
+    private static readonly Regex ReferencePattern = new(@"\A[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*)?\z", RegexOptions.CultureInvariant);
     private static readonly Regex LoopPattern = new(
         @"\A(?<variable>[A-Za-z_][A-Za-z0-9_-]*)\s+IN\s+(?<source>\S+)\z",
         RegexOptions.CultureInvariant);
@@ -45,7 +46,7 @@ public sealed class TemplateParser
             }
             if (lexeme.Kind == TemplateLexemeKind.Variable)
             {
-                if (!VariablePattern.IsMatch(lexeme.Value)) throw Error(sourcePath, lexeme.Location, "Invalid interpolation.");
+                if (!ReferencePattern.IsMatch(lexeme.Value)) throw Error(sourcePath, lexeme.Location, "Invalid interpolation.");
                 tokens.Add(new TemplateToken(TemplateTokenKind.Variable, lexeme.Value, null, lexeme.Location));
                 continue;
             }
@@ -85,15 +86,15 @@ public sealed class TemplateParser
         string operand = parts.Length == 2 ? parts[1].Trim() : "";
         TemplateTokenKind kind = command switch
         {
-            "IF" => TemplateTokenKind.If, "ELSEIF" => TemplateTokenKind.ElseIf,
+            "IF" => TemplateTokenKind.If, "IFDEFINED" => TemplateTokenKind.IfDefined, "ELSEIF" => TemplateTokenKind.ElseIf,
             "ELSE" => TemplateTokenKind.Else, "ENDIF" => TemplateTokenKind.EndIf,
             "FOR" => TemplateTokenKind.For, "ENDFOR" => TemplateTokenKind.EndFor,
             "FOREACH" => TemplateTokenKind.Foreach, "ENDFOREACH" => TemplateTokenKind.EndForeach,
             _ => throw Error(path, lexeme.Location, "Invalid or unsupported template directive.")
         };
-        if (kind is TemplateTokenKind.If or TemplateTokenKind.ElseIf)
+        if (kind is TemplateTokenKind.If or TemplateTokenKind.IfDefined or TemplateTokenKind.ElseIf)
         {
-            if (!VariablePattern.IsMatch(operand))
+            if (!ReferencePattern.IsMatch(operand))
                 throw Error(path, lexeme.Location, "A condition must be a variable name.");
         }
         else if (kind is TemplateTokenKind.For or TemplateTokenKind.Foreach)

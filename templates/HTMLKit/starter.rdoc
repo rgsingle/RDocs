@@ -7,6 +7,7 @@
   - page.rdoc
   - page_end.rdoc
   - page_start.rdoc
+  - procedure.rdoc
   - section.rdoc
   - styles.rdoc
   - table.rdoc

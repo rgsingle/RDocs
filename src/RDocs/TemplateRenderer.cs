@@ -55,18 +55,21 @@ public sealed class TemplateRenderer
             }
             if (token.Kind == TemplateTokenKind.Variable)
             {
-                if (!context.TryGetValue(token.Value, out MetadataValue? value))
+                if (!TryResolve(context, token.Value, out MetadataValue? value))
                     throw Error(path, token, $"Missing variable '{token.Value}'.");
-                if (value.IsSequence || value.Values.Count != 1)
+                if (value!.IsSequence || value.Values.Count != 1)
                     throw Error(path, token, $"Variable '{token.Value}' is not a string.");
                 output.Append(WebUtility.HtmlEncode(value.Values[0]));
                 continue;
             }
-            if (token.Kind == TemplateTokenKind.If)
+            if (token.Kind is TemplateTokenKind.If or TemplateTokenKind.IfDefined)
             {
                 foreach (TemplateBranch branch in node.Branches!)
                 {
-                    if (branch.Condition is null || IsTrue(context, branch.Condition.Value))
+                    if (branch.Condition is null ||
+                        (branch.Condition.Kind == TemplateTokenKind.IfDefined
+                            ? TryResolve(context, branch.Condition.Value, out _)
+                            : IsTrue(context, branch.Condition.Value)))
                     {
                         RenderNodes(branch.Body, context, path, templates, parsed, stack, output, ref iterations);
                         break;
@@ -76,13 +79,15 @@ public sealed class TemplateRenderer
             }
             if (token.Kind is TemplateTokenKind.For or TemplateTokenKind.Foreach)
             {
-                IEnumerable<string> values;
+                IEnumerable<MetadataValue> values;
                 if (token.Kind == TemplateTokenKind.Foreach)
                 {
                     if (!context.TryGetValue(token.Value, out MetadataValue? sequence))
                         throw Error(path, token, $"Missing variable '{token.Value}'.");
                     if (!sequence.IsSequence) throw Error(path, token, $"Variable '{token.Value}' is not a sequence.");
-                    values = sequence.Values;
+                    values = sequence.Objects is null
+                        ? sequence.Values.Select(value => new MetadataValue(false, new[] { value }))
+                        : sequence.Objects.Select(item => new MetadataValue(false, Array.Empty<string>()) { Objects = new[] { item } });
                 }
                 else
                 {
@@ -92,14 +97,15 @@ public sealed class TemplateRenderer
                         throw Error(path, token, "Range bounds must be 32-bit integers.");
                     long count = Math.Max(0L, (long)upper - lower);
                     if (count > MaximumIterations) throw Error(path, token, "Loop iteration limit exceeded.");
-                    values = Enumerable.Range(lower, (int)count).Select(value => value.ToString(CultureInfo.InvariantCulture));
+                    values = Enumerable.Range(lower, (int)count).Select(value =>
+                        new MetadataValue(false, new[] { value.ToString(CultureInfo.InvariantCulture) }));
                 }
-                foreach (string value in values)
+                foreach (MetadataValue value in values)
                 {
                     if (++iterations > MaximumIterations) throw Error(path, token, "Loop iteration limit exceeded.");
                     var local = new Dictionary<string, MetadataValue>(context, StringComparer.Ordinal)
                     {
-                        [token.Arguments![0].Source] = new MetadataValue(false, new[] { value })
+                        [token.Arguments![0].Source] = value
                     };
                     RenderNodes(node.Body!, local, path, templates, parsed, stack, output, ref iterations);
                 }
@@ -130,10 +136,26 @@ public sealed class TemplateRenderer
         }
     }
 
-    // Missing and empty values are false; all nonempty strings and sequences are true.
+    // Missing and empty strings or sequences are false; object bindings are true.
     private static bool IsTrue(IReadOnlyDictionary<string, MetadataValue> context, string name) =>
-        context.TryGetValue(name, out MetadataValue? value) &&
-        (value.IsSequence ? value.Values.Count > 0 : value.Values.Count == 1 && value.Values[0].Length > 0);
+        TryResolve(context, name, out MetadataValue? value) &&
+        (value!.IsSequence ? (value.Objects?.Count ?? value.Values.Count) > 0 :
+            value.Objects is { Count: 1 } || value.Values.Count == 1 && value.Values[0].Length > 0);
+
+    /// <summary>Resolves a scalar or a field on the current object item.</summary>
+    private static bool TryResolve(IReadOnlyDictionary<string, MetadataValue> context, string name, out MetadataValue? value)
+    {
+        int dot = name.IndexOf('.');
+        if (dot < 0) return context.TryGetValue(name, out value);
+        if (context.TryGetValue(name[..dot], out MetadataValue? item) && !item.IsSequence &&
+            item.Objects is { Count: 1 } && item.Objects[0].TryGetValue(name[(dot + 1)..], out string? field))
+        {
+            value = new MetadataValue(false, new[] { field });
+            return true;
+        }
+        value = null;
+        return false;
+    }
 
     // Report an evaluation error at the originating token.
     private static RDocsFormatException Error(string? path, TemplateToken token, string message) =>

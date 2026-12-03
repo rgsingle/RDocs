@@ -48,7 +48,8 @@ public sealed class TemplateResolverTests
             "../templates/HTMLKit/title_block.rdoc", "../templates/HTMLKit/section.rdoc",
             "../templates/HTMLKit/note.rdoc", "../templates/HTMLKit/code_block.rdoc",
             "../templates/HTMLKit/link.rdoc", "../templates/HTMLKit/list.rdoc",
-            "../templates/HTMLKit/navigation.rdoc", "../templates/HTMLKit/table.rdoc"
+            "../templates/HTMLKit/navigation.rdoc", "../templates/HTMLKit/table.rdoc",
+            "../templates/HTMLKit/procedure.rdoc"
         }, "");
         var bundled = new TemplateResolver().Resolve(documentPath, bundle);
         var individual = new TemplateResolver().Resolve(documentPath, components);

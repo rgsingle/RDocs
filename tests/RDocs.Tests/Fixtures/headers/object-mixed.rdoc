@@ -1,0 +1,4 @@
+steps:
+  - type: input
+  - scalar
+---

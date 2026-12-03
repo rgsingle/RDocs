@@ -14,6 +14,7 @@ used by these files.
 | `title_block.rdoc` | Page heading and introductory text | `title`, `summary` |
 | `section.rdoc` | Text section with a second-level heading | `heading`, `text` |
 | `note.rdoc` | Labeled, complementary note | `label`, `text` |
+| `procedure.rdoc` | Ordered instructions, acknowledgment and local verification | `procedure_title`, `steps` |
 | `code_block.rdoc` | Labeled, preformatted text or code | `label`, `code` |
 | `link.rdoc` | `link` inline link | `href`, `text` |
 | `list.rdoc` | List wrappers, `list_item`, `unordered_list`, and `rating_scale` | `list_item`: `text`; `unordered_list`: `items`; `rating_scale`: `label` |
@@ -172,7 +173,9 @@ components or trusted literal markup between them:
 Both shells import `styles`, which emits the inline stylesheet in the document
 head. Include `styles.rdoc` with an individual shell, or import `styles`
 inside the `<head>` of a custom HTML shell. Its rules style ordinary links,
-lists, navigation and tables as well as `rdoc-*` components; adjust the
+buttons, lists, navigation and tables as well as `rdoc-*` components. Buttons
+use a logo-inspired dark blue, larger rounded targets, and distinct hover,
+keyboard-focus and disabled states; adjust the
 stylesheet if your custom markup needs different styling. The screenshot
 shows the composed shell, not the shorter `page` preset.
 
@@ -210,6 +213,79 @@ multiple sections.
 ```
 
 ![Labeled note](screenshots/note.png)
+
+### Engineering procedure
+
+`procedure` takes `procedure_title` and a nonempty `steps` array of flat
+objects. Every object needs `type` and `text`. Types are `text` (instruction),
+`check` (a user-marked acknowledgment, not a verification), `input` (entered
+text), and `file` (a locally selected UTF-8 text file). The latter two require
+a nonempty `pattern` using JavaScript regular expression syntax. Matching uses
+`RegExp.test`, so use `^` and `$` when the entire value must match. Unknown
+types, missing or invalid patterns, failed reads, invalid UTF-8, and inputs
+over 1 MiB are reported as errors. Verification times out after one second.
+For `input` and `file`, the optional nonempty `fail-pattern` is a second
+JavaScript regex: if it matches, the step fails even when `pattern` matches.
+If it does not match, `pattern` must still match for the step to pass. Invalid
+or empty `fail-pattern` values are errors, even if `pattern` would not match.
+
+Only one step is shown at a time. Use **Next** to advance: instructions can
+advance immediately, acknowledgment steps require the checkbox, and input and
+file steps require a successful **Verify**. Changing an input clears its
+verification. The final **Next** shows a completion message; there is no
+backward navigation or saved progress. JavaScript is required for progression.
+
+The [complete example](procedure-example.rdoc) can be generated with
+`dotnet run --project src/RDocs --framework net10.0 -- templates/HTMLKit/procedure-example.rdoc -o procedure.html`.
+It works offline; files and values stay in the browser, and results are not
+stored. JavaScript is required, and verification reports an error if browser
+Web Workers cannot run. Patterns are trusted
+author input and may be computationally expensive; the timeout is a mitigation,
+not a guarantee. A regex match checks only the entered text, not the accuracy
+of a measurement, the authenticity of a file, or engineering/personnel safety.
+Use appropriate independent procedures and review acceptance criteria.
+
+```text
+%INCLUDE:
+  - templates/HTMLKit/starter.rdoc
+title: Example procedure
+summary: An illustrative local checklist.
+procedure_title: Inspect the instrument
+steps:
+  - type: text
+    text: Read the instrument instructions before starting.
+  - type: check
+    text: Record that the setup has been inspected.
+  - type: input
+    text: Enter the displayed status.
+    pattern: ^READY$
+    fail-pattern: FAULT
+  - type: file
+    text: Select a UTF-8 report containing the expected status.
+    pattern: ^STATUS=READY[\r\n]*$
+    fail-pattern: FAULT
+---
+{% IMPORT page_start WITH title %}
+{% IMPORT title_block WITH title, summary %}
+{% IMPORT procedure WITH procedure_title, steps %}
+{% IMPORT page_end %}
+```
+
+**Text instruction**
+
+![Text instruction with a Next button, step 1 of 4](screenshots/procedure.png)
+
+**Acknowledgment**
+
+![Acknowledgment step with a checked completion box and Next button, step 2 of 4](screenshots/procedure-check.png)
+
+**Entered-value verification**
+
+![Entered value READY with a passing pattern match and Next button, step 3 of 4](screenshots/procedure-input.png)
+
+**Local text-file verification**
+
+![Selected ready.txt file with a passing pattern match and Next button, step 4 of 4](screenshots/procedure-file.png)
 
 ### Code block
 

@@ -1,0 +1,2 @@
+---
+{% DEFINE object_part %}{% IF record %}{{ record.name }}|{% ENDIF %}{% ENDDEFINE %}

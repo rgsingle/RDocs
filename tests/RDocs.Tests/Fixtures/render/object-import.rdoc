@@ -1,0 +1,8 @@
+%INCLUDE:
+  - object-part.rdoc
+item: outside
+steps:
+  - name: "First <step>"
+  - name: Second
+---
+{% FOREACH item IN steps %}{% IMPORT object_part WITH item AS record %}{% ENDFOREACH %}{{ item }}

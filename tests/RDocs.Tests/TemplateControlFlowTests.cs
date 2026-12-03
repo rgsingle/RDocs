@@ -6,6 +6,39 @@ namespace RDocs.Tests;
 [TestClass]
 public sealed class TemplateControlFlowTests
 {
+    /// <summary>Distinguishes absent fields from empty values and treats bound objects as true.</summary>
+    [TestMethod]
+    public void RenderDefinedConditions()
+    {
+        string path = FixturePaths.Get("render", "defined-fields.rdoc");
+        Document document = new DocumentReader().Read(path);
+        string actual = new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document));
+        Assert.AreEqual(File.ReadAllText(FixturePaths.Get("render", "defined-fields.expected.txt")).Replace("\r\n", "\n"),
+            actual.Replace("\r\n", "\n"));
+    }
+
+    /// <summary>Passes object loop bindings through aliased imports without leaking scope.</summary>
+    [TestMethod]
+    public void RenderObjectBindingThroughImport()
+    {
+        string path = FixturePaths.Get("render", "object-import.rdoc");
+        Document document = new DocumentReader().Read(path);
+        string actual = new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document));
+        Assert.AreEqual(File.ReadAllText(FixturePaths.Get("render", "object-import.expected.txt")).Replace("\r\n", "\n"),
+            actual.Replace("\r\n", "\n"));
+    }
+
+    /// <summary>Renders ordered object fields with normal escaping and optional fields.</summary>
+    [TestMethod]
+    public void RenderObjectSequence()
+    {
+        string path = FixturePaths.Get("render", "object-sequence.rdoc");
+        Document document = new DocumentReader().Read(path);
+        string actual = new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document));
+        Assert.AreEqual(File.ReadAllText(FixturePaths.Get("render", "object-sequence.expected.txt")).Replace("\r\n", "\n"),
+            actual.Replace("\r\n", "\n"));
+    }
+
     /// <summary>Lexes delimiters and tracks locations independently of directive parsing.</summary>
     [TestMethod]
     public void LexerProducesLocatedLexemes()

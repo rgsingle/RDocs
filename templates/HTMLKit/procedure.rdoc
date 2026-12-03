@@ -1,0 +1,189 @@
+---
+{% DEFINE procedure %}<style>
+  .rdoc-procedure { margin: 1.75rem 0; }
+  .rdoc-procedure-step { padding: .5rem 0; }
+  .rdoc-procedure-control input:not([type="checkbox"]) { max-width: 100%; }
+  .rdoc-procedure-result { font-weight: 600; }
+  .rdoc-procedure-step[hidden] { display: none; }
+</style>
+<section class="rdoc-procedure" aria-label="{{ procedure_title }}">
+  <h2>{{ procedure_title }}</h2>
+  <p>Verification results are local checks, not proof of safety or authorization.</p>
+  <ol>
+{% FOREACH step IN steps %}    <li class="rdoc-procedure-step" data-type="{{ step.type }}"{% IF step.pattern %} data-pattern="{{ step.pattern }}"{% ENDIF %}{% IFDEFINED step.fail-pattern %} data-fail-pattern="{{ step.fail-pattern }}"{% ENDIF %}>
+      <p class="rdoc-procedure-instruction" tabindex="-1">{{ step.text }}</p>
+      <div class="rdoc-procedure-control"></div>
+      <p class="rdoc-procedure-result" role="status" aria-live="polite"></p>
+      <button class="rdoc-procedure-next" type="button" hidden>Next</button>
+    </li>
+{% ENDFOREACH %}  </ol>
+  <p class="rdoc-procedure-progress" role="status" aria-live="polite" tabindex="-1"></p>
+  <noscript>JavaScript is required to proceed through the steps and perform verification.</noscript>
+</section>
+<script>
+(() => {
+  const script = document.currentScript;
+  const procedure = script.previousElementSibling;
+  const maxBytes = 1048576;
+  const workerSource = `
+    self.onmessage = event => {
+      let expression;
+      let failure;
+      try {
+        expression = new RegExp(event.data.pattern);
+      } catch (error) {
+        self.postMessage({ error: "Invalid regular expression: " + error.message });
+        return;
+      }
+      try {
+        failure = event.data.failPattern === null ? null : new RegExp(event.data.failPattern);
+      } catch (error) {
+        self.postMessage({ error: "Invalid fail-pattern regular expression: " + error.message });
+        return;
+      }
+      const failed = failure !== null && failure.test(event.data.text);
+      self.postMessage({ failed, matched: !failed && expression.test(event.data.text) });
+    };
+  `;
+  const steps = Array.from(procedure.querySelectorAll(".rdoc-procedure-step"));
+  const progress = procedure.querySelector(".rdoc-procedure-progress");
+  let currentStep = 0;
+  for (const [index, step] of steps.entries()) {
+    step.value = index + 1;
+    step.hidden = index !== 0;
+    const type = step.dataset.type;
+    const control = step.querySelector(".rdoc-procedure-control");
+    const result = step.querySelector(".rdoc-procedure-result");
+    const next = step.querySelector(".rdoc-procedure-next");
+    const instruction = step.querySelector(".rdoc-procedure-instruction").textContent;
+    next.setAttribute("aria-label", `Next: ${instruction}`);
+    const show = message => { result.textContent = message; };
+    let verified = type === "text";
+    next.hidden = false;
+    next.addEventListener("click", () => {
+      if (index !== currentStep) return;
+      if (!verified) {
+        show(type === "check" ? "Mark this step completed before continuing." :
+          type === "input" || type === "file" ? "Verify this step successfully before continuing." :
+          "Error: unknown step type.");
+        return;
+      }
+      step.hidden = true;
+      currentStep++;
+      if (currentStep === steps.length) {
+        progress.textContent = "Procedure complete. This does not confirm safety or authorization.";
+        progress.focus();
+      } else {
+        steps[currentStep].hidden = false;
+        progress.textContent = `Step ${currentStep + 1} of ${steps.length}.`;
+        steps[currentStep].querySelector(".rdoc-procedure-instruction").focus();
+      }
+    });
+    if (type === "text") continue;
+    if (type === "check") {
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.setAttribute("aria-label", `${instruction}: Mark this step completed`);
+      label.append(input, document.createTextNode(" Mark this step completed"));
+      control.append(label);
+      input.addEventListener("change", () => {
+        verified = input.checked;
+        show(input.checked ? "Marked complete (not verified)." : "Not marked complete.");
+      });
+      continue;
+    }
+    if (type !== "input" && type !== "file") {
+      show("Error: unknown step type.");
+      continue;
+    }
+    const label = document.createElement("label");
+    label.textContent = type === "file" ? "Select a UTF-8 text file: " : "Enter a value: ";
+    const input = document.createElement("input");
+    input.type = type === "file" ? "file" : "text";
+    input.setAttribute("aria-label", `${instruction}: ${label.textContent.trim()}`);
+    if (type === "file") input.accept = ".txt,text/plain";
+    label.append(input);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Verify";
+    button.setAttribute("aria-label", `Verify: ${instruction}`);
+    control.append(label, document.createTextNode(" "), button);
+    let activeWorker = null;
+    let workerUrl = null;
+    let timeout = null;
+    let generation = 0;
+    const cancel = () => {
+      generation++;
+      if (activeWorker) activeWorker.terminate();
+      activeWorker = null;
+      if (workerUrl !== null) URL.revokeObjectURL(workerUrl);
+      workerUrl = null;
+      clearTimeout(timeout);
+    };
+    const invalidate = () => { verified = false; cancel(); show("Not verified."); };
+    input.addEventListener("input", invalidate);
+    if (type === "file") input.addEventListener("change", invalidate);
+    button.addEventListener("click", async () => {
+      verified = false;
+      cancel();
+      const current = generation;
+      if (!step.hasAttribute("data-pattern") || !step.dataset.pattern) {
+        show("Error: acceptance pattern is required.");
+        return;
+      }
+      if (step.hasAttribute("data-fail-pattern") && !step.dataset.failPattern) {
+        show("Error: fail-pattern cannot be empty.");
+        return;
+      }
+      show("Checking...");
+      let text;
+      if (type === "file") {
+        const file = input.files[0];
+        if (!file) { show("Error: select a file."); return; }
+        if (file.size > maxBytes) { show("Error: file exceeds 1 MiB."); return; }
+        try {
+          text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+        } catch (error) {
+          if (current === generation) show("Error: file could not be read as UTF-8.");
+          return;
+        }
+        if (current !== generation) return;
+      } else {
+        text = input.value;
+        if (new TextEncoder().encode(text).length > maxBytes) {
+          show("Error: input exceeds 1 MiB.");
+          return;
+        }
+      }
+      try {
+        workerUrl = URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
+        activeWorker = new Worker(workerUrl);
+        activeWorker.onmessage = event => {
+          if (current !== generation) return;
+          verified = !event.data.error && event.data.matched === true;
+          cancel();
+          show(event.data.error ? "Error: " + event.data.error : event.data.failed ? "Fail: fail-pattern matched." :
+            event.data.matched ? "Pass: pattern matched." : "Fail: pattern did not match.");
+        };
+        activeWorker.onerror = () => {
+          if (current !== generation) return;
+          cancel();
+          show("Error: verification could not run.");
+        };
+        timeout = setTimeout(() => {
+          if (current !== generation) return;
+          cancel();
+          show("Error: verification timed out.");
+        }, 1000);
+        activeWorker.postMessage({ pattern: step.dataset.pattern,
+          failPattern: step.hasAttribute("data-fail-pattern") ? step.dataset.failPattern : null, text });
+      } catch (error) {
+        cancel();
+        show("Error: verification could not run.");
+      }
+    });
+  }
+  if (steps.length) progress.textContent = `Step 1 of ${steps.length}.`;
+})();
+</script>{% ENDDEFINE %}
