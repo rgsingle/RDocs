@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace RDocs;
@@ -146,14 +147,30 @@ public sealed class YamlParser
     /// <summary>Validates and decodes a scalar in the supported YAML subset.</summary>
     internal string ParseScalar(string value, int line, string? sourcePath, int column)
     {
+        column += value.Length - value.TrimStart().Length;
         value = value.Trim();
         if (value.Length == 0) throw Error(line, "empty value must be quoted", sourcePath, column);
         if (value[0] == '"')
         {
-            if (value.Length < 2 || value[^1] != '"' ||
-                value[1..^1].IndexOfAny(new[] { '"', '\\' }) >= 0)
-                throw Error(line, "invalid quoted string", sourcePath, column);
-            return value[1..^1];
+            var decoded = new StringBuilder();
+            for (int i = 1; i < value.Length; i++)
+            {
+                if (value[i] == '"')
+                {
+                    if (i != value.Length - 1) throw Error(line, "invalid quoted string", sourcePath, column + i);
+                    return decoded.ToString();
+                }
+                if (value[i] == '\\')
+                {
+                    if (i + 1 == value.Length) throw Error(line, "unfinished escape in quoted string", sourcePath, column + i);
+                    char escaped = value[++i];
+                    if (escaped != '"' && escaped != '\\')
+                        throw Error(line, "unsupported escape in quoted string", sourcePath, column + i - 1);
+                    decoded.Append(escaped);
+                }
+                else decoded.Append(value[i]);
+            }
+            throw Error(line, "invalid quoted string: missing closing quote", sourcePath, column);
         }
         if ("'[{&*!|>@`#%".Contains(value[0]) ||
             value.StartsWith("- ", StringComparison.Ordinal) ||

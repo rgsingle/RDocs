@@ -1,0 +1,3 @@
+documents:
+  - source: "pages\\first.rdoc"
+    output: "generated\\first.html"
