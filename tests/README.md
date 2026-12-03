@@ -22,6 +22,7 @@ and failure patterns, timeout and read-error paths. Files in
 `tests/browser` are checked-in upload fixtures.
 
 Run `python tests/browser/sidebar_test.py` with the same prerequisites to
-exercise the generated two-page sidebar, nested disclosures, keyboard focus,
-responsive layout, and page navigation. Add `--screenshots` to regenerate the
+exercise the generated two-page sidebar, independent pane/document scrolling,
+nested disclosures, keyboard focus, responsive layout, and page navigation.
+Add `--screenshots` to regenerate the
 HTMLKit sidebar screenshots from the actual rendered example.

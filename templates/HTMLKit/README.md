@@ -146,10 +146,14 @@ pages:
 ```
 
 Every page title is a link, including parents; the adjacent disclosure
-control expands its children independently. The whole sidebar starts open and
-subpage groups start closed. Native disclosure controls support keyboard
-activation and expose their state without JavaScript. At narrow widths the
-sidebar moves above the content. Use a unique label if a page has multiple
+control expands its children independently. The full-height left pane starts
+open and subpage groups start closed. The hamburger control collapses the
+pane to a small button; native disclosure controls support keyboard activation
+and expose their state without JavaScript. The pane scrolls independently of
+the document, and its toggle remains visible as the pane scrolls. On narrow
+screens the open pane overlays the document; collapse it to see the content
+underneath. The layout uses CSS `:has()` and requires a browser that supports
+it. Use a unique label if a page has multiple
 navigation landmarks. A directly imported sidebar supports up to 63 page
 levels; additional enclosing imports reduce that limit. Exceeding the renderer's
 import limit fails the build rather than dropping deeper pages. See the

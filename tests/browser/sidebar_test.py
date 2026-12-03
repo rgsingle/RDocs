@@ -81,6 +81,12 @@ def main():
                     data = call("Page.captureScreenshot", {"format": "png"})["data"]
                     (ROOT / "templates" / "HTMLKit" / "screenshots" / name).write_bytes(base64.b64decode(data))
 
+            def expanded_state():
+                """Read the disclosure's state from the browser accessibility tree."""
+                tree = call("Accessibility.getFullAXTree")["nodes"]
+                toggle = next(node for node in tree if node.get("name", {}).get("value") == "Toggle Documentation")
+                return next(prop["value"]["value"] for prop in toggle["properties"] if prop["name"] == "expanded")
+
             call("Emulation.setDeviceMetricsOverride", {"width": 1200, "height": 800, "deviceScaleFactor": 1, "mobile": False})
             call("Runtime.enable")
             for _ in range(100):
@@ -93,6 +99,12 @@ def main():
             assert evaluate("document.querySelectorAll('.rdoc-sidebar a').length") == 4
             assert evaluate("document.querySelectorAll('.rdoc-sidebar details').length") == 3
             assert evaluate("document.querySelector('.rdoc-sidebar > details').open")
+            assert expanded_state()
+            assert evaluate("""(() => {
+                const pane = document.querySelector('.rdoc-sidebar').getBoundingClientRect();
+                return pane.left === 0 && pane.top === 0 && pane.height === innerHeight &&
+                       document.querySelector('.rdoc-page').getBoundingClientRect().left >= pane.right;
+            })()""")
             assert not evaluate("document.querySelector('.rdoc-sidebar li details').open")
             evaluate("document.querySelector('.rdoc-sidebar li details > summary').focus()")
             key("Enter", "Enter", 13)
@@ -103,16 +115,63 @@ def main():
             assert evaluate("getComputedStyle(document.activeElement).outlineStyle !== 'none'")
             assert evaluate("document.querySelectorAll('.rdoc-sidebar li details')[1].querySelector('a').textContent.trim()") == "Next steps"
             screenshot("sidebar-expanded.png")
+            evaluate("""(() => {
+                const list = document.querySelector('.rdoc-sidebar > details > ul');
+                for (let i = 0; i < 80; i++) {
+                    const item = document.createElement('li');
+                    item.className = 'scroll-test';
+                    item.textContent = 'Long navigation item ' + i;
+                    list.appendChild(item);
+                }
+                const filler = document.createElement('div');
+                filler.id = 'scroll-test';
+                filler.style.height = '3000px';
+                document.querySelector('main').appendChild(filler);
+                window.scrollTo(0, 500);
+            })()""")
+            assert evaluate("window.scrollY > 0")
+            assert evaluate("document.querySelector('.rdoc-sidebar').getBoundingClientRect().top === 0")
+            assert evaluate("document.querySelector('.rdoc-sidebar').scrollTop === 0")
+            evaluate("window.savedScroll = window.scrollY; document.querySelector('.rdoc-sidebar').scrollTop = 500")
+            assert evaluate("document.querySelector('.rdoc-sidebar').scrollTop > 0 && window.scrollY === window.savedScroll")
+            assert evaluate("document.querySelector('.rdoc-sidebar > details > summary').getBoundingClientRect().top >= 0")
+            evaluate("""(() => {
+                document.querySelectorAll('.scroll-test').forEach(item => item.remove());
+                document.querySelector('#scroll-test').remove();
+                document.querySelector('.rdoc-sidebar').scrollTop = 0;
+                window.scrollTo(0, 0);
+            })()""")
             evaluate("document.querySelector('.rdoc-sidebar > details > summary').focus()")
             key("Enter", "Enter", 13)
             assert not evaluate("document.querySelector('.rdoc-sidebar > details').open")
+            assert not expanded_state()
             assert not evaluate("document.querySelector('.rdoc-sidebar a').checkVisibility()")
+            assert evaluate("""(() => {
+                const pane = document.querySelector('.rdoc-sidebar').getBoundingClientRect();
+                const toggle = document.querySelector('.rdoc-sidebar > details > summary').getBoundingClientRect();
+                return pane.left === 0 && pane.width <= 60 && pane.height <= 60 &&
+                       toggle.width >= 44 && toggle.height >= 44 &&
+                       !document.querySelector('.rdoc-sidebar > details > summary span').checkVisibility();
+            })()""")
             screenshot("sidebar-collapsed.png")
             key(" ", "Space", 32)
             assert evaluate("document.querySelector('.rdoc-sidebar > details').open")
+            assert expanded_state()
+            key("Tab", "Tab", 9)
+            assert evaluate("document.activeElement === document.querySelector('.rdoc-sidebar a')")
+            assert evaluate("getComputedStyle(document.activeElement).outlineStyle !== 'none'")
             call("Emulation.setDeviceMetricsOverride", {"width": 375, "height": 800, "deviceScaleFactor": 1, "mobile": True})
-            assert evaluate("getComputedStyle(document.querySelector('.rdoc-sidebar')).float") == "none"
+            assert evaluate("""(() => {
+                const pane = document.querySelector('.rdoc-sidebar').getBoundingClientRect();
+                return pane.left === 0 && pane.top === 0 && pane.height === innerHeight && pane.right < innerWidth;
+            })()""")
             assert evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            evaluate("document.querySelector('.rdoc-sidebar > details > summary').focus()")
+            key("Enter", "Enter", 13)
+            assert evaluate("document.querySelector('.rdoc-sidebar').getBoundingClientRect().width <= 60")
+            assert not expanded_state()
+            key("Enter", "Enter", 13)
+            assert expanded_state()
             assert evaluate("new URL(document.querySelectorAll('.rdoc-sidebar a')[1].href).pathname.endsWith('/guide.html')")
             evaluate("document.querySelectorAll('.rdoc-sidebar a')[1].click()")
             for _ in range(100):
