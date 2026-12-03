@@ -159,7 +159,7 @@ page levels; enclosing imports reduce that limit. The recursive
 be imported directly.
 
 The [repository sidebar example](../../examples/sidebar/site.yaml) builds
-offline with `dotnet run --project src/RDocs -- build examples/sidebar/site.yaml`.
+offline with `dotnet run --project src/RDocs --framework net10.0 -- build examples/sidebar/site.yaml`.
 It writes `index.html` and `guide.html` next to the manifest.
 
 ## Optional procedure
