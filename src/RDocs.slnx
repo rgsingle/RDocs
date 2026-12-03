@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="RDocs.Core/RDocs.Core.csproj" Id="8cc9c78c-1f26-457d-923b-bbb04b684fe0" />
+  <Project Path="RDocs.Dynamic/RDocs.Dynamic.csproj" Id="8f8b85fa-e365-4ef5-b9d5-daa820891ffc" />
+  <Project Path="RDocs.Tests/RDocs.Tests.csproj" Id="59373cda-6288-4dec-adaa-8f59a02bd6ca" />
+  <Project Path="RDocs/RDocs.csproj" />
+</Solution>
