@@ -4,4 +4,4 @@ steps:
     optional: ""
   - name: second
 ---
-{% IFDEFINED empty %}empty exists{% ELSE %}missing{% ENDIF %}|{% IFDEFINED absent %}bad{% ELSEIF empty %}bad{% ELSE %}absent{% ENDIF %}|{% FOREACH item IN steps %}{% IFDEFINED item.optional %}defined:{{ item.optional }}{% ELSE %}missing{% ENDIF %}|{% ENDFOREACH %}
+{% IFDEFINED empty %}empty exists{% ELSE %}missing{% ENDIF %}|{% IFDEFINED absent %}bad{% ELSEIF empty %}bad{% ELSE %}absent{% ENDIF %}|{% FOREACH item IN steps %}{% IF item %}object:{% ENDIF %}{% IFDEFINED item.optional %}defined:{{ item.optional }}{% ELSE %}missing{% ENDIF %}|{% ENDFOREACH %}

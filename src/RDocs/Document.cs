@@ -3,7 +3,7 @@ namespace RDocs;
 /// <summary>A metadata value, preserving whether it was a scalar or sequence.</summary>
 public sealed record MetadataValue(bool IsSequence, IReadOnlyList<string> Values)
 {
-    /// <summary>Object items when the value is a sequence of mappings.</summary>
+    /// <summary>Mapping items in a sequence, or the single mapping bound by a loop.</summary>
     public IReadOnlyList<IReadOnlyDictionary<string, string>>? Objects { get; init; }
 }
 

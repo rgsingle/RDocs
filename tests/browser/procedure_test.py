@@ -81,6 +81,11 @@ def main():
                   throw new Error('Only the first step should be visible');
                 if (![...steps].every(step => step.querySelector('.rdoc-procedure-next')))
                   throw new Error('Every step needs Next');
+                const create = URL.createObjectURL.bind(URL), revoke = URL.revokeObjectURL.bind(URL);
+                window.workerUrlsCreated = 0;
+                window.workerUrlsRevoked = 0;
+                URL.createObjectURL = blob => { window.workerUrlsCreated++; return create(blob); };
+                URL.revokeObjectURL = url => { window.workerUrlsRevoked++; revoke(url); };
                 const button = steps[0].querySelector('.rdoc-procedure-next');
                 const contrast = () => {
                   const css = getComputedStyle(button);
@@ -143,6 +148,10 @@ def main():
                 const inputStep = steps[2], fileStep = steps[3];
                 const input = inputStep.querySelector('input'), button = inputStep.querySelector('button');
                 assert(input.labels.length === 1 && fileStep.querySelector('input').labels.length === 1, 'inputs need labels');
+                assert(input.getAttribute('aria-label').includes('Enter the displayed status'), 'input name needs step context');
+                assert(button.getAttribute('aria-label').includes('Enter the displayed status'), 'verify name needs step context');
+                assert(steps[1].querySelector('.rdoc-procedure-next').getAttribute('aria-label').includes('Record that the setup'),
+                  'next name needs step context');
                 assert(steps[0].hidden && !steps[1].hidden, 'keyboard advances instruction');
                 assert(document.activeElement === steps[1].querySelector('.rdoc-procedure-instruction'), 'focus moves to next instruction');
                 steps[1].querySelector('.rdoc-procedure-next').click();
@@ -276,6 +285,33 @@ def main():
                 if ([...steps].some(item => !item.hidden)) throw new Error('Steps remain visible after completion');
                 if (!progress.textContent.includes('Procedure complete') || document.activeElement !== progress)
                   throw new Error('Completion is not announced or focused');
+                if (!window.workerUrlsCreated || window.workerUrlsCreated !== window.workerUrlsRevoked)
+                  throw new Error('Worker object URLs were not released');
+            """)
+            call("Page.enable")
+            call("Page.addScriptToEvaluateOnNewDocument", {
+                "source": "window.workerBlockedTest = true; URL.createObjectURL = () => { throw new Error('blocked'); };"
+            })
+            call("Page.reload")
+            for _ in range(100):
+                if evaluate("window.workerBlockedTest === true && document.readyState === 'complete' && document.querySelectorAll('.rdoc-procedure-step input').length === 3"):
+                    break
+                time.sleep(.1)
+            else:
+                raise AssertionError("Procedure did not initialize without worker URLs: " + str(
+                    evaluate("({ready:document.readyState, injected:window.workerBlockedTest, inputs:document.querySelectorAll('.rdoc-procedure-step input').length})")))
+            run("""
+                const steps = document.querySelectorAll('.rdoc-procedure-step');
+                steps[0].querySelector('.rdoc-procedure-next').click();
+                steps[1].querySelector('input').click();
+                steps[1].querySelector('.rdoc-procedure-next').click();
+                const step = steps[2];
+                step.querySelector('input').value = 'READY';
+                step.querySelector('.rdoc-procedure-control button').click();
+                if (!step.textContent.includes('verification could not run'))
+                  throw new Error('Worker setup failure was not reported');
+                step.querySelector('.rdoc-procedure-next').click();
+                if (step.hidden) throw new Error('Worker setup failure advanced the procedure');
             """)
             connection.close()
             print("Procedure browser checks passed.")

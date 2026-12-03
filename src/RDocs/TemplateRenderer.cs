@@ -136,10 +136,11 @@ public sealed class TemplateRenderer
         }
     }
 
-    // Missing and empty values are false; all nonempty strings and sequences are true.
+    // Missing and empty strings or sequences are false; object bindings are true.
     private static bool IsTrue(IReadOnlyDictionary<string, MetadataValue> context, string name) =>
         TryResolve(context, name, out MetadataValue? value) &&
-        (value!.IsSequence ? (value.Objects?.Count ?? value.Values.Count) > 0 : value.Values.Count == 1 && value.Values[0].Length > 0);
+        (value!.IsSequence ? (value.Objects?.Count ?? value.Values.Count) > 0 :
+            value.Objects is { Count: 1 } || value.Values.Count == 1 && value.Values[0].Length > 0);
 
     /// <summary>Resolves a scalar or a field on the current object item.</summary>
     private static bool TryResolve(IReadOnlyDictionary<string, MetadataValue> context, string name, out MetadataValue? value)

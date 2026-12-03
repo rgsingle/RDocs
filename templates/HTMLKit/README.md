@@ -238,7 +238,8 @@ backward navigation or saved progress. JavaScript is required for progression.
 The [complete example](procedure-example.rdoc) can be generated with
 `dotnet run --project src/RDocs --framework net10.0 -- templates/HTMLKit/procedure-example.rdoc -o procedure.html`.
 It works offline; files and values stay in the browser, and results are not
-stored. JavaScript and browser Web Workers are required. Patterns are trusted
+stored. JavaScript is required, and verification reports an error if browser
+Web Workers cannot run. Patterns are trusted
 author input and may be computationally expensive; the timeout is a mitigation,
 not a guarantee. A regex match checks only the entered text, not the accuracy
 of a measurement, the authenticity of a file, or engineering/personnel safety.

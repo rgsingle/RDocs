@@ -45,7 +45,6 @@
       self.postMessage({ failed, matched: !failed && expression.test(event.data.text) });
     };
   `;
-  const workerUrl = URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
   const steps = Array.from(procedure.querySelectorAll(".rdoc-procedure-step"));
   const progress = procedure.querySelector(".rdoc-procedure-progress");
   let currentStep = 0;
@@ -56,6 +55,8 @@
     const control = step.querySelector(".rdoc-procedure-control");
     const result = step.querySelector(".rdoc-procedure-result");
     const next = step.querySelector(".rdoc-procedure-next");
+    const instruction = step.querySelector(".rdoc-procedure-instruction").textContent;
+    next.setAttribute("aria-label", `Next: ${instruction}`);
     const show = message => { result.textContent = message; };
     let verified = type === "text";
     next.hidden = false;
@@ -83,6 +84,7 @@
       const label = document.createElement("label");
       const input = document.createElement("input");
       input.type = "checkbox";
+      input.setAttribute("aria-label", `${instruction}: Mark this step completed`);
       label.append(input, document.createTextNode(" Mark this step completed"));
       control.append(label);
       input.addEventListener("change", () => {
@@ -99,19 +101,24 @@
     label.textContent = type === "file" ? "Select a UTF-8 text file: " : "Enter a value: ";
     const input = document.createElement("input");
     input.type = type === "file" ? "file" : "text";
+    input.setAttribute("aria-label", `${instruction}: ${label.textContent.trim()}`);
     if (type === "file") input.accept = ".txt,text/plain";
     label.append(input);
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = "Verify";
+    button.setAttribute("aria-label", `Verify: ${instruction}`);
     control.append(label, document.createTextNode(" "), button);
     let activeWorker = null;
+    let workerUrl = null;
     let timeout = null;
     let generation = 0;
     const cancel = () => {
       generation++;
       if (activeWorker) activeWorker.terminate();
       activeWorker = null;
+      if (workerUrl !== null) URL.revokeObjectURL(workerUrl);
+      workerUrl = null;
       clearTimeout(timeout);
     };
     const invalidate = () => { verified = false; cancel(); show("Not verified."); };
@@ -150,6 +157,7 @@
         }
       }
       try {
+        workerUrl = URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
         activeWorker = new Worker(workerUrl);
         activeWorker.onmessage = event => {
           if (current !== generation) return;

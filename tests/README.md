@@ -17,6 +17,6 @@ Python, `websocket-client`, Microsoft Edge and the .NET SDK installed. Set
 `EDGE_PATH` if Edge is installed elsewhere. The script generates the checked-in
 procedure example and drives the real offline page in headless Edge, including
 button sizing, hover, focus and contrast, keyboard progression, verification
-gates, final completion, input, file,
-invalid acceptance and failure patterns, timeout and read-error paths. Files in
+gates, final completion, input, file, unavailable workers, invalid acceptance
+and failure patterns, timeout and read-error paths. Files in
 `tests/browser` are checked-in upload fixtures.

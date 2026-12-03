@@ -6,7 +6,7 @@ namespace RDocs.Tests;
 [TestClass]
 public sealed class TemplateControlFlowTests
 {
-    /// <summary>Distinguishes absent variables and fields from present empty values.</summary>
+    /// <summary>Distinguishes absent fields from empty values and treats bound objects as true.</summary>
     [TestMethod]
     public void RenderDefinedConditions()
     {
@@ -14,6 +14,17 @@ public sealed class TemplateControlFlowTests
         Document document = new DocumentReader().Read(path);
         string actual = new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document));
         Assert.AreEqual(File.ReadAllText(FixturePaths.Get("render", "defined-fields.expected.txt")).Replace("\r\n", "\n"),
+            actual.Replace("\r\n", "\n"));
+    }
+
+    /// <summary>Passes object loop bindings through aliased imports without leaking scope.</summary>
+    [TestMethod]
+    public void RenderObjectBindingThroughImport()
+    {
+        string path = FixturePaths.Get("render", "object-import.rdoc");
+        Document document = new DocumentReader().Read(path);
+        string actual = new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document));
+        Assert.AreEqual(File.ReadAllText(FixturePaths.Get("render", "object-import.expected.txt")).Replace("\r\n", "\n"),
             actual.Replace("\r\n", "\n"));
     }
 
