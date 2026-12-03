@@ -109,7 +109,7 @@ namespace RDocs.Dynamic
         {
             Expression left = ParseComparisonOperator();
 
-            while (currentToken.Id is TokenId.Ampersand or TokenId.Bar)
+            while (currentToken.Id is TokenId.Ampersand or TokenId.Caret or TokenId.Bar)
             {
                 Token op = currentToken;
                 NextToken();
@@ -130,6 +130,11 @@ namespace RDocs.Dynamic
                     case TokenId.Ampersand:
                         ExpressionHelper.ConvertNumericTypeToBiggestCommonTypeForBinaryOperator(ref left, ref right);
                         left = Expression.And(left, right);
+                        break;
+
+                    case TokenId.Caret:
+                        ExpressionHelper.ConvertNumericTypeToBiggestCommonTypeForBinaryOperator(ref left, ref right);
+                        left = Expression.ExclusiveOr(left, right);
                         break;
 
                     case TokenId.Bar:
@@ -860,6 +865,11 @@ namespace RDocs.Dynamic
                     tokenId = TokenId.Percent;
                     break;
 
+                case '^':
+                    NextChar();
+                    tokenId = TokenId.Caret;
+                    break;
+
                 case '&':
                     NextChar();
                     if (_ch == '&')
@@ -1056,13 +1066,20 @@ namespace RDocs.Dynamic
                     break;
 
                 default:
-                    if (char.IsLetter(_ch) || _ch is '@' or '_' or '$' or '^' or '~')
+                    if (char.IsLetter(_ch) || _ch is '@' or '_' or '$' or '~')
                     {
                         do
                         {
                             NextChar();
                         } while (char.IsLetterOrDigit(_ch) || _ch == '_');
-                        tokenId = TokenId.Identifier;
+
+                        tokenId = _text.Substring(tokenPos, _textPos - tokenPos) switch
+                        {
+                            "and" => TokenId.DoubleAmpersand,
+                            "or" => TokenId.DoubleBar,
+                            "not" => TokenId.Exclamation,
+                            _ => TokenId.Identifier,
+                        };
                         break;
                     }
 

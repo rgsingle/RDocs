@@ -17,7 +17,10 @@ Parenthetical expressions are evaluated before non-grouped expressions. Place ex
 The simplest form of expressions are literals. Literals are representations for values such as strings and numbers. The following literals exist:
 
 `"Hello World"`
-Everything between two double or single quotes is a string. They are useful whenever you need a string in the template (e.g. as arguments to function calls and filters, or just to extend or include a template).
+Everything between two double quotes is a string. Strings are useful whenever you need text in the template (e.g. as arguments to function calls and filters, or just to extend or include a template).
+
+`'A'`
+Everything between two single quotes is a C#-style `char` literal and must contain exactly one character.
 
 `42`
 Integers are whole numbers without a decimal part.
@@ -25,24 +28,20 @@ Integers are whole numbers without a decimal part.
 `42.23` / `42.1e2`
 Floating point numbers can be written using a ‘.’ as a decimal mark. They can also be written in scientific notation with an upper or lower case ‘e’ to indicate the exponent part.
 
-`["array", "of", "objects"]`
-Everything between two brackets is an array. Arrays are useful for storing sequential data to be iterated over.
-
-`{"dict": "of", "key": "and", "value": "pairs"}`
-A dictionary is a structure that combines keys and values. Keys must be unique and always have exactly one value.
-
 `true` / `false`
 Boolean values
 
 ### Arithmetic
 
-Most arithmetic operators are supported, including `+`, `-`, `*`, `/`, `%`, `^`, `<<`, and `>>`.
+Arithmetic operators include `+`, `-`, `*`, `/`, `%`, `<<`, and `>>`.
+
+The `&`, `|`, and `^` operators perform C#-style bitwise AND, OR, and exclusive OR for compatible integral operands. They support logical AND, OR, and exclusive OR respectively when applied to boolean operands.
 
 ### Logic & Comparisons
 
 Comparison operators, such as `==`, `!=`, `>`, `<`, `>=`, and `<=` are supported. After evaluation, these operators return `true` or `false`.
 
-Logical operators, such as `and` (aliased `&&`), `or` (aliased `||`), and `not` are supported.
+Logical operators, such as `and` (aliased `&&`), `or` (aliased `||`), and `not` (aliased `!`) are supported. The keywords `and`, `or`, and `not` are case-sensitive and must be written in lowercase.
 
 
 ### Other Operators
@@ -97,7 +96,7 @@ The `FOREACH` statement repeats the body of the statement for every element in a
 Example:
 ```
 {% FOREACH chapter IN chapters INDEX chapterNumber %}- {{ chapterNumber + 1 }}. {{ chapter["title"] }}
-{% ENDFOREACH %}
+{% ENDFOR %}
 ```
 
 # Reusable Template Components

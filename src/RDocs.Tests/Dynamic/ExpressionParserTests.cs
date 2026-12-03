@@ -14,6 +14,7 @@ public sealed class ExpressionParserTests
     [DataRow("2 << 3", 16)]
     [DataRow("16 >> 2", 4)]
     [DataRow("5 & 3", 1)]
+    [DataRow("5 ^ 3", 6)]
     [DataRow("4 | 1", 5)]
     public void Parse_ArithmeticExpression_ReturnsExpectedResult(string expression, int expected)
     {
@@ -25,7 +26,13 @@ public sealed class ExpressionParserTests
     [TestMethod]
     [DataRow("3 < 5 && 10 >= 10", true)]
     [DataRow("3 > 5 || 2 != 1", true)]
+    [DataRow("true and false", false)]
+    [DataRow("false or true", true)]
+    [DataRow("not false", true)]
+    [DataRow("not true and false or true", true)]
     [DataRow("true && false", false)]
+    [DataRow("true ^ false", true)]
+    [DataRow("true ^ true", false)]
     [DataRow("!false", true)]
     [DataRow("5 == 5", true)]
     [DataRow("5 <> 5", false)]

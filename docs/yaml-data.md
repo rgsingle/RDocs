@@ -79,6 +79,6 @@ nothing:  # empty value = null
 The `%IMPORT` directive specifies a YAML sequence of paths relative to the current `.rdoc` file. The referenced files are imported and made available to the `CALL` statement, but are not rendered in the template. 
 
 ```YAML
-%INCLUDE:
+%IMPORT:
   - ../templates/HTMLKit/title_block.rdoc
 ```
