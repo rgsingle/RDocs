@@ -93,7 +93,7 @@ document, and the default output is written beside it. The generated page
 does not need RDocs, HTMLKit, or a network connection to be viewed.
 See [HTMLKit](docs/HTMLKit/README.md) for additional components.
 The [HTMLKit tutorial](docs/HTMLKit/tutorial.md) walks through a complete
-multi-page site.
+multi-page site. If generation fails, see [troubleshooting](docs/troubleshooting.md).
 
 ## Repository example
 
