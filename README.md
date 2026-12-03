@@ -89,6 +89,8 @@ Open `my-docs/index.html` in a browser. Includes resolve relative to the
 document, and the default output is written beside it. The generated page
 does not need RDocs, HTMLKit, or a network connection to be viewed.
 See [HTMLKit](templates/HTMLKit/README.md) for additional components.
+The [HTMLKit tutorial](examples/tutorial/README.md) walks through a complete
+multi-page site.
 
 ## Repository example
 
