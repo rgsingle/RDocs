@@ -16,5 +16,6 @@ Run `python tests/browser/procedure_test.py` from the repository root with
 Python, `websocket-client`, Microsoft Edge and the .NET SDK installed. Set
 `EDGE_PATH` if Edge is installed elsewhere. The script generates the checked-in
 procedure example and drives the real offline page in headless Edge, including
-input, file, invalid-pattern, timeout and read-error paths. Files in
+keyboard progression, verification gates, final completion, input, file,
+invalid-pattern, timeout and read-error paths. Files in
 `tests/browser` are checked-in upload fixtures.

@@ -22,6 +22,8 @@ public sealed class StandaloneTemplateTests
         StringAssert.Contains(html, "&lt;script&gt;alert(1)&lt;/script&gt;");
         StringAssert.Contains(html, "data-type=\"input\" data-pattern=\"^OK$\"");
         StringAssert.Contains(html, "data-type=\"file\" data-pattern=\"^DONE$\"");
+        StringAssert.Contains(html, "class=\"rdoc-procedure-next\" type=\"button\" hidden>Next</button>");
+        StringAssert.Contains(html, "class=\"rdoc-procedure-progress\" role=\"status\" aria-live=\"polite\"");
         Assert.IsTrue(html.IndexOf("data-type=\"check\"", StringComparison.Ordinal) <
             html.IndexOf("data-type=\"text\"", StringComparison.Ordinal));
     }

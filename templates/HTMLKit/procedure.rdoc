@@ -4,18 +4,21 @@
   .rdoc-procedure-step { padding: .5rem 0; }
   .rdoc-procedure-control input:not([type="checkbox"]) { max-width: 100%; }
   .rdoc-procedure-result { font-weight: 600; }
+  .rdoc-procedure-step[hidden] { display: none; }
 </style>
 <section class="rdoc-procedure" aria-label="{{ procedure_title }}">
   <h2>{{ procedure_title }}</h2>
   <p>Verification results are local checks, not proof of safety or authorization.</p>
   <ol>
 {% FOREACH step IN steps %}    <li class="rdoc-procedure-step" data-type="{{ step.type }}"{% IF step.pattern %} data-pattern="{{ step.pattern }}"{% ENDIF %}>
-      <p>{{ step.text }}</p>
+      <p class="rdoc-procedure-instruction" tabindex="-1">{{ step.text }}</p>
       <div class="rdoc-procedure-control"></div>
       <p class="rdoc-procedure-result" role="status" aria-live="polite"></p>
+      <button class="rdoc-procedure-next" type="button" hidden>Next</button>
     </li>
 {% ENDFOREACH %}  </ol>
-  <noscript>JavaScript is required for verification steps.</noscript>
+  <p class="rdoc-procedure-progress" role="status" aria-live="polite" tabindex="-1"></p>
+  <noscript>JavaScript is required to proceed through the steps and perform verification.</noscript>
 </section>
 <script>
 (() => {
@@ -33,11 +36,38 @@
     };
   `;
   const workerUrl = URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
-  for (const step of procedure.querySelectorAll(".rdoc-procedure-step")) {
+  const steps = Array.from(procedure.querySelectorAll(".rdoc-procedure-step"));
+  const progress = procedure.querySelector(".rdoc-procedure-progress");
+  let currentStep = 0;
+  for (const [index, step] of steps.entries()) {
+    step.value = index + 1;
+    step.hidden = index !== 0;
     const type = step.dataset.type;
     const control = step.querySelector(".rdoc-procedure-control");
     const result = step.querySelector(".rdoc-procedure-result");
+    const next = step.querySelector(".rdoc-procedure-next");
     const show = message => { result.textContent = message; };
+    let verified = type === "text";
+    next.hidden = false;
+    next.addEventListener("click", () => {
+      if (index !== currentStep) return;
+      if (!verified) {
+        show(type === "check" ? "Mark this step completed before continuing." :
+          type === "input" || type === "file" ? "Verify this step successfully before continuing." :
+          "Error: unknown step type.");
+        return;
+      }
+      step.hidden = true;
+      currentStep++;
+      if (currentStep === steps.length) {
+        progress.textContent = "Procedure complete. This does not confirm safety or authorization.";
+        progress.focus();
+      } else {
+        steps[currentStep].hidden = false;
+        progress.textContent = `Step ${currentStep + 1} of ${steps.length}.`;
+        steps[currentStep].querySelector(".rdoc-procedure-instruction").focus();
+      }
+    });
     if (type === "text") continue;
     if (type === "check") {
       const label = document.createElement("label");
@@ -45,7 +75,10 @@
       input.type = "checkbox";
       label.append(input, document.createTextNode(" Mark this step completed"));
       control.append(label);
-      input.addEventListener("change", () => show(input.checked ? "Marked complete (not verified)." : "Not marked complete."));
+      input.addEventListener("change", () => {
+        verified = input.checked;
+        show(input.checked ? "Marked complete (not verified)." : "Not marked complete.");
+      });
       continue;
     }
     if (type !== "input" && type !== "file") {
@@ -71,14 +104,18 @@
       activeWorker = null;
       clearTimeout(timeout);
     };
-    input.addEventListener("input", () => { cancel(); show("Not verified."); });
+    const invalidate = () => { verified = false; cancel(); show("Not verified."); };
+    input.addEventListener("input", invalidate);
+    if (type === "file") input.addEventListener("change", invalidate);
     button.addEventListener("click", async () => {
+      verified = false;
       cancel();
       const current = generation;
       if (!step.hasAttribute("data-pattern") || !step.dataset.pattern) {
         show("Error: acceptance pattern is required.");
         return;
       }
+      show("Checking...");
       let text;
       if (type === "file") {
         const file = input.files[0];
@@ -98,11 +135,11 @@
           return;
         }
       }
-      show("Checking...");
       try {
         activeWorker = new Worker(workerUrl);
         activeWorker.onmessage = event => {
           if (current !== generation) return;
+          verified = !event.data.error && event.data.matched === true;
           cancel();
           show(event.data.error ? "Error: " + event.data.error : event.data.matched ? "Pass: pattern matched." : "Fail: pattern did not match.");
         };
@@ -123,5 +160,6 @@
       }
     });
   }
+  if (steps.length) progress.textContent = `Step 1 of ${steps.length}.`;
 })();
 </script>{% ENDDEFINE %}

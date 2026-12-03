@@ -77,6 +77,17 @@ def main():
 
             run("""
                 const steps = document.querySelectorAll('.rdoc-procedure-step');
+                if ([...steps].filter(step => !step.hidden).length !== 1 || steps[0].hidden)
+                  throw new Error('Only the first step should be visible');
+                if (![...steps].every(step => step.querySelector('.rdoc-procedure-next')))
+                  throw new Error('Every step needs Next');
+                steps[0].querySelector('.rdoc-procedure-next').focus();
+            """)
+            call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Enter", "code": "Enter",
+                                            "text": "\r", "unmodifiedText": "\r", "windowsVirtualKeyCode": 13})
+            call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13})
+            run("""
+                const steps = document.querySelectorAll('.rdoc-procedure-step');
                 const assert = (ok, message) => { if (!ok) throw new Error(message); };
                 const wait = async (step, expected) => {
                   for (let i = 0; i < 100; i++) {
@@ -88,31 +99,50 @@ def main():
                 const inputStep = steps[2], fileStep = steps[3];
                 const input = inputStep.querySelector('input'), button = inputStep.querySelector('button');
                 assert(input.labels.length === 1 && fileStep.querySelector('input').labels.length === 1, 'inputs need labels');
+                assert(steps[0].hidden && !steps[1].hidden, 'keyboard advances instruction');
+                assert(document.activeElement === steps[1].querySelector('.rdoc-procedure-instruction'), 'focus moves to next instruction');
+                steps[1].querySelector('.rdoc-procedure-next').click();
+                assert(!steps[1].hidden && steps[1].textContent.includes('before continuing'), 'unchecked step blocked');
                 steps[1].querySelector('input').click();
                 await wait(steps[1], 'not verified');
+                steps[1].querySelector('.rdoc-procedure-next').click();
+                assert(!inputStep.hidden && steps[1].hidden, 'acknowledgment advances');
+                const next = inputStep.querySelector('.rdoc-procedure-next');
+                next.click();
+                assert(!inputStep.hidden && inputStep.textContent.includes('Verify this step'), 'unverified input blocked');
                 input.value = 'READY'; button.click(); await wait(inputStep, 'Pass:');
                 input.value = 'NO'; input.dispatchEvent(new Event('input'));
                 assert(inputStep.textContent.includes('Not verified.'), 'editing clears result');
+                next.click(); assert(!inputStep.hidden, 'edited input blocks progression');
                 button.click(); await wait(inputStep, 'Fail:');
+                next.click(); assert(!inputStep.hidden, 'mismatch blocks progression');
                 inputStep.dataset.pattern = '['; button.click(); await wait(inputStep, 'Invalid regular expression');
+                next.click(); assert(!inputStep.hidden, 'invalid pattern blocks progression');
                 inputStep.dataset.pattern = ''; button.click(); await wait(inputStep, 'pattern is required');
                 inputStep.dataset.pattern = '(a+)+$'; input.value = 'a'.repeat(30000) + '!';
                 button.click(); await wait(inputStep, 'timed out');
+                next.click(); assert(!inputStep.hidden, 'timeout blocks progression');
+                inputStep.dataset.pattern = '^READY$'; input.value = 'READY';
+                input.dispatchEvent(new Event('input')); button.click(); await wait(inputStep, 'Pass:');
+                next.click(); assert(inputStep.hidden && !fileStep.hidden, 'verified input advances');
                 fileStep.querySelector('button').click(); await wait(fileStep, 'select a file');
+                fileStep.querySelector('.rdoc-procedure-next').click();
+                assert(!fileStep.hidden, 'missing file blocks progression');
             """)
             document = call("DOM.getDocument")["root"]["nodeId"]
             file_node = call("DOM.querySelector", {"nodeId": document, "selector": ".rdoc-procedure-step input[type=file]"})["nodeId"]
-            for filename, expected in [("ready.txt", "Pass:"), ("not-ready.txt", "Fail:")]:
-                call("DOM.setFileInputFiles", {"nodeId": file_node, "files": [str(ROOT / "tests" / "browser" / filename)]})
-                run("""
-                    const step = document.querySelectorAll('.rdoc-procedure-step')[3];
-                    step.querySelector('button').click();
-                    for (let i = 0; i < 100; i++) {
-                      if (step.querySelector('[role=status]').textContent.includes(%s)) return;
-                      await new Promise(resolve => setTimeout(resolve, 50));
-                    }
-                    throw new Error('Unexpected file result: ' + step.textContent);
-                """ % json.dumps(expected))
+            call("DOM.setFileInputFiles", {"nodeId": file_node, "files": [str(ROOT / "tests" / "browser" / "not-ready.txt")]})
+            run("""
+                const step = document.querySelectorAll('.rdoc-procedure-step')[3];
+                step.querySelector('.rdoc-procedure-control button').click();
+                for (let i = 0; i < 100; i++) {
+                  if (step.querySelector('[role=status]').textContent.includes('Fail:')) break;
+                  await new Promise(resolve => setTimeout(resolve, 50));
+                }
+                if (!step.textContent.includes('Fail:')) throw new Error('File mismatch not detected');
+                step.querySelector('.rdoc-procedure-next').click();
+                if (step.hidden) throw new Error('File mismatch advanced');
+            """)
             run("""
                 const step = document.querySelectorAll('.rdoc-procedure-step')[3];
                 Object.defineProperty(step.querySelector('input').files[0], 'size', { value: 1048577 });
@@ -139,6 +169,40 @@ def main():
                   await new Promise(resolve => setTimeout(resolve, 50));
                 }
                 throw new Error('Unreadable file not rejected');
+            """)
+            call("DOM.setFileInputFiles", {"nodeId": file_node, "files": [str(ROOT / "tests" / "browser" / "not-ready.txt")]})
+            call("DOM.setFileInputFiles", {"nodeId": file_node, "files": [str(ROOT / "tests" / "browser" / "ready.txt")]})
+            run("""
+                const step = document.querySelectorAll('.rdoc-procedure-step')[3];
+                step.querySelector('.rdoc-procedure-control button').click();
+                for (let i = 0; i < 100; i++) {
+                  if (step.querySelector('[role=status]').textContent.includes('Pass:')) break;
+                  await new Promise(resolve => setTimeout(resolve, 50));
+                }
+                if (!step.textContent.includes('Pass:')) throw new Error('Matching file did not pass');
+            """)
+            call("DOM.setFileInputFiles", {"nodeId": file_node, "files": [str(ROOT / "tests" / "browser" / "not-ready.txt")]})
+            run("""
+                const step = document.querySelectorAll('.rdoc-procedure-step')[3];
+                step.querySelector('.rdoc-procedure-next').click();
+                if (step.hidden || !step.textContent.includes('Verify this step'))
+                  throw new Error('Changing a verified file must block advancement');
+            """)
+            call("DOM.setFileInputFiles", {"nodeId": file_node, "files": [str(ROOT / "tests" / "browser" / "ready.txt")]})
+            run("""
+                const step = document.querySelectorAll('.rdoc-procedure-step')[3];
+                step.querySelector('.rdoc-procedure-control button').click();
+                for (let i = 0; i < 100; i++) {
+                  if (step.querySelector('[role=status]').textContent.includes('Pass:')) break;
+                  await new Promise(resolve => setTimeout(resolve, 50));
+                }
+                if (!step.textContent.includes('Pass:')) throw new Error('Matching file did not pass');
+                step.querySelector('.rdoc-procedure-next').click();
+                const steps = document.querySelectorAll('.rdoc-procedure-step');
+                const progress = document.querySelector('.rdoc-procedure-progress');
+                if ([...steps].some(item => !item.hidden)) throw new Error('Steps remain visible after completion');
+                if (!progress.textContent.includes('Procedure complete') || document.activeElement !== progress)
+                  throw new Error('Completion is not announced or focused');
             """)
             connection.close()
             print("Procedure browser checks passed.")

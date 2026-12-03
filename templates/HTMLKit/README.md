@@ -223,6 +223,12 @@ a nonempty `pattern` using JavaScript regular expression syntax. Matching uses
 types, missing or invalid patterns, failed reads, invalid UTF-8, and inputs
 over 1 MiB are reported as errors. Verification times out after one second.
 
+Only one step is shown at a time. Use **Next** to advance: instructions can
+advance immediately, acknowledgment steps require the checkbox, and input and
+file steps require a successful **Verify**. Changing an input clears its
+verification. The final **Next** shows a completion message; there is no
+backward navigation or saved progress. JavaScript is required for progression.
+
 The [complete example](procedure-example.rdoc) can be generated with
 `dotnet run --project src/RDocs --framework net10.0 -- templates/HTMLKit/procedure-example.rdoc -o procedure.html`.
 It works offline; files and values stay in the browser, and results are not
