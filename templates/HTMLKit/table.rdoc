@@ -1,8 +1,2 @@
 ---
-{% DEFINE table_start %}<table><caption>{{ caption }}</caption>{% ENDDEFINE %}
-{% DEFINE table_end %}</table>{% ENDDEFINE %}
-{% DEFINE table_row_start %}<tr>{% ENDDEFINE %}
-{% DEFINE table_row_end %}</tr>{% ENDDEFINE %}
-{% DEFINE table_column_header %}<th scope="col">{{ text }}</th>{% ENDDEFINE %}
-{% DEFINE table_row_header %}<th scope="row">{{ text }}</th>{% ENDDEFINE %}
-{% DEFINE table_cell %}<td>{{ text }}</td>{% ENDDEFINE %}
+{% DEFINE table %}<div class="rdoc-table-scroll" role="region" aria-label="{{ caption }}" tabindex="0"><table><caption>{{ caption }}</caption><thead><tr>{% FOREACH column IN columns %}<th scope="col">{{ column }}</th>{% ENDFOREACH %}</tr></thead><tbody>{% FOREACH row IN rows %}<tr><th scope="row">{{ row.header }}</th>{% FOREACH cell IN row.cells %}<td>{{ cell }}</td>{% ENDFOREACH %}</tr>{% ENDFOREACH %}</tbody></table></div>{% ENDDEFINE %}

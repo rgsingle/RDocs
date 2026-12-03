@@ -1,5 +1,5 @@
 %INCLUDE:
-  - templates/HTMLKit/starter.rdoc
+  - ../../templates/HTMLKit/starter.rdoc
 title: Field guide
 summary: A small documentation site for a sample instrument.
 heading: Welcome

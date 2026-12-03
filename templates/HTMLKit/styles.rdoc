@@ -86,7 +86,10 @@
     nav a { font-weight: 600; }
     li { margin: .35rem 0; }
     li::marker { color: #4a5d75; }
+    .rdoc-table-scroll { overflow-x: auto; margin: 2rem 0; }
+    .rdoc-table-scroll:focus-visible { outline: 3px solid var(--rdoc-focus); outline-offset: 3px; }
     table { width: 100%; border-collapse: collapse; margin: 2rem 0; text-align: left; }
+    .rdoc-table-scroll table { margin: 0; }
     caption { color: var(--rdoc-ink); font-weight: 700; text-align: left; margin-bottom: .6rem; }
     th, td { padding: .8rem 1rem; border: 1px solid var(--rdoc-border); vertical-align: top; }
     th { background: #f1f6fc; color: var(--rdoc-ink); }

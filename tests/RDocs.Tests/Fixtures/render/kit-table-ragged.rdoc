@@ -1,0 +1,13 @@
+%INCLUDE:
+  - ../templates/HTMLKit/table.rdoc
+caption: Values
+columns:
+  - Name
+  - Value
+  - Extra
+rows:
+  - header: Name
+    cells:
+      - Value
+---
+{% IMPORT table WITH caption, columns, rows %}

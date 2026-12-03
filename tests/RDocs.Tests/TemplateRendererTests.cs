@@ -88,6 +88,89 @@ public sealed class TemplateRendererTests
             new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document)));
     }
 
+    /// <summary>Renders independent data-driven elements with aliased inputs and escaped values.</summary>
+    [TestMethod]
+    public void RenderMultipleKitElements()
+    {
+        string path = FixturePaths.Get("render", "kit-composed.rdoc");
+        Document document = new DocumentReader().Read(path);
+        string actual = new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document));
+        string expected = File.ReadAllText(FixturePaths.Get("render", "kit-composed.expected.html"));
+        Assert.AreEqual(expected.Replace("\r\n", "\n"), actual.Replace("\r\n", "\n"));
+    }
+
+    /// <summary>Reports missing row fields and invalid cell sequence types.</summary>
+    [TestMethod]
+    [DataRow("kit-table-missing-header.rdoc", "Missing variable 'row.header'")]
+    [DataRow("kit-table-missing-cells.rdoc", "Missing variable 'row.cells'")]
+    [DataRow("kit-table-wrong-cells.rdoc", "not a sequence")]
+    [DataRow("kit-navigation-missing-href.rdoc", "Missing variable 'item.href'")]
+    public void ComponentsReportInvalidFields(string filename, string message)
+    {
+        string path = FixturePaths.Get("render", filename);
+        Document document = new DocumentReader().Read(path);
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() =>
+            new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document)));
+        StringAssert.Contains(error.Message, message);
+        Assert.IsNotNull(error.SourcePath);
+        Assert.IsTrue(error.Line.GetValueOrDefault() > 0);
+    }
+
+    /// <summary>Documents that the template does not validate mismatched row widths.</summary>
+    [TestMethod]
+    public void TableRendersRaggedRowsWithoutPadding()
+    {
+        string path = FixturePaths.Get("render", "kit-table-ragged.rdoc");
+        Document document = new DocumentReader().Read(path);
+        string html = new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document));
+        StringAssert.Contains(html, "<th scope=\"col\">Extra</th>");
+        StringAssert.Contains(html, "<th scope=\"row\">Name</th><td>Value</td></tr>");
+    }
+
+    /// <summary>Renders empty API-supplied list values consistently.</summary>
+    [TestMethod]
+    public void ListsRenderEmptyApiValues()
+    {
+        string path = FixturePaths.Get("render", "kit-empty.rdoc");
+        Document source = new DocumentReader().Read(path);
+        var metadata = new Dictionary<string, MetadataValue> { ["items"] = new(true, Array.Empty<string>()) };
+        Document document = source with { Metadata = metadata };
+        string html = new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document));
+        Assert.AreEqual("<p>No items.</p><p>No items.</p>", html.Trim());
+    }
+
+    /// <summary>Preserves the renderer's empty-sequence behavior for API-supplied table data.</summary>
+    [TestMethod]
+    public void TableRendersEmptyApiSequences()
+    {
+        string path = FixturePaths.Get("render", "kit-table-ragged.rdoc");
+        Document source = new DocumentReader().Read(path);
+        var metadata = new Dictionary<string, MetadataValue>
+        {
+            ["caption"] = new(false, new[] { "Empty" }),
+            ["columns"] = new(true, Array.Empty<string>()),
+            ["rows"] = new(true, Array.Empty<string>())
+        };
+        Document document = source with { Metadata = metadata };
+        string html = new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document));
+        StringAssert.Contains(html, "<caption>Empty</caption><thead><tr></tr></thead><tbody></tbody>");
+    }
+
+    /// <summary>Rejects missing explicit component arguments at the import site.</summary>
+    [TestMethod]
+    public void TableRequiresExplicitInput()
+    {
+        string path = FixturePaths.Get("render", "kit-table-ragged.rdoc");
+        Document source = new DocumentReader().Read(path);
+        var metadata = new Dictionary<string, MetadataValue>(source.Metadata);
+        metadata.Remove("rows");
+        Document document = source with { Metadata = metadata };
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() =>
+            new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document)));
+        StringAssert.Contains(error.Message, "Missing variable 'rows'");
+        Assert.AreEqual(path, error.SourcePath);
+    }
+
     /// <summary>Reports missing values, unknown imports, cycles, and non-scalar interpolation.</summary>
     [TestMethod]
     [DataRow("missing-variable.rdoc", "Missing variable 'missing'")]

@@ -1,5 +1,6 @@
 %INCLUDE:
-  - ../templates/HTMLKit/page.rdoc
+  - ../templates/HTMLKit/page_start.rdoc
+  - ../templates/HTMLKit/page_end.rdoc
   - ../templates/HTMLKit/styles.rdoc
   - ../templates/HTMLKit/title_block.rdoc
   - ../templates/HTMLKit/section.rdoc
@@ -8,4 +9,7 @@ summary: Standalone documentation
 heading: Overview
 text: "Use <templates> safely."
 ---
-{% IMPORT page %}
+{% IMPORT page_start WITH title %}
+{% IMPORT title_block WITH title, summary %}
+{% IMPORT section WITH heading, text %}
+{% IMPORT page_end %}

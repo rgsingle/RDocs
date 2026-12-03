@@ -1,16 +1,8 @@
 %INCLUDE:
-  - templates/HTMLKit/starter.rdoc
-title: Inspection
-summary: Follow this illustrative local checklist.
-sidebar_label: Field guide pages
-pages:
-  - title: Home
-    href: index.html
-  - title: Inspection
-    href: guide.html
-    children:
-      - title: Procedure
-        href: guide.html#procedure
+  - ../../templates/HTMLKit/starter.rdoc
+  - ../../templates/HTMLKit/procedure.rdoc
+title: Example procedure
+summary: An illustrative local checklist.
 procedure_title: Inspect the instrument
 steps:
   - type: text
@@ -27,9 +19,6 @@ steps:
     fail-pattern: FAULT
 ---
 {% IMPORT page_start WITH title %}
-{% IMPORT sidebar WITH sidebar_label AS label, pages %}
 {% IMPORT title_block WITH title, summary %}
-<section id="procedure">
 {% IMPORT procedure WITH procedure_title, steps %}
-</section>
 {% IMPORT page_end %}
