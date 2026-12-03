@@ -9,21 +9,25 @@
 A simple `.rdoc` file such as:
 
 ```RDoc
-exe: "RDoc.exe"
+exe: "RDocs.exe"
 args:
 - "example.rdoc"
-- "-o out.md"
+- "out.md"
 ---
 # Command-Line
 
 {{ exe }} {% FOREACH arg IN args %}{{arg}} {% ENDFOR %}
 ```
 
-Can generate: 
+Can be generated with:
 
+```console
+RDocs.exe example.rdoc out.md
 ```
-RDoc.exe example.rdoc -o out.md
-```
+
+The CLI requires one input `.rdoc` path and one output path. Successful rendering atomically replaces an existing output file. Output uses UTF-8 without a BOM and preserves the generated line breaks exactly. Exit code `0` indicates success, `1` indicates a document/template/rendering failure, and `2` indicates invalid command-line usage.
+
+Diagnostics use the original source path followed by one-based line and column values. Underlying expression, import, and rendering exceptions are retained as causes where available.
 
 ## Project Structure
 

@@ -3,7 +3,7 @@ using System;
 namespace RDocs.Core;
 
 /// <summary>
-/// Base exception for RDocs document, template, and rendering failures.
+/// Base exception for RDocs document, template, and rendering failures. Diagnostics use one-based line and column locations and preserve the original exception as an inner exception when available.
 /// </summary>
 public abstract class RDocException : Exception
 {

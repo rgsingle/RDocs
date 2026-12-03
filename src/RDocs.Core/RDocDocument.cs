@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace RDocs.Core;
 
 /// <summary>
-/// Represents the data and template sections of an .rdoc source document.
+/// Represents the immutable data and template sections of an .rdoc source document.
 /// </summary>
 public sealed class RDocDocument
 {
