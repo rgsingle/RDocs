@@ -10,9 +10,18 @@ namespace RDocs.Dynamic
     /// </summary>
     public static class NumberParser
     {
-        private static readonly char[] Qualifiers = { 'U', 'u', 'L', 'l', 'F', 'f', 'D', 'd', 'M', 'm' };
-        private static readonly char[] QualifiersHex = { 'U', 'u', 'L', 'l' };
-        private static readonly string[] QualifiersReal = { "F", "f", "D", "d", "M", "m" };
+        /// <summary>
+        /// Stores the qualifiers state.
+        /// </summary>
+        private static readonly char[] _qualifiers = { 'U', 'u', 'L', 'l', 'F', 'f', 'D', 'd', 'M', 'm' };
+        /// <summary>
+        /// Stores the qualifiers hex state.
+        /// </summary>
+        private static readonly char[] _qualifiersHex = { 'U', 'u', 'L', 'l' };
+        /// <summary>
+        /// Stores the qualifiers real state.
+        /// </summary>
+        private static readonly string[] _qualifiersReal = { "F", "f", "D", "d", "M", "m" };
 
         /// <summary>
         /// Parses a numeric value into the requested underlying numeric type, or returns null when it cannot be represented.
@@ -63,7 +72,7 @@ namespace RDocs.Dynamic
             var isNegative = text[0] == '-';
             var isHexadecimal = text.StartsWith(isNegative ? "-0x" : "0x", StringComparison.OrdinalIgnoreCase);
             var isBinary = text.StartsWith(isNegative ? "-0b" : "0b", StringComparison.OrdinalIgnoreCase);
-            var qualifiers = isHexadecimal ? QualifiersHex : Qualifiers;
+            var qualifiers = isHexadecimal ? _qualifiersHex : _qualifiers;
 
             string? qualifier = null;
             if (Array.IndexOf(qualifiers, last) >= 0)
@@ -78,7 +87,7 @@ namespace RDocs.Dynamic
 
             if (qualifier != null)
             {
-                if (Array.IndexOf(QualifiersReal, qualifier) >= 0)
+                if (Array.IndexOf(_qualifiersReal, qualifier) >= 0)
                 {
                     var realText = isNegative ? "-" + text.Substring(1) : text;
                     return ParseRealLiteral(tokenPosition, realText, false, qualifier[0]);
@@ -159,16 +168,16 @@ namespace RDocs.Dynamic
         /// Parses a real-number literal and applies its optional type suffix.
         /// </summary>
         /// <param name="text">Text to parse</param>
-        /// <param name="stripQualifier">If true, will attempt to strip the qualifier from the end of the 'text' parameter.</param>
-        /// <param name="qualifier">Qualifier to use, if 'stripQualifier' is false.</param>
-        /// <returns></returns>
+        /// <param name="stripQualifier">Whether to remove the qualifier suffix from the text.</param>
+        /// <param name="qualifier">Qualifier to use when the suffix is not stripped.</param>
+        /// <returns>The parsed real-number expression.</returns>
         public static ConstantExpression ParseRealLiteral(int tokenPosition, string text, bool stripQualifier, char qualifier = 'd')
         {
-            if (stripQualifier && text.Length > 0 && Array.IndexOf(QualifiersReal, text[text.Length - 1].ToString()) >= 0)
+            if (stripQualifier && text.Length > 0 && Array.IndexOf(_qualifiersReal, text[text.Length - 1].ToString()) >= 0)
             {
                 qualifier = text[text.Length - 1];
                 text = text.Substring(0, text.Length - 1);
-                if (text.Length > 0 && Array.IndexOf(Qualifiers, text[text.Length - 1]) >= 0)
+                if (text.Length > 0 && Array.IndexOf(_qualifiers, text[text.Length - 1]) >= 0)
                     throw new ExpressionParseException($"Invalid real literal qualifier '{qualifier}'", tokenPosition);
             }
 
@@ -191,6 +200,9 @@ namespace RDocs.Dynamic
             throw new ExpressionParseException($"Invalid real literal {text}", tokenPosition);
         }
 
+        /// <summary>
+        /// Tries to parse unsigned integer and reports success.
+        /// </summary>
         private static bool TryParseUnsignedInteger(string text, bool hexadecimal, bool binary, out ulong value)
         {
             value = 0;

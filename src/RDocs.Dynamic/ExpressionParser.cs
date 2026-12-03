@@ -16,13 +16,37 @@ namespace RDocs.Dynamic
     public class ExpressionParser
     {
         // Bound retained runtime types and delegates; insertion order controls eviction.
+        /// <summary>
+        /// Defines the index accessor cache limit value.
+        /// </summary>
         private const int IndexAccessorCacheLimit = 256;
-        private static readonly ConcurrentDictionary<IndexSignature, Func<object, object?[], object?>> IndexAccessors = new();
-        private static readonly Queue<IndexSignature> IndexAccessorOrder = new();
-        private static readonly object IndexAccessorLock = new();
+        /// <summary>
+        /// Stores the index accessors state.
+        /// </summary>
+        private static readonly ConcurrentDictionary<IndexSignature, Func<object, object?[], object?>> _indexAccessors = new();
+        /// <summary>
+        /// Stores the index accessor order state.
+        /// </summary>
+        private static readonly Queue<IndexSignature> _indexAccessorOrder = new();
+        /// <summary>
+        /// Stores the index accessor lock state.
+        /// </summary>
+        private static readonly object _indexAccessorLock = new();
+        /// <summary>
+        /// Stores the variables state.
+        /// </summary>
         private readonly IReadOnlyDictionary<string, object?> _variables;
+        /// <summary>
+        /// Stores the internal keywords state.
+        /// </summary>
         private readonly IReadOnlyDictionary<string, object> _internalKeywords;
+        /// <summary>
+        /// Stores the lexer state.
+        /// </summary>
         private readonly ExpressionLexer _lexer;
+        /// <summary>
+        /// Stores the current token state.
+        /// </summary>
         private Token currentToken;
 
         /// <summary>
@@ -70,6 +94,9 @@ namespace RDocs.Dynamic
         // - ||
         // - Or
         // - OrElse
+        /// <summary>
+        /// Parses and validates or operator.
+        /// </summary>
         private Expression ParseOrOperator()
         {
             Expression left = ParseAndOperator();
@@ -89,6 +116,9 @@ namespace RDocs.Dynamic
         // - &&
         // - And
         // - AndAlso
+        /// <summary>
+        /// Parses and validates and operator.
+        /// </summary>
         private Expression ParseAndOperator()
         {
             Expression left = ParseLogicalAndOrOperator();
@@ -105,6 +135,9 @@ namespace RDocs.Dynamic
         }
 
         // &, | bitwise operators
+        /// <summary>
+        /// Parses and validates logical and or operator.
+        /// </summary>
         private Expression ParseLogicalAndOrOperator()
         {
             Expression left = ParseComparisonOperator();
@@ -148,6 +181,9 @@ namespace RDocs.Dynamic
         }
 
         // =, ==, !=, <>, >, >=, <, <= operators
+        /// <summary>
+        /// Parses and validates comparison operator.
+        /// </summary>
         private Expression ParseComparisonOperator()
         {
             Expression left = ParseShiftOperator();
@@ -219,6 +255,9 @@ namespace RDocs.Dynamic
         }
 
         // <<, >> operators
+        /// <summary>
+        /// Parses and validates shift operator.
+        /// </summary>
         private Expression ParseShiftOperator()
         {
             Expression left = ParseAddition();
@@ -245,6 +284,9 @@ namespace RDocs.Dynamic
         }
 
         // +, - operators
+        /// <summary>
+        /// Parses and validates addition.
+        /// </summary>
         private Expression ParseAddition()
         {
             Expression left = ParseArithmetic();
@@ -278,6 +320,9 @@ namespace RDocs.Dynamic
         }
 
         // *, /, %, mod operators
+        /// <summary>
+        /// Parses and validates arithmetic.
+        /// </summary>
         private Expression ParseArithmetic()
         {
             Expression left = ParseUnary();
@@ -307,6 +352,9 @@ namespace RDocs.Dynamic
             return left;
         }
 
+        /// <summary>
+        /// Parses and validates unary.
+        /// </summary>
         private Expression ParseUnary()
         {
             if (currentToken.Id == TokenId.Minus || currentToken.Id == TokenId.Exclamation)
@@ -342,6 +390,9 @@ namespace RDocs.Dynamic
         }
 
 
+        /// <summary>
+        /// Parses and validates primary.
+        /// </summary>
         private Expression ParsePrimary()
         {
             var expr = ParsePrimaryStart();
@@ -370,6 +421,9 @@ namespace RDocs.Dynamic
             return expr;
         }
 
+        /// <summary>
+        /// Parses and validates primary start.
+        /// </summary>
         private Expression ParsePrimaryStart()
         {
             switch (currentToken.Id)
@@ -394,6 +448,9 @@ namespace RDocs.Dynamic
             }
         }
 
+        /// <summary>
+        /// Parses and validates string literal.
+        /// </summary>
         private Expression ParseStringLiteral()
         {
             ValidateToken(TokenId.StringLiteral);
@@ -419,6 +476,9 @@ namespace RDocs.Dynamic
             return Expression.Constant(parsedStringValue);
         }
 
+        /// <summary>
+        /// Parses and validates integer literal.
+        /// </summary>
         private Expression ParseIntegerLiteral()
         {
             ValidateToken(TokenId.IntegerLiteral);
@@ -431,6 +491,9 @@ namespace RDocs.Dynamic
             return NumberParser.ParseIntegerLiteral(tokenPosition, text);
         }
 
+        /// <summary>
+        /// Parses and validates real literal.
+        /// </summary>
         private Expression ParseRealLiteral()
         {
             ValidateToken(TokenId.RealLiteral);
@@ -443,6 +506,9 @@ namespace RDocs.Dynamic
             return NumberParser.ParseRealLiteral(tokenPosition, text, true, text[text.Length - 1]);
         }
 
+        /// <summary>
+        /// Parses and validates paren expression.
+        /// </summary>
         private Expression ParseParenExpression()
         {
             ValidateToken(TokenId.OpenParen, "'(' expected");
@@ -456,6 +522,9 @@ namespace RDocs.Dynamic
             return e;
         }
 
+        /// <summary>
+        /// Parses and validates identifier.
+        /// </summary>
         private Expression ParseIdentifier()
         {
             ValidateToken(TokenId.Identifier);
@@ -568,6 +637,9 @@ namespace RDocs.Dynamic
             throw ParseError("No property or field '{0}' exists in type '{1}'", id, TypeHelper.GetTypeName(type));
         }
 
+        /// <summary>
+        /// Parses and validates as enum or nested class.
+        /// </summary>
         private Expression ParseAsEnumOrNestedClass(string id)
         {
             var parts = new List<string> { id };
@@ -619,6 +691,9 @@ namespace RDocs.Dynamic
             return ParseMemberAccess(type, null, identifier);
         }
 
+        /// <summary>
+        /// Parses and validates element access.
+        /// </summary>
         private Expression ParseElementAccess(Expression expr)
         {
             ValidateToken(TokenId.OpenBracket, "'[' expected");
@@ -651,17 +726,17 @@ namespace RDocs.Dynamic
                 throw new InvalidOperationException("Cannot index a null value.");
 
             var signature = new IndexSignature(receiver.GetType(), values);
-            if (!IndexAccessors.TryGetValue(signature, out var accessor))
+            if (!_indexAccessors.TryGetValue(signature, out var accessor))
             {
-                lock (IndexAccessorLock)
+                lock (_indexAccessorLock)
                 {
-                    if (!IndexAccessors.TryGetValue(signature, out accessor))
+                    if (!_indexAccessors.TryGetValue(signature, out accessor))
                     {
                         accessor = CreateObjectIndexAccessor(signature, position);
-                        if (IndexAccessorOrder.Count == IndexAccessorCacheLimit)
-                            IndexAccessors.TryRemove(IndexAccessorOrder.Dequeue(), out _);
-                        IndexAccessors.TryAdd(signature, accessor);
-                        IndexAccessorOrder.Enqueue(signature);
+                        if (_indexAccessorOrder.Count == IndexAccessorCacheLimit)
+                            _indexAccessors.TryRemove(_indexAccessorOrder.Dequeue(), out _);
+                        _indexAccessors.TryAdd(signature, accessor);
+                        _indexAccessorOrder.Enqueue(signature);
                     }
                 }
             }
@@ -689,14 +764,24 @@ namespace RDocs.Dynamic
         /// </summary>
         private sealed class IndexSignature : IEquatable<IndexSignature>
         {
+            /// <summary>
+            /// Gets the receiver type value.
+            /// </summary>
+            internal Type ReceiverType { get; }
+
+            /// <summary>
+            /// Gets the argument types value.
+            /// </summary>
+            internal Type?[] ArgumentTypes { get; }
+
+            /// <summary>
+            /// Initializes a new instance of the <see cref="IndexSignature"/> class or structure.
+            /// </summary>
             internal IndexSignature(Type receiverType, object?[] values)
             {
                 ReceiverType = receiverType;
                 ArgumentTypes = values.Select(value => value?.GetType()).ToArray();
             }
-
-            internal Type ReceiverType { get; }
-            internal Type?[] ArgumentTypes { get; }
 
             /// <summary>
             /// Compares the runtime types used for indexer resolution.
@@ -771,6 +856,9 @@ namespace RDocs.Dynamic
             }
         }
 
+        /// <summary>
+        /// Parses and validates arguments.
+        /// </summary>
         private Expression[] ParseArguments()
         {
             var argList = new List<Expression>();
@@ -792,6 +880,9 @@ namespace RDocs.Dynamic
             return argList.ToArray();
         }
 
+        /// <summary>
+        /// Parses and validates error.
+        /// </summary>
         private ExpressionParseException ParseError(string format, params object[] args)
         {
             return new ExpressionParseException(string.Format(CultureInfo.CurrentCulture, format, args), _lexer.TextPos);
@@ -799,11 +890,17 @@ namespace RDocs.Dynamic
 
         #region Text Parser
 
+        /// <summary>
+        /// Performs the next token operation.
+        /// </summary>
         private void NextToken()
         {
             currentToken = _lexer.NextToken();
         }
 
+        /// <summary>
+        /// Validates token.
+        /// </summary>
         private void ValidateToken(TokenId tokenId, string? errorMessage = null)
         {
             if (currentToken.Id != tokenId)
@@ -820,12 +917,35 @@ namespace RDocs.Dynamic
     /// </summary>
     internal sealed class ExpressionLexer
     {
+        /// <summary>
+        /// Defines the number decimal separator value.
+        /// </summary>
         private const char NumberDecimalSeparator = '.';
+        /// <summary>
+        /// Stores the text state.
+        /// </summary>
         private readonly string _text;
+        /// <summary>
+        /// Stores the text len state.
+        /// </summary>
         private readonly int _textLen;
+        /// <summary>
+        /// Stores the text pos state.
+        /// </summary>
         private int _textPos;
+        /// <summary>
+        /// Stores the ch state.
+        /// </summary>
         private char _ch;
 
+        /// <summary>
+        /// Gets the text pos value.
+        /// </summary>
+        internal int TextPos => _textPos;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ExpressionLexer"/> class or structure.
+        /// </summary>
         internal ExpressionLexer(string text)
         {
             _text = text;
@@ -833,8 +953,9 @@ namespace RDocs.Dynamic
             SetTextPos(0);
         }
 
-        internal int TextPos => _textPos;
-
+        /// <summary>
+        /// Performs the next token operation.
+        /// </summary>
         internal Token NextToken()
         {
             while (char.IsWhiteSpace(_ch))
@@ -1199,12 +1320,18 @@ namespace RDocs.Dynamic
             };
         }
 
+        /// <summary>
+        /// Performs the set text pos operation.
+        /// </summary>
         private void SetTextPos(int pos)
         {
             _textPos = pos;
             _ch = _textPos < _textLen ? _text[_textPos] : '\0';
         }
 
+        /// <summary>
+        /// Performs the next char operation.
+        /// </summary>
         private void NextChar()
         {
             if (_textPos < _textLen)
@@ -1214,6 +1341,9 @@ namespace RDocs.Dynamic
             _ch = _textPos < _textLen ? _text[_textPos] : '\0';
         }
 
+        /// <summary>
+        /// Validates expression.
+        /// </summary>
         private void ValidateExpression()
         {
             if (char.IsLetterOrDigit(_ch))
@@ -1222,6 +1352,9 @@ namespace RDocs.Dynamic
             }
         }
 
+        /// <summary>
+        /// Validates digit.
+        /// </summary>
         private void ValidateDigit()
         {
             if (!char.IsDigit(_ch))
@@ -1230,6 +1363,9 @@ namespace RDocs.Dynamic
             }
         }
 
+        /// <summary>
+        /// Validates hex char.
+        /// </summary>
         private void ValidateHexChar()
         {
             if (!IsHexChar(_ch))
@@ -1238,6 +1374,9 @@ namespace RDocs.Dynamic
             }
         }
 
+        /// <summary>
+        /// Validates binary char.
+        /// </summary>
         private void ValidateBinaryChar()
         {
             if (!IsZeroOrOne(_ch))
@@ -1246,6 +1385,9 @@ namespace RDocs.Dynamic
             }
         }
 
+        /// <summary>
+        /// Determines whether hex char applies.
+        /// </summary>
         private static bool IsHexChar(char c)
         {
             if (char.IsDigit(c))
@@ -1262,11 +1404,17 @@ namespace RDocs.Dynamic
             return false;
         }
 
+        /// <summary>
+        /// Determines whether zero or one applies.
+        /// </summary>
         private static bool IsZeroOrOne(char c)
         {
             return c is '0' or '1';
         }
 
+        /// <summary>
+        /// Parses and validates error.
+        /// </summary>
         private ExpressionParseException ParseError(string format, params object[] args)
         {
             return new ExpressionParseException(string.Format(CultureInfo.CurrentCulture, format, args), _textPos);

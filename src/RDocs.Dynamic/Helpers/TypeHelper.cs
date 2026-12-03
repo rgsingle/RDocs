@@ -9,6 +9,9 @@ namespace RDocs.Dynamic.Helpers
 {
     internal static class TypeHelper
     {
+        /// <summary>
+        /// Performs the has implicit conversion operation.
+        /// </summary>
         public static bool HasImplicitConversion(Type baseType, Type targetType)
         {
             var baseTypeHasConversion = baseType.GetMethods(BindingFlags.Public | BindingFlags.Static)
@@ -25,6 +28,9 @@ namespace RDocs.Dynamic.Helpers
                 .Any(mi => mi.GetParameters().FirstOrDefault()?.ParameterType == baseType);
         }
 
+        /// <summary>
+        /// Tries to find property or field and reports success.
+        /// </summary>
         public static bool TryFindPropertyOrField(Type type, string id, Expression? expression, [NotNullWhen(true)] out Expression? propertyOrFieldExpression)
         {
             var member = FindPropertyOrField(type, id, expression == null);
@@ -45,6 +51,9 @@ namespace RDocs.Dynamic.Helpers
             }
         }
 
+        /// <summary>
+        /// Finds property or field for the current operation.
+        /// </summary>
         private static MemberInfo? FindPropertyOrField(Type type, string memberName, bool staticAccess)
         {
             var extraBindingFlag = staticAccess ? BindingFlags.Static : BindingFlags.Instance | BindingFlags.Static;
@@ -62,6 +71,9 @@ namespace RDocs.Dynamic.Helpers
         }
 
 
+        /// <summary>
+        /// Tries to get as enumerable and reports success.
+        /// </summary>
         internal static bool TryGetAsEnumerable(Type type, [NotNullWhen(true)] out Type? enumerableType)
         {
             if (type.IsArray)
@@ -80,6 +92,9 @@ namespace RDocs.Dynamic.Helpers
             return false;
         }
 
+        /// <summary>
+        /// Tries to get first generic argument and reports success.
+        /// </summary>
         public static bool TryGetFirstGenericArgument(Type type, [NotNullWhen(true)] out Type? genericType)
         {
             var genericArguments = type.GetTypeInfo().GenericTypeArguments;
@@ -94,6 +109,9 @@ namespace RDocs.Dynamic.Helpers
             return true;
         }
 
+        /// <summary>
+        /// Tries to find generic type and reports success.
+        /// </summary>
         public static bool TryFindGenericType(Type generic, Type? type, [NotNullWhen(true)] out Type? foundType)
         {
             while (type != null && type != typeof(object))
@@ -122,6 +140,9 @@ namespace RDocs.Dynamic.Helpers
             return false;
         }
 
+        /// <summary>
+        /// Determines whether compatible with applies.
+        /// </summary>
         public static bool IsCompatibleWith(Type source, Type target)
         {
             if (source == target)
@@ -271,6 +292,9 @@ namespace RDocs.Dynamic.Helpers
             return false;
         }
 
+        /// <summary>
+        /// Determines whether class applies.
+        /// </summary>
         public static bool IsClass(Type type)
         {
             bool result = false;
@@ -285,6 +309,9 @@ namespace RDocs.Dynamic.Helpers
             return result;
         }
 
+        /// <summary>
+        /// Determines whether struct applies.
+        /// </summary>
         public static bool IsStruct(Type type)
         {
             var nonNullableType = GetNonNullableType(type);
@@ -311,26 +338,41 @@ namespace RDocs.Dynamic.Helpers
             return false;
         }
 
+        /// <summary>
+        /// Determines whether enum type applies.
+        /// </summary>
         public static bool IsEnumType(Type type)
         {
             return GetNonNullableType(type).GetTypeInfo().IsEnum;
         }
 
+        /// <summary>
+        /// Determines whether numeric type applies.
+        /// </summary>
         public static bool IsNumericType(Type type)
         {
             return GetNumericTypeKind(type) != 0;
         }
 
+        /// <summary>
+        /// Determines whether nullable type applies.
+        /// </summary>
         public static bool IsNullableType(Type type)
         {
             return type.GetTypeInfo().IsGenericType && type.GetGenericTypeDefinition() == typeof(Nullable<>);
         }
 
+        /// <summary>
+        /// Performs the type can be null operation.
+        /// </summary>
         public static bool TypeCanBeNull(Type type)
         {
             return !type.GetTypeInfo().IsValueType || IsNullableType(type);
         }
 
+        /// <summary>
+        /// Performs the to nullable type operation.
+        /// </summary>
         public static Type ToNullableType(Type type)
         {
             if (IsNullableType(type))
@@ -349,16 +391,25 @@ namespace RDocs.Dynamic.Helpers
             return typeof(Nullable<>).MakeGenericType(type);
         }
 
+        /// <summary>
+        /// Determines whether signed integral type applies.
+        /// </summary>
         public static bool IsSignedIntegralType(Type type)
         {
             return GetNumericTypeKind(type) == 2;
         }
 
+        /// <summary>
+        /// Determines whether unsigned integral type applies.
+        /// </summary>
         public static bool IsUnsignedIntegralType(Type type)
         {
             return GetNumericTypeKind(type) == 3;
         }
 
+        /// <summary>
+        /// Gets numeric type kind for the current operation.
+        /// </summary>
         private static int GetNumericTypeKind(Type type)
         {
             type = GetNonNullableType(type);
@@ -390,6 +441,9 @@ namespace RDocs.Dynamic.Helpers
             }
         }
 
+        /// <summary>
+        /// Gets type name for the current operation.
+        /// </summary>
         public static string GetTypeName(Type? type)
         {
             if (type == null)
@@ -408,17 +462,26 @@ namespace RDocs.Dynamic.Helpers
             return name;
         }
 
+        /// <summary>
+        /// Gets nullable type for the current operation.
+        /// </summary>
         public static Type GetNullableType(Type type)
         {
             type = Nullable.GetUnderlyingType(type) ?? type;
             return type.GetTypeInfo().IsValueType ? typeof(Nullable<>).MakeGenericType(type) : type;
         }
 
+        /// <summary>
+        /// Gets non nullable type for the current operation.
+        /// </summary>
         public static Type GetNonNullableType(Type type)
         {
             return IsNullableType(type) ? type.GetTypeInfo().GenericTypeArguments[0] : type;
         }
 
+        /// <summary>
+        /// Gets underlying type for the current operation.
+        /// </summary>
         public static Type GetUnderlyingType(Type type)
         {
             Type[] genericTypeArguments = type.GetGenericArguments();
@@ -431,11 +494,17 @@ namespace RDocs.Dynamic.Helpers
             return type;
         }
 
+        /// <summary>
+        /// Performs the types are equal operation.
+        /// </summary>
         public static bool TypesAreEqual(Type type, Type typeToCheck)
         {
             return GetNullableType(type) == GetNullableType(typeToCheck);
         }
 
+        /// <summary>
+        /// Gets self and base types for the current operation.
+        /// </summary>
         public static IList<Type> GetSelfAndBaseTypes(Type type, bool excludeObject = false)
         {
             if (type.GetTypeInfo().IsInterface)
@@ -448,6 +517,9 @@ namespace RDocs.Dynamic.Helpers
             return GetSelfAndBaseClasses(type).Where(t => !excludeObject || t != typeof(object)).ToList();
         }
 
+        /// <summary>
+        /// Gets self and base classes for the current operation.
+        /// </summary>
         private static IEnumerable<Type> GetSelfAndBaseClasses(Type? type)
         {
             while (type != null)
@@ -457,6 +529,9 @@ namespace RDocs.Dynamic.Helpers
             }
         }
 
+        /// <summary>
+        /// Performs the add interface operation.
+        /// </summary>
         private static void AddInterface(ICollection<Type> types, Type type)
         {
             if (!types.Contains(type))
@@ -470,6 +545,9 @@ namespace RDocs.Dynamic.Helpers
             }
         }
 
+        /// <summary>
+        /// Tries to parse enum and reports success.
+        /// </summary>
         public static bool TryParseEnum(string value, Type? type, [NotNullWhen(true)] out object? enumValue)
         {
             if (type != null && type.GetTypeInfo().IsEnum && Enum.IsDefined(type, value))
@@ -482,6 +560,9 @@ namespace RDocs.Dynamic.Helpers
             return false;
         }
 
+        /// <summary>
+        /// Determines whether dictionary applies.
+        /// </summary>
         public static bool IsDictionary(Type? type)
         {
             return

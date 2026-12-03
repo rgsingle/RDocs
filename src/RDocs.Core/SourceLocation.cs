@@ -8,6 +8,26 @@ namespace RDocs.Core;
 public readonly record struct SourceLocation
 {
     /// <summary>
+    /// Gets the source name value.
+    /// </summary>
+    public string SourceName { get; }
+
+    /// <summary>
+    /// Gets the offset value.
+    /// </summary>
+    public int Offset { get; }
+
+    /// <summary>
+    /// Gets the line value.
+    /// </summary>
+    public int Line { get; }
+
+    /// <summary>
+    /// Gets the column value.
+    /// </summary>
+    public int Column { get; }
+
+    /// <summary>
     /// Initializes a source location.
     /// </summary>
     /// <param name="sourceName">The source path or logical source name.</param>
@@ -33,13 +53,8 @@ public readonly record struct SourceLocation
         Column = column;
     }
 
-    public string SourceName { get; }
-
-    public int Offset { get; }
-
-    public int Line { get; }
-
-    public int Column { get; }
-
+    /// <summary>
+    /// Provides the standard to string behavior for this type.
+    /// </summary>
     public override string ToString() => $"{SourceName}:{Line}:{Column}";
 }

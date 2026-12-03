@@ -119,9 +119,15 @@
 
     internal static class TokenIdExtensions
     {
+        /// <summary>
+        /// Determines whether equality operator applies.
+        /// </summary>
         internal static bool IsEqualityOperator(this TokenId tokenId) =>
             tokenId is TokenId.Equal or TokenId.DoubleEqual or TokenId.ExclamationEqual or TokenId.LessGreater;
 
+        /// <summary>
+        /// Determines whether comparison operator applies.
+        /// </summary>
         internal static bool IsComparisonOperator(this TokenId tokenId) =>
             tokenId is TokenId.Equal or TokenId.DoubleEqual or TokenId.ExclamationEqual or TokenId.LessGreater or
                 TokenId.GreaterThan or TokenId.GreaterThanEqual or TokenId.LessThan or TokenId.LessThanEqual;

@@ -9,6 +9,9 @@ namespace RDocs.Dynamic.Helpers
     /// </summary>
     internal static class ExpressionPromoter
     {
+        /// <summary>
+        /// Performs the promote operation.
+        /// </summary>
         public static Expression? Promote(Expression sourceExpression, Type type, bool exact, bool convertExpression)
         {
             Type returnType = sourceExpression.Type;
@@ -47,6 +50,9 @@ namespace RDocs.Dynamic.Helpers
             return null;
         }
 
+        /// <summary>
+        /// Checks and promotes and promote operand.
+        /// </summary>
         public static void CheckAndPromoteOperand(Type signatures, string opName, ref Expression expr, int errorPos)
         {
             Expression[] args = { expr };
@@ -59,6 +65,9 @@ namespace RDocs.Dynamic.Helpers
             expr = args[0];
         }
 
+        /// <summary>
+        /// Checks and promotes both operands.
+        /// </summary>
         public static void CheckAndPromoteOperands(Type signatures, TokenId opId, string opName, ref Expression left, ref Expression right, int errorPos)
         {
             Expression[] args = { left, right };

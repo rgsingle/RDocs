@@ -12,23 +12,38 @@ namespace RDocs.Dynamic.Helpers
     /// </summary>
     internal static class ExpressionHelper
     {
+        /// <summary>
+        /// Stores the null expression state.
+        /// </summary>
         private static readonly Expression _nullExpression = Expression.Constant(null);
 
+        /// <summary>
+        /// Performs the string concat operation.
+        /// </summary>
         public static Expression StringConcat(Expression left, Expression right)
         {
             return StaticMethodCall("Concat", left, right);
         }
 
+        /// <summary>
+        /// Performs the add operation.
+        /// </summary>
         public static Expression Add(Expression left, Expression right)
         {
             return Expression.Add(left, right);
         }
 
+        /// <summary>
+        /// Performs the subtract operation.
+        /// </summary>
         public static Expression Subtract(Expression left, Expression right)
         {
             return Expression.Subtract(left, right);
         }
 
+        /// <summary>
+        /// Performs the equal operation.
+        /// </summary>
         public static Expression Equal(Expression left, Expression right)
         {
             TryConvertTypes(ref left, ref right);
@@ -36,6 +51,9 @@ namespace RDocs.Dynamic.Helpers
             return Expression.Equal(left, right);
         }
 
+        /// <summary>
+        /// Performs the not equal operation.
+        /// </summary>
         public static Expression NotEqual(Expression left, Expression right)
         {
             TryConvertTypes(ref left, ref right);
@@ -43,6 +61,9 @@ namespace RDocs.Dynamic.Helpers
             return Expression.NotEqual(left, right);
         }
 
+        /// <summary>
+        /// Performs the greater than operation.
+        /// </summary>
         public static Expression GreaterThan(Expression left, Expression right)
         {
             TryConvertTypes(ref left, ref right);
@@ -62,6 +83,9 @@ namespace RDocs.Dynamic.Helpers
             return Expression.GreaterThan(left, right);
         }
 
+        /// <summary>
+        /// Performs the greater than equal operation.
+        /// </summary>
         public static Expression GreaterThanEqual(Expression left, Expression right)
         {
             TryConvertTypes(ref left, ref right);
@@ -82,6 +106,9 @@ namespace RDocs.Dynamic.Helpers
             return Expression.GreaterThanOrEqual(left, right);
         }
 
+        /// <summary>
+        /// Performs the less than operation.
+        /// </summary>
         public static Expression LessThan(Expression left, Expression right)
         {
             TryConvertTypes(ref left, ref right);
@@ -102,6 +129,9 @@ namespace RDocs.Dynamic.Helpers
             return Expression.LessThan(left, right);
         }
 
+        /// <summary>
+        /// Performs the less than equal operation.
+        /// </summary>
         public static Expression LessThanEqual(Expression left, Expression right)
         {
             TryConvertTypes(ref left, ref right);
@@ -122,6 +152,9 @@ namespace RDocs.Dynamic.Helpers
             return Expression.LessThanOrEqual(left, right);
         }
 
+        /// <summary>
+        /// Converts numeric type to biggest common type for binary operator.
+        /// </summary>
         public static void ConvertNumericTypeToBiggestCommonTypeForBinaryOperator(ref Expression left, ref Expression right)
         {
             if (left.Type != right.Type)
@@ -164,6 +197,9 @@ namespace RDocs.Dynamic.Helpers
             }
         }
 
+        /// <summary>
+        /// Converts any array to object array.
+        /// </summary>
         public static Expression ConvertAnyArrayToObjectArray(Expression arrayExpression)
         {
             return Expression.Call(
@@ -224,6 +260,9 @@ namespace RDocs.Dynamic.Helpers
             return methodInfo != null;
         }
 
+        /// <summary>
+        /// Tries to convert types and reports success.
+        /// </summary>
         public static bool TryConvertTypes(ref Expression left, ref Expression right)
         {
             if (left.Type == right.Type || ExpressionHelper.IsNullConstantExpression(left) || ExpressionHelper.IsNullConstantExpression(right))
@@ -281,6 +320,9 @@ namespace RDocs.Dynamic.Helpers
             return true;
         }
 
+        /// <summary>
+        /// Performs the default expression operation.
+        /// </summary>
         public static Expression DefaultExpression(Type type)
         {
 #if NET35
@@ -295,6 +337,9 @@ namespace RDocs.Dynamic.Helpers
 #endif
         }
 
+        /// <summary>
+        /// Determines whether null constant expression applies.
+        /// </summary>
         public static bool IsNullConstantExpression(Expression exp)
         {
             return exp is ConstantExpression { Value: null };

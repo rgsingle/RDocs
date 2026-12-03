@@ -7,6 +7,14 @@ namespace RDocs.Core;
 /// </summary>
 public abstract class RDocException : Exception
 {
+    /// <summary>
+    /// Gets the location value.
+    /// </summary>
+    public SourceLocation? Location { get; }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RDocException"/> class or structure.
+    /// </summary>
     protected RDocException(string message, SourceLocation? location = null)
         : base(FormatMessage(message, location))
     {
@@ -14,6 +22,9 @@ public abstract class RDocException : Exception
         Location = location;
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RDocException"/> class or structure.
+    /// </summary>
     protected RDocException(string message, SourceLocation? location, Exception innerException)
         : base(FormatMessage(message, location), innerException)
     {
@@ -22,8 +33,9 @@ public abstract class RDocException : Exception
         Location = location;
     }
 
-    public SourceLocation? Location { get; }
-
+    /// <summary>
+    /// Performs the format message operation.
+    /// </summary>
     private static string FormatMessage(string message, SourceLocation? location) =>
         location.HasValue ? $"{location.Value}: {message}" : message;
 }
@@ -33,11 +45,17 @@ public abstract class RDocException : Exception
 /// </summary>
 public sealed class DocumentParseException : RDocException
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DocumentParseException"/> class or structure.
+    /// </summary>
     public DocumentParseException(string message, SourceLocation? location = null)
         : base(message, location)
     {
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DocumentParseException"/> class or structure.
+    /// </summary>
     public DocumentParseException(string message, SourceLocation? location, Exception innerException)
         : base(message, location, innerException)
     {
@@ -49,11 +67,17 @@ public sealed class DocumentParseException : RDocException
 /// </summary>
 public sealed class TemplateParseException : RDocException
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TemplateParseException"/> class or structure.
+    /// </summary>
     public TemplateParseException(string message, SourceLocation? location = null)
         : base(message, location)
     {
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TemplateParseException"/> class or structure.
+    /// </summary>
     public TemplateParseException(string message, SourceLocation? location, Exception innerException)
         : base(message, location, innerException)
     {
@@ -65,11 +89,17 @@ public sealed class TemplateParseException : RDocException
 /// </summary>
 public sealed class TemplateRenderException : RDocException
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TemplateRenderException"/> class or structure.
+    /// </summary>
     public TemplateRenderException(string message, SourceLocation? location = null)
         : base(message, location)
     {
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TemplateRenderException"/> class or structure.
+    /// </summary>
     public TemplateRenderException(string message, SourceLocation? location, Exception innerException)
         : base(message, location, innerException)
     {
@@ -81,11 +111,17 @@ public sealed class TemplateRenderException : RDocException
 /// </summary>
 public sealed class TemplateReferenceException : RDocException
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TemplateReferenceException"/> class or structure.
+    /// </summary>
     public TemplateReferenceException(string message, SourceLocation? location = null)
         : base(message, location)
     {
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TemplateReferenceException"/> class or structure.
+    /// </summary>
     public TemplateReferenceException(string message, SourceLocation? location, Exception innerException)
         : base(message, location, innerException)
     {

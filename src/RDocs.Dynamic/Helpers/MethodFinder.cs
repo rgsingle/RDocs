@@ -8,12 +8,27 @@ namespace RDocs.Dynamic.Helpers
 {
     internal static class MethodFinder
     {
+        /// <summary>
+        /// Defines method candidate used by the containing type.
+        /// </summary>
         private sealed class MethodCandidate
         {
+            /// <summary>
+            /// Gets the method value.
+            /// </summary>
             internal MethodBase Method { get; }
+            /// <summary>
+            /// Gets the parameters value.
+            /// </summary>
             internal ParameterInfo[] Parameters { get; }
+            /// <summary>
+            /// Gets the promoted arguments value.
+            /// </summary>
             internal Expression[] PromotedArguments { get; }
 
+            /// <summary>
+            /// Initializes a new instance of the <see cref="MethodCandidate"/> class or structure.
+            /// </summary>
             internal MethodCandidate(MethodBase method, ParameterInfo[] parameters, Expression[] promotedArguments)
             {
                 Method = method;
@@ -22,6 +37,9 @@ namespace RDocs.Dynamic.Helpers
             }
         }
 
+        /// <summary>
+        /// Performs the call method operation.
+        /// </summary>
         public static Expression CallMethod(Expression? expression, MethodInfo methodToCall, Expression[] args)
         {
             if (!args.OfType<ParameterExpression>().Any(p => p.IsByRef))
@@ -72,17 +90,26 @@ namespace RDocs.Dynamic.Helpers
         }
 
 
+        /// <summary>
+        /// Performs the contains method operation.
+        /// </summary>
         public static bool ContainsMethod(Type type, string methodName, bool staticAccess = true)
         {
             var flags = BindingFlags.Public | BindingFlags.DeclaredOnly | (staticAccess ? BindingFlags.Static : BindingFlags.Instance);
             return type.FindMembers(MemberTypes.Method, flags, Type.FilterNameIgnoreCase, methodName).Any();
         }
 
+        /// <summary>
+        /// Performs the contains method operation.
+        /// </summary>
         public static bool ContainsMethod(Type type, string methodName, bool staticAccess, Expression? instance, ref Expression[] args)
         {
             return FindMethod(type, methodName, staticAccess, ref instance, ref args, out _) == 1;
         }
 
+        /// <summary>
+        /// Finds method for the current operation.
+        /// </summary>
         public static int FindMethod(Type? type, string methodName, bool staticAccess, ref Expression? instance, ref Expression[] args, out MethodBase? method)
         {
             BindingFlags flags = BindingFlags.Public | BindingFlags.DeclaredOnly | (staticAccess ? BindingFlags.Static : BindingFlags.Instance);
@@ -100,6 +127,9 @@ namespace RDocs.Dynamic.Helpers
             return 0;
         }
 
+        /// <summary>
+        /// Finds best method based on arguments for the current operation.
+        /// </summary>
         public static int FindBestMethodBasedOnArguments(IEnumerable<MethodBase> methods, ref Expression[] args, out MethodBase? method)
         {
             // Passing args by reference is now required with the params array support.
@@ -161,6 +191,9 @@ namespace RDocs.Dynamic.Helpers
             return applicable.Length;
         }
 
+        /// <summary>
+        /// Finds indexer for the current operation.
+        /// </summary>
         public static int FindIndexer(Type type, Expression[] args, out MethodBase? method)
         {
             foreach (var t in SelfAndBaseTypes(type))
@@ -184,6 +217,9 @@ namespace RDocs.Dynamic.Helpers
             return 0;
         }
 
+        /// <summary>
+        /// Tries to get overloaded equality operator and reports success.
+        /// </summary>
         public static bool TryGetOverloadedEqualityOperator(TokenId tokenId, ref Expression left, ref Expression right, ref Expression[] args)
         {
             if (tokenId is TokenId.DoubleEqual or TokenId.Equal)
@@ -203,6 +239,9 @@ namespace RDocs.Dynamic.Helpers
             return false;
         }
 
+        /// <summary>
+        /// Tries to get overloaded implicit operator and reports success.
+        /// </summary>
         public static bool TryGetOverloadedImplicitOperator(TokenId tokenId, ref Expression left, ref Expression right)
         {
             const string methodName = "op_Implicit";
@@ -240,6 +279,9 @@ namespace RDocs.Dynamic.Helpers
         }
 
 
+        /// <summary>
+        /// Tries to create candidate and reports success.
+        /// </summary>
         private static MethodCandidate? TryCreateCandidate(MethodBase method, Expression[] args)
         {
             var parameters = method.GetParameters();
@@ -305,6 +347,9 @@ namespace RDocs.Dynamic.Helpers
             return new MethodCandidate(method, parameters, promotedArguments);
         }
 
+        /// <summary>
+        /// Performs the first is better than second operation.
+        /// </summary>
         private static bool FirstIsBetterThanSecond(Expression[] args, MethodCandidate first, MethodCandidate second)
         {
             // If args count is 0 -> parameterless method is better than a method with parameters
@@ -381,6 +426,9 @@ namespace RDocs.Dynamic.Helpers
             return 0;
         }
 
+        /// <summary>
+        /// Performs the self and base types operation.
+        /// </summary>
         private static IEnumerable<Type> SelfAndBaseTypes(Type? type)
         {
             if (type?.GetTypeInfo().IsInterface == true)
@@ -393,6 +441,9 @@ namespace RDocs.Dynamic.Helpers
             return SelfAndBaseClasses(type);
         }
 
+        /// <summary>
+        /// Performs the self and base classes operation.
+        /// </summary>
         private static IEnumerable<Type> SelfAndBaseClasses(Type? type)
         {
             while (type != null)
@@ -402,6 +453,9 @@ namespace RDocs.Dynamic.Helpers
             }
         }
 
+        /// <summary>
+        /// Performs the add interfaces operation.
+        /// </summary>
         private static void AddInterfaces(ICollection<Type> types, Type type)
         {
             if (!types.Contains(type))

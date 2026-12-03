@@ -5,6 +5,9 @@ namespace RDocs.Tests.Dynamic;
 [TestClass]
 public sealed class StringParserTests
 {
+    /// <summary>
+    /// Parses and validates string and unescape valid string returns unescaped value.
+    /// </summary>
     [TestMethod]
     [DataRow("\"RDocs\"", "RDocs")]
     [DataRow("'R'", "R")]
@@ -19,6 +22,9 @@ public sealed class StringParserTests
         Assert.AreEqual(expected, actual);
     }
 
+    /// <summary>
+    /// Parses and validates string and unescape text too short throws expression parse exception.
+    /// </summary>
     [TestMethod]
     [DataRow(null)]
     [DataRow("")]
@@ -31,6 +37,9 @@ public sealed class StringParserTests
         Assert.AreEqual(4, exception.Position);
     }
 
+    /// <summary>
+    /// Parses and validates string and unescape missing opening quote throws expression parse exception.
+    /// </summary>
     [TestMethod]
     public void ParseStringAndUnescape_MissingOpeningQuote_ThrowsExpressionParseException()
     {
@@ -38,6 +47,9 @@ public sealed class StringParserTests
             () => StringParser.ParseStringAndUnescape("text\"", 0));
     }
 
+    /// <summary>
+    /// Parses and validates string and unescape unclosed string throws expression parse exception.
+    /// </summary>
     [TestMethod]
     public void ParseStringAndUnescape_UnclosedString_ThrowsExpressionParseException()
     {
@@ -45,6 +57,9 @@ public sealed class StringParserTests
             () => StringParser.ParseStringAndUnescape("\"text'", 0));
     }
 
+    /// <summary>
+    /// Parses and validates string and unescape invalid escape sequence throws expression parse exception.
+    /// </summary>
     [TestMethod]
     public void ParseStringAndUnescape_InvalidEscapeSequence_ThrowsExpressionParseException()
     {

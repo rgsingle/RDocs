@@ -6,6 +6,9 @@ namespace RDocs.Tests.Dynamic;
 [TestClass]
 public sealed class ExpressionParserTests
 {
+    /// <summary>
+    /// Parses and validates arithmetic expression returns expected result.
+    /// </summary>
     [TestMethod]
     [DataRow("2 + 3 * 4", 14)]
     [DataRow("(2 + 3) * 4", 20)]
@@ -23,6 +26,9 @@ public sealed class ExpressionParserTests
         Assert.AreEqual(expected, actual);
     }
 
+    /// <summary>
+    /// Parses and validates comparison and logical expression returns expected result.
+    /// </summary>
     [TestMethod]
     [DataRow("3 < 5 && 10 >= 10", true)]
     [DataRow("3 > 5 || 2 != 1", true)]
@@ -43,6 +49,9 @@ public sealed class ExpressionParserTests
         Assert.AreEqual(expected, actual);
     }
 
+    /// <summary>
+    /// Parses and validates variable property and method access returns expected result.
+    /// </summary>
     [TestMethod]
     public void Parse_VariablePropertyAndMethodAccess_ReturnsExpectedResult()
     {
@@ -58,6 +67,9 @@ public sealed class ExpressionParserTests
         Assert.AreEqual("RDOCS", uppercase);
     }
 
+    /// <summary>
+    /// Parses and validates array element access returns expected element.
+    /// </summary>
     [TestMethod]
     public void Parse_ArrayElementAccess_ReturnsExpectedElement()
     {
@@ -71,6 +83,9 @@ public sealed class ExpressionParserTests
         Assert.AreEqual(42, actual);
     }
 
+    /// <summary>
+    /// Parses and validates indexer access returns expected value.
+    /// </summary>
     [TestMethod]
     public void Parse_IndexerAccess_ReturnsExpectedValue()
     {
@@ -84,6 +99,9 @@ public sealed class ExpressionParserTests
         Assert.AreEqual(42, actual);
     }
 
+    /// <summary>
+    /// Parses and validates static method invocation returns expected result.
+    /// </summary>
     [TestMethod]
     public void Parse_StaticMethodInvocation_ReturnsExpectedResult()
     {
@@ -92,12 +110,18 @@ public sealed class ExpressionParserTests
         Assert.AreEqual(27, actual);
     }
 
+    /// <summary>
+    /// Performs the constructor null expression throws argument null exception operation.
+    /// </summary>
     [TestMethod]
     public void Constructor_NullExpression_ThrowsArgumentNullException()
     {
         Assert.ThrowsExactly<ArgumentNullException>(() => new ExpressionParser(null!, null));
     }
 
+    /// <summary>
+    /// Parses and validates adjacent string literals returns unquoted concatenated value.
+    /// </summary>
     [TestMethod]
     public void Parse_AdjacentStringLiterals_ReturnsUnquotedConcatenatedValue()
     {
@@ -106,6 +130,9 @@ public sealed class ExpressionParserTests
         Assert.AreEqual("RDocs", actual);
     }
 
+    /// <summary>
+    /// Parses and validates escaped quote in string returns unescaped value.
+    /// </summary>
     [TestMethod]
     public void Parse_EscapedQuoteInString_ReturnsUnescapedValue()
     {
@@ -114,6 +141,9 @@ public sealed class ExpressionParserTests
         Assert.AreEqual("value: \"RDocs\"", actual);
     }
 
+    /// <summary>
+    /// Parses and validates escaped single quote character returns character.
+    /// </summary>
     [TestMethod]
     public void Parse_EscapedSingleQuoteCharacter_ReturnsCharacter()
     {
@@ -122,6 +152,9 @@ public sealed class ExpressionParserTests
         Assert.AreEqual('\'', actual);
     }
 
+    /// <summary>
+    /// Parses and validates string concatenation coerces non string operand.
+    /// </summary>
     [TestMethod]
     public void Parse_StringConcatenation_CoercesNonStringOperand()
     {
@@ -130,6 +163,9 @@ public sealed class ExpressionParserTests
         Assert.AreEqual("RDocs 10", actual);
     }
 
+    /// <summary>
+    /// Parses and validates with requested result type promotes value.
+    /// </summary>
     [TestMethod]
     public void Parse_WithRequestedResultType_PromotesValue()
     {
@@ -138,6 +174,9 @@ public sealed class ExpressionParserTests
         Assert.AreEqual(42L, actual);
     }
 
+    /// <summary>
+    /// Parses and validates null constant promotes to reference type.
+    /// </summary>
     [TestMethod]
     public void Parse_NullConstant_PromotesToReferenceType()
     {
@@ -146,6 +185,9 @@ public sealed class ExpressionParserTests
         Assert.IsNull(actual);
     }
 
+    /// <summary>
+    /// Parses and validates unknown identifier throws expression parse exception.
+    /// </summary>
     [TestMethod]
     public void Parse_UnknownIdentifier_ThrowsExpressionParseException()
     {
@@ -154,6 +196,9 @@ public sealed class ExpressionParserTests
         StringAssert.Contains(exception.Message, "Unknown identifier 'missing'");
     }
 
+    /// <summary>
+    /// Parses and validates invalid operator operands throws expression parse exception.
+    /// </summary>
     [TestMethod]
     [DataRow("1 - \"x\"", "Operator '-' incompatible")]
     [DataRow("true < false", "Operator '<' incompatible")]
@@ -164,6 +209,9 @@ public sealed class ExpressionParserTests
         StringAssert.Contains(exception.Message, message);
     }
 
+    /// <summary>
+    /// Parses and validates null propagation operator throws not supported exception.
+    /// </summary>
     [TestMethod]
     public void Parse_NullPropagationOperator_ThrowsNotSupportedException()
     {
@@ -175,6 +223,9 @@ public sealed class ExpressionParserTests
         Assert.ThrowsExactly<NotSupportedException>(() => Evaluate<object>("value?.ToString()", variables));
     }
 
+    /// <summary>
+    /// Parses and validates trailing input throws expression parse exception.
+    /// </summary>
     [TestMethod]
     public void Parse_TrailingInput_ThrowsExpressionParseException()
     {
