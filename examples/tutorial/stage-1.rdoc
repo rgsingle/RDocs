@@ -1,0 +1,8 @@
+%INCLUDE:
+  - templates/HTMLKit/starter.rdoc
+title: Field guide
+summary: A small documentation site for a sample instrument.
+heading: Welcome
+text: Use this guide to prepare and inspect the instrument.
+---
+{% IMPORT page %}

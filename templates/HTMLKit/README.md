@@ -4,6 +4,9 @@ HTMLKit is an optional set of reusable templates for self-contained HTML
 documents. The parser, template resolver, and renderer support the syntax
 used by these files.
 
+Follow the [step-by-step site tutorial](../../examples/tutorial/README.md)
+to build a multi-page site with the kit.
+
 | Template | Purpose | Variables |
 | --- | --- | --- |
 | `starter.rdoc` | Bundle of the definitions below, including their dependencies | See individual definitions |
