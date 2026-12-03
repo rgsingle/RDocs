@@ -21,7 +21,7 @@ individual component files; duplicate definitions fail. `styles` and
 | `page_start` | `title` | Opens the HTML document and main element, and imports `styles`. |
 | `page_end` | — | Closes the main element and document. |
 | `title_block` | `title`, `summary` | Main heading and introduction. |
-| `section` | `heading`, `text` | Second-level heading and paragraph. |
+| `section` | `heading`, `text`, optional `id` | Second-level heading and paragraph, optionally a fragment target. |
 | `note` | `label`, `text` | Labeled complementary aside. |
 | `code_block` | `label`, `code` | Labeled, escaped preformatted text. |
 | `link` | `href`, `text` | One inline link. |
@@ -56,8 +56,8 @@ text: The first section.
 ```
 
 Includes resolve relative to the file that declares them, not the current
-working directory. If you copy an example into another project, rewrite the
-repository-relative include paths as shown in the [tutorial](tutorial.md).
+working directory. The [tutorial](tutorial.md) shows a project layout that
+keeps the examples' include paths valid without rewriting them.
 The shell pair is intentional: it frames arbitrary authored content because
 the current template language has no content-slot mechanism.
 
@@ -89,18 +89,24 @@ objects with scalar `title` and `href` fields:
 
 ```text
 nav_label: On this page
+section_id: overview
+heading: Overview
+text: Start here.
 nav_links:
   - title: Overview
     href: "#overview"
-  - title: References
-    href: "#references"
 ---
 {% IMPORT navigation WITH nav_label AS label, nav_links AS links %}
+{% IMPORT section WITH heading, text, section_id AS id %}
 ```
 
 Give each navigation landmark a distinct, meaningful label and use descriptive
 link titles. `href` values are trusted and resolve relative to the generated
-HTML, not the source file.
+HTML, not the source file. The section's optional `id` is HTML-escaped; when
+omitted or empty, no `id` attribute is emitted. Choose a unique, nonempty ID
+without whitespace and use the matching fragment in the link. Include `id` in
+the `WITH` list only when the source value is present; explicitly selecting
+a missing value is an error. IDs are not generated or validated.
 
 A table is one import with a caption, at least two column headings, and rows.
 Each row has a scalar `header` and a `cells` sequence containing exactly one

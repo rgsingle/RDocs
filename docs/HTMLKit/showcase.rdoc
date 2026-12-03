@@ -4,14 +4,15 @@ title: HTMLKit components
 summary: A practical reference for composing standalone documentation.
 heading: A clear starting point
 text: Sections give your content a consistent structure.
+section_id: overview
 note_label: Helpful note
 note_text: Templates escape your values while preserving trusted markup.
 code_label: Generate a page
 command: dotnet run --project src/RDocs -- examples/example.rdoc
 nav_label: Component navigation
 nav_links:
-  - title: Explore lists
-    href: "#lists"
+  - title: Overview
+    href: "#overview"
 items:
   - Choose your components
   - Generate and share your page
@@ -27,7 +28,7 @@ rows:
 {% IMPORT page_start WITH title %}
 {% IMPORT title_block WITH title, summary %}
 {% IMPORT navigation WITH nav_label AS label, nav_links AS links %}
-{% IMPORT section WITH heading, text %}
+{% IMPORT section WITH heading, text, section_id AS id %}
 {% IMPORT note WITH note_label AS label, note_text AS text %}
 {% IMPORT code_block WITH code_label AS label, command AS code %}
 <section id="lists">

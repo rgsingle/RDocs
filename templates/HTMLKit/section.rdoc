@@ -1,5 +1,5 @@
 ---
-{% DEFINE section %}<section class="rdoc-section">
+{% DEFINE section %}<section class="rdoc-section"{% IF id %} id="{{ id }}"{% ENDIF %}>
       <h2>{{ heading }}</h2>
       <p>{{ text }}</p>
     </section>{% ENDDEFINE %}

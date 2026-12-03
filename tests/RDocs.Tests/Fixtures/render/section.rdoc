@@ -1,0 +1,8 @@
+%INCLUDE:
+  - ../templates/HTMLKit/section.rdoc
+heading: Example
+text: Section text
+section_id: "a&<b>"
+---
+{% IMPORT section WITH heading, text %}
+{% IMPORT section WITH heading, text, section_id AS id %}

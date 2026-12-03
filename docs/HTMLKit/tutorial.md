@@ -1,55 +1,39 @@
 # Build a site with HTMLKit
 
 This walkthrough creates a two-page, offline field guide. Each `stage-N.rdoc`
-is a complete source file you can copy and run. The screenshots are of pages
-generated from these sources. Commands below use PowerShell from the
-repository root.
+is a complete source file you can place in your project and run. The
+screenshots are of pages generated from these sources.
 
 ## Set up a project
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-to publish the generator. A framework-dependent build requires the matching
-.NET runtime on the machine that runs it. See
-[distribution](../distribution.md).
+Obtain the published RDocs files as described in [distribution](../distribution.md)
+and install the corresponding .NET runtime. Place them and the checked-in
+tutorial sources in a project folder with this layout:
 
-Publish RDocs and copy the kit into a new project directory:
-
-```powershell
-dotnet publish src\RDocs\RDocs.csproj --property:PublishProfile=FrameworkDependent --framework net10.0
-$rdocs = (Resolve-Path src\RDocs\bin\Release\net10.0\publish\RDocs.dll).Path
-$kit = (Resolve-Path src\RDocs\bin\Release\net10.0\publish\templates\HTMLKit).Path
-$work = Join-Path (Get-Location) "field-guide-project"
-if (Test-Path $work) { throw "Choose a new, empty project path." }
-New-Item -ItemType Directory -Path (Join-Path $work "templates") -Force | Out-Null
-Copy-Item -Recurse $kit (Join-Path $work "templates\HTMLKit")
+```text
+field-guide-project/
+  RDocs.dll and the other published application files
+  templates/HTMLKit/    (all published kit .rdoc files)
+  docs/HTMLKit/
+    stage-1.rdoc
+    stage-2.rdoc
+    stage-3.rdoc
+    stage-4.rdoc
+    guide.rdoc
+    site.yaml
 ```
 
-The checked-in examples use `../../templates/HTMLKit/...` because their actual
-location is `docs/HTMLKit`. Once copied beside a project's
-`templates/HTMLKit` folder, they must instead use `templates/HTMLKit/...`.
-Copying and rewriting the sources as a single explicit step:
-
-```powershell
-foreach ($name in @("stage-1.rdoc", "stage-2.rdoc", "stage-3.rdoc", "stage-4.rdoc", "guide.rdoc")) {
-  $path = Join-Path $work $name
-  $source = [IO.File]::ReadAllText((Join-Path "docs\HTMLKit" $name))
-  $source = $source.Replace("../../templates/HTMLKit/", "templates/HTMLKit/")
-  [IO.File]::WriteAllText($path, $source, [Text.UTF8Encoding]::new($false))
-}
-Copy-Item docs\HTMLKit\site.yaml (Join-Path $work "site.yaml")
-```
-
-The replacement updates the starter include in every page and the explicit
-optional `procedure.rdoc` include in `guide.rdoc`. Includes resolve relative to
-each `.rdoc` file, not to the current directory. The generated HTML is
-self-contained and can be opened offline.
+The examples' `../../templates/HTMLKit/...` includes work unchanged in this
+layout, including the optional `procedure.rdoc` in `guide.rdoc`. Includes
+resolve relative to each `.rdoc` file. Run the following commands from
+`field-guide-project`; generated HTML is self-contained and works offline.
 
 ## 1. Start with one composable page
 
 Generate [stage 1](stage-1.rdoc):
 
-```powershell
-dotnet $rdocs (Join-Path $work "stage-1.rdoc")
+```shell
+dotnet RDocs.dll docs/HTMLKit/stage-1.rdoc
 ```
 
 The page uses `page_start`, `title_block`, `section`, and `page_end`. The
@@ -63,8 +47,8 @@ special one-page `page` component.
 The next version adds a labeled [note](README.md#core-templates) and an escaped
 code block:
 
-```powershell
-dotnet $rdocs (Join-Path $work "stage-2.rdoc")
+```shell
+dotnet RDocs.dll docs/HTMLKit/stage-2.rdoc
 ```
 
 Every component gets one import, with `WITH` selecting the header values and
@@ -77,11 +61,12 @@ Every component gets one import, with `WITH` selecting the header values and
 Stage 3 uses a single `navigation` import, one complete import per list, and a
 single `table` import:
 
-```powershell
-dotnet $rdocs (Join-Path $work "stage-3.rdoc")
+```shell
+dotnet RDocs.dll docs/HTMLKit/stage-3.rdoc
 ```
 
-List items, navigation links, table columns, and table rows are sequences in
+The Overview link points to the stock section's explicit `section_id`. List
+items, navigation links, table columns, and table rows are sequences in
 the header. Each table row contains a row-header value and a `cells` sequence
 whose length is one fewer than `columns`. See the [component reference](README.md#lists-navigation-and-tables)
 for the exact schemas and limitations.
@@ -92,13 +77,13 @@ for the exact schemas and limitations.
 
 The final home page and the inspection guide share a hierarchical sidebar.
 `site.yaml` maps `stage-4.rdoc` to `index.html` and `guide.rdoc` to
-`guide.html`. Build both pages from the copied project:
+`guide.html`. Build both pages:
 
-```powershell
-dotnet $rdocs build (Join-Path $work "site.yaml")
+```shell
+dotnet RDocs.dll build docs/HTMLKit/site.yaml
 ```
 
-Open `index.html` in `$work`. The sidebar links to both pages and expands
+Open `docs/HTMLKit/index.html`. The sidebar links to both pages and expands
 subpage groups with keyboard-operable native disclosure controls. Links are
 relative to the generated HTML output, and both outputs share the same
 directory in this manifest. The layout uses CSS `:has()` and requires a

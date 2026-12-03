@@ -4,12 +4,15 @@ title: Field guide
 summary: A small documentation site for a sample instrument.
 heading: Welcome
 text: Use this guide to prepare and inspect the instrument.
+section_id: overview
 note_label: Before you begin
 note_text: This example is illustrative, not an operating procedure.
 code_label: Sample command
 command: instrument status
 nav_label: On this page
 nav_links:
+  - title: Overview
+    href: "#overview"
   - title: References
     href: "#references"
 checklist:
@@ -36,7 +39,7 @@ status_rows:
 {% IMPORT page_start WITH title %}
 {% IMPORT title_block WITH title, summary %}
 {% IMPORT navigation WITH nav_label AS label, nav_links AS links %}
-{% IMPORT section WITH heading, text %}
+{% IMPORT section WITH heading, text, section_id AS id %}
 {% IMPORT note WITH note_label AS label, note_text AS text %}
 {% IMPORT code_block WITH code_label AS label, command AS code %}
 <section id="references"><h2>References</h2>
