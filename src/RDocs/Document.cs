@@ -1,7 +1,11 @@
 namespace RDocs;
 
 /// <summary>A metadata value, preserving whether it was a scalar or sequence.</summary>
-public sealed record MetadataValue(bool IsSequence, IReadOnlyList<string> Values);
+public sealed record MetadataValue(bool IsSequence, IReadOnlyList<string> Values)
+{
+    /// <summary>Object items when the value is a sequence of mappings.</summary>
+    public IReadOnlyList<IReadOnlyDictionary<string, string>>? Objects { get; init; }
+}
 
 /// <summary>A one-based source line and column.</summary>
 public sealed record SourceLocation(int Line, int Column);

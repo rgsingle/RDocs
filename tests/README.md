@@ -9,3 +9,12 @@ Run tests for all targets with `dotnet test RDocs.sln`; the .NET 6, 8, and 10
 runtimes must be installed. To run one target, add `--framework net6.0`,
 `--framework net8.0`, or `--framework net10.0`. The test project has NuGet dependencies;
 the application does not.
+
+# Browser interaction checks
+
+Run `python tests/browser/procedure_test.py` from the repository root with
+Python, `websocket-client`, Microsoft Edge and the .NET SDK installed. Set
+`EDGE_PATH` if Edge is installed elsewhere. The script generates the checked-in
+procedure example and drives the real offline page in headless Edge, including
+input, file, invalid-pattern, timeout and read-error paths. Files in
+`tests/browser` are checked-in upload fixtures.

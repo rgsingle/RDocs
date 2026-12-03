@@ -1,0 +1,16 @@
+%INCLUDE:
+  - ../templates/HTMLKit/procedure.rdoc
+procedure_title: "Fixture <procedure>"
+steps:
+  - type: input
+    text: "<script>alert(1)</script>"
+    pattern: ^OK$
+  - type: file
+    text: Select report
+    pattern: ^DONE$
+  - type: check
+    text: Acknowledge
+  - type: text
+    text: Finish
+---
+{% IMPORT procedure WITH procedure_title, steps %}

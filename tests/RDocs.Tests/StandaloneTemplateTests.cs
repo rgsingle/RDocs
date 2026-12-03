@@ -11,6 +11,21 @@ public sealed class StandaloneTemplateTests
     private readonly TemplateRenderer _templateRenderer = new();
     private readonly DocumentGenerator _documentGenerator = new();
 
+    /// <summary>Renders the standalone procedure with escaped object fields in order.</summary>
+    [TestMethod]
+    public void ProcedureRendersObjectStepsSafely()
+    {
+        string path = FixturePaths.Get("render", "procedure.rdoc");
+        Document document = _documentReader.Read(path);
+        string html = _templateRenderer.Render(document, _templateResolver.Resolve(path, document));
+        StringAssert.Contains(html, "Fixture &lt;procedure&gt;");
+        StringAssert.Contains(html, "&lt;script&gt;alert(1)&lt;/script&gt;");
+        StringAssert.Contains(html, "data-type=\"input\" data-pattern=\"^OK$\"");
+        StringAssert.Contains(html, "data-type=\"file\" data-pattern=\"^DONE$\"");
+        Assert.IsTrue(html.IndexOf("data-type=\"check\"", StringComparison.Ordinal) <
+            html.IndexOf("data-type=\"text\"", StringComparison.Ordinal));
+    }
+
     /// <summary>Includes an HTML definition alongside an RDocs definition with no metadata.</summary>
     [TestMethod]
     public void AuthoringExampleCombinesTemplateFormats()

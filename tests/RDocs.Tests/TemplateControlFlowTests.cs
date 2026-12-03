@@ -6,6 +6,17 @@ namespace RDocs.Tests;
 [TestClass]
 public sealed class TemplateControlFlowTests
 {
+    /// <summary>Renders ordered object fields with normal escaping and optional fields.</summary>
+    [TestMethod]
+    public void RenderObjectSequence()
+    {
+        string path = FixturePaths.Get("render", "object-sequence.rdoc");
+        Document document = new DocumentReader().Read(path);
+        string actual = new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document));
+        Assert.AreEqual(File.ReadAllText(FixturePaths.Get("render", "object-sequence.expected.txt")).Replace("\r\n", "\n"),
+            actual.Replace("\r\n", "\n"));
+    }
+
     /// <summary>Lexes delimiters and tracks locations independently of directive parsing.</summary>
     [TestMethod]
     public void LexerProducesLocatedLexemes()

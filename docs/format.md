@@ -110,11 +110,11 @@ Only the selected branch is evaluated.
 `FOR` takes literal 32-bit decimal bounds (optionally prefixed with `-`) and counts upwards from
 the first bound, inclusive, to the second, exclusive. If the first bound is
 greater than or equal to the second, the loop is empty. `FOREACH` requires a
-sequence variable, visits its string items in order, and does nothing for an
+sequence variable, visits its items in order, and does nothing for an
 empty sequence. Missing or scalar sources are errors. Headers cannot currently
 declare empty sequences, but callers of the rendering API can supply them.
 
-Each iteration binds a scalar variable in a fresh local scope; it shadows an
+Each iteration binds its item in a fresh local scope; it shadows an
 existing variable of the same name without changing the enclosing scope.
 Nested loops and imports see that binding, and `WITH` still restricts imported
 context. Values are escaped during interpolation as usual. Syntax is checked
@@ -124,13 +124,18 @@ source location. Template blocks may nest at most 128 levels, and a render
 may execute at most 100,000 loop iterations in total, including nested loops
 and imports. Literal markup and included files remain trusted input.
 
+Sequences may instead contain flat objects with scalar fields. In an object
+loop, use `{{ item.field }}` or `{% IF item.field %}`; missing fields are false
+in conditions and errors when interpolated. Object fields cannot be passed
+individually with `WITH`; the bound item can be passed under an alias.
+
 ## YAML subset
 
 The parser uses only the .NET base class library and does not support full
 YAML. The supported subset is:
 
-- A top-level mapping whose values are scalar strings or simple block
-  sequences of scalar strings. `title` is a scalar string.
+- A top-level mapping whose values are scalar strings or block sequences of
+  scalar strings or flat objects. `title` is a scalar string.
 - Block sequence items on their own lines, indented by two spaces and
   introduced by `-` and one space.
 - Simple unquoted keys and values, or double-quoted string values without
@@ -140,7 +145,21 @@ YAML. The supported subset is:
 - Blank lines and lines beginning with `#` as comments.
 - A `---` line terminating the RDocs header.
 
-Nested mappings, nested or flow sequences, multiline scalars, tags, anchors,
+An object sequence uses `  - key: value` for its first field and
+`    key: value` for subsequent fields. Keys and values use the same rules as
+top-level scalar entries. Fields must be unique; scalar and object items cannot
+be mixed in one sequence. For example:
+
+```yaml
+steps:
+  - type: input
+    text: Enter status
+    pattern: ^READY$
+  - type: text
+    text: Continue
+```
+
+Other nested mappings, nested or flow sequences, multiline scalars, tags, anchors,
 aliases, implicit typing, and other YAML features are outside this initial subset.
 Metadata keys match `[A-Za-z_][A-Za-z0-9_-]*` and must be unique. Header
 sequences must contain at least one item; an empty scalar must be quoted.

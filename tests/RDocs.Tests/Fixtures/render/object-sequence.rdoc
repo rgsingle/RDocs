@@ -1,0 +1,8 @@
+steps:
+  - type: input
+    text: "<measure>"
+    pattern: ^OK$
+  - type: text
+    text: Done
+---
+{% IF steps %}{% FOREACH step IN steps %}{{ step.type }}:{{ step.text }}{% IF step.pattern %}:{{ step.pattern }}{% ENDIF %}|{% ENDFOREACH %}{% ENDIF %}

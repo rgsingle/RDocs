@@ -1,0 +1,21 @@
+%INCLUDE:
+  - starter.rdoc
+title: Example procedure
+summary: An illustrative local checklist.
+procedure_title: Inspect the instrument
+steps:
+  - type: text
+    text: Read the instrument instructions before starting.
+  - type: check
+    text: Record that the setup has been inspected.
+  - type: input
+    text: Enter the displayed status.
+    pattern: ^READY$
+  - type: file
+    text: Select a UTF-8 report containing the expected status.
+    pattern: ^STATUS=READY[\r\n]*$
+---
+{% IMPORT page_start WITH title %}
+{% IMPORT title_block WITH title, summary %}
+{% IMPORT procedure WITH procedure_title, steps %}
+{% IMPORT page_end %}

@@ -22,6 +22,7 @@ public sealed class TemplateParser
         @"\A(?<source>[^\s{},%]+)(?:\s+AS\s+(?<alias>[^\s{},%]+))?\z",
         RegexOptions.CultureInvariant);
     internal static readonly Regex VariablePattern = new(@"\A[A-Za-z_][A-Za-z0-9_-]*\z", RegexOptions.CultureInvariant);
+    private static readonly Regex ReferencePattern = new(@"\A[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*)?\z", RegexOptions.CultureInvariant);
     private static readonly Regex LoopPattern = new(
         @"\A(?<variable>[A-Za-z_][A-Za-z0-9_-]*)\s+IN\s+(?<source>\S+)\z",
         RegexOptions.CultureInvariant);
@@ -45,7 +46,7 @@ public sealed class TemplateParser
             }
             if (lexeme.Kind == TemplateLexemeKind.Variable)
             {
-                if (!VariablePattern.IsMatch(lexeme.Value)) throw Error(sourcePath, lexeme.Location, "Invalid interpolation.");
+                if (!ReferencePattern.IsMatch(lexeme.Value)) throw Error(sourcePath, lexeme.Location, "Invalid interpolation.");
                 tokens.Add(new TemplateToken(TemplateTokenKind.Variable, lexeme.Value, null, lexeme.Location));
                 continue;
             }
@@ -93,7 +94,7 @@ public sealed class TemplateParser
         };
         if (kind is TemplateTokenKind.If or TemplateTokenKind.ElseIf)
         {
-            if (!VariablePattern.IsMatch(operand))
+            if (!ReferencePattern.IsMatch(operand))
                 throw Error(path, lexeme.Location, "A condition must be a variable name.");
         }
         else if (kind is TemplateTokenKind.For or TemplateTokenKind.Foreach)

@@ -6,6 +6,28 @@ namespace RDocs.Tests;
 [TestClass]
 public sealed class YamlParserTests
 {
+    /// <summary>Rejects duplicate fields and mixed scalar/object sequences.</summary>
+    [TestMethod]
+    [DataRow("object-duplicate.rdoc", "duplicate object field")]
+    [DataRow("object-mixed.rdoc", "cannot mix")]
+    public void RejectsInvalidObjectSequences(string fixture, string message)
+    {
+        string path = FixturePaths.Get("headers", fixture);
+        var error = Assert.ThrowsExactly<RDocsFormatException>(() => new DocumentReader().Read(path));
+        StringAssert.Contains(error.Message, message);
+        Assert.AreEqual(path, error.SourcePath);
+    }
+
+    /// <summary>Preserves scalar sequence items ending in a colon.</summary>
+    [TestMethod]
+    public void ScalarItemEndingInColonRemainsScalar()
+    {
+        string path = FixturePaths.Get("headers", "scalar-colon.rdoc");
+        Document document = new DocumentReader().Read(path);
+        Assert.AreEqual("ready:", document.Metadata["items"].Values[0]);
+        Assert.IsNull(document.Metadata["items"].Objects);
+    }
+
     /// <summary>Parses checked-in document text without reading it itself.</summary>
     [TestMethod]
     public void ParsesDocumentHeaderAndPreservesBody()

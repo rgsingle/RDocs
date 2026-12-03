@@ -1,0 +1,127 @@
+---
+{% DEFINE procedure %}<style>
+  .rdoc-procedure { margin: 1.75rem 0; }
+  .rdoc-procedure-step { padding: .5rem 0; }
+  .rdoc-procedure-control input:not([type="checkbox"]) { max-width: 100%; }
+  .rdoc-procedure-result { font-weight: 600; }
+</style>
+<section class="rdoc-procedure" aria-label="{{ procedure_title }}">
+  <h2>{{ procedure_title }}</h2>
+  <p>Verification results are local checks, not proof of safety or authorization.</p>
+  <ol>
+{% FOREACH step IN steps %}    <li class="rdoc-procedure-step" data-type="{{ step.type }}"{% IF step.pattern %} data-pattern="{{ step.pattern }}"{% ENDIF %}>
+      <p>{{ step.text }}</p>
+      <div class="rdoc-procedure-control"></div>
+      <p class="rdoc-procedure-result" role="status" aria-live="polite"></p>
+    </li>
+{% ENDFOREACH %}  </ol>
+  <noscript>JavaScript is required for verification steps.</noscript>
+</section>
+<script>
+(() => {
+  const script = document.currentScript;
+  const procedure = script.previousElementSibling;
+  const maxBytes = 1048576;
+  const workerSource = `
+    self.onmessage = event => {
+      try {
+        const expression = new RegExp(event.data.pattern);
+        self.postMessage({ matched: expression.test(event.data.text) });
+      } catch (error) {
+        self.postMessage({ error: "Invalid regular expression: " + error.message });
+      }
+    };
+  `;
+  const workerUrl = URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
+  for (const step of procedure.querySelectorAll(".rdoc-procedure-step")) {
+    const type = step.dataset.type;
+    const control = step.querySelector(".rdoc-procedure-control");
+    const result = step.querySelector(".rdoc-procedure-result");
+    const show = message => { result.textContent = message; };
+    if (type === "text") continue;
+    if (type === "check") {
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      label.append(input, document.createTextNode(" Mark this step completed"));
+      control.append(label);
+      input.addEventListener("change", () => show(input.checked ? "Marked complete (not verified)." : "Not marked complete."));
+      continue;
+    }
+    if (type !== "input" && type !== "file") {
+      show("Error: unknown step type.");
+      continue;
+    }
+    const label = document.createElement("label");
+    label.textContent = type === "file" ? "Select a UTF-8 text file: " : "Enter a value: ";
+    const input = document.createElement("input");
+    input.type = type === "file" ? "file" : "text";
+    if (type === "file") input.accept = ".txt,text/plain";
+    label.append(input);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Verify";
+    control.append(label, document.createTextNode(" "), button);
+    let activeWorker = null;
+    let timeout = null;
+    let generation = 0;
+    const cancel = () => {
+      generation++;
+      if (activeWorker) activeWorker.terminate();
+      activeWorker = null;
+      clearTimeout(timeout);
+    };
+    input.addEventListener("input", () => { cancel(); show("Not verified."); });
+    button.addEventListener("click", async () => {
+      cancel();
+      const current = generation;
+      if (!step.hasAttribute("data-pattern") || !step.dataset.pattern) {
+        show("Error: acceptance pattern is required.");
+        return;
+      }
+      let text;
+      if (type === "file") {
+        const file = input.files[0];
+        if (!file) { show("Error: select a file."); return; }
+        if (file.size > maxBytes) { show("Error: file exceeds 1 MiB."); return; }
+        try {
+          text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+        } catch (error) {
+          if (current === generation) show("Error: file could not be read as UTF-8.");
+          return;
+        }
+        if (current !== generation) return;
+      } else {
+        text = input.value;
+        if (new TextEncoder().encode(text).length > maxBytes) {
+          show("Error: input exceeds 1 MiB.");
+          return;
+        }
+      }
+      show("Checking...");
+      try {
+        activeWorker = new Worker(workerUrl);
+        activeWorker.onmessage = event => {
+          if (current !== generation) return;
+          cancel();
+          show(event.data.error ? "Error: " + event.data.error : event.data.matched ? "Pass: pattern matched." : "Fail: pattern did not match.");
+        };
+        activeWorker.onerror = () => {
+          if (current !== generation) return;
+          cancel();
+          show("Error: verification could not run.");
+        };
+        timeout = setTimeout(() => {
+          if (current !== generation) return;
+          cancel();
+          show("Error: verification timed out.");
+        }, 1000);
+        activeWorker.postMessage({ pattern: step.dataset.pattern, text });
+      } catch (error) {
+        cancel();
+        show("Error: verification could not run.");
+      }
+    });
+  }
+})();
+</script>{% ENDDEFINE %}

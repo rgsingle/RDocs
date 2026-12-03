@@ -14,6 +14,7 @@ used by these files.
 | `title_block.rdoc` | Page heading and introductory text | `title`, `summary` |
 | `section.rdoc` | Text section with a second-level heading | `heading`, `text` |
 | `note.rdoc` | Labeled, complementary note | `label`, `text` |
+| `procedure.rdoc` | Ordered instructions, acknowledgment and local verification | `procedure_title`, `steps` |
 | `code_block.rdoc` | Labeled, preformatted text or code | `label`, `code` |
 | `link.rdoc` | `link` inline link | `href`, `text` |
 | `list.rdoc` | List wrappers, `list_item`, `unordered_list`, and `rating_scale` | `list_item`: `text`; `unordered_list`: `items`; `rating_scale`: `label` |
@@ -210,6 +211,52 @@ multiple sections.
 ```
 
 ![Labeled note](screenshots/note.png)
+
+### Engineering procedure
+
+`procedure` takes `procedure_title` and a nonempty `steps` array of flat
+objects. Every object needs `type` and `text`. Types are `text` (instruction),
+`check` (a user-marked acknowledgment, not a verification), `input` (entered
+text), and `file` (a locally selected UTF-8 text file). The latter two require
+a nonempty `pattern` using JavaScript regular expression syntax. Matching uses
+`RegExp.test`, so use `^` and `$` when the entire value must match. Unknown
+types, missing or invalid patterns, failed reads, invalid UTF-8, and inputs
+over 1 MiB are reported as errors. Verification times out after one second.
+
+The [complete example](procedure-example.rdoc) can be generated with
+`dotnet run --project src/RDocs --framework net10.0 -- templates/HTMLKit/procedure-example.rdoc -o procedure.html`.
+It works offline; files and values stay in the browser, and results are not
+stored. JavaScript and browser Web Workers are required. Patterns are trusted
+author input and may be computationally expensive; the timeout is a mitigation,
+not a guarantee. A regex match checks only the entered text, not the accuracy
+of a measurement, the authenticity of a file, or engineering/personnel safety.
+Use appropriate independent procedures and review acceptance criteria.
+
+```text
+%INCLUDE:
+  - templates/HTMLKit/starter.rdoc
+title: Example procedure
+summary: An illustrative local checklist.
+procedure_title: Inspect the instrument
+steps:
+  - type: text
+    text: Read the instrument instructions before starting.
+  - type: check
+    text: Record that the setup has been inspected.
+  - type: input
+    text: Enter the displayed status.
+    pattern: ^READY$
+  - type: file
+    text: Select a UTF-8 report containing the expected status.
+    pattern: ^STATUS=READY[\r\n]*$
+---
+{% IMPORT page_start WITH title %}
+{% IMPORT title_block WITH title, summary %}
+{% IMPORT procedure WITH procedure_title, steps %}
+{% IMPORT page_end %}
+```
+
+![Example procedure rendered in HTMLKit](screenshots/procedure.png)
 
 ### Code block
 

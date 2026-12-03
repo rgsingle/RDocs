@@ -20,6 +20,8 @@ public sealed class YamlParser
         string? pendingKey = null;
         int pendingLine = 0;
         var pendingValues = new List<string>();
+        var pendingObjects = new List<IReadOnlyDictionary<string, string>>();
+        Dictionary<string, string>? currentObject = null;
         bool includeSeen = false;
         int position = 0;
         int lineNumber = 0;
@@ -28,14 +30,19 @@ public sealed class YamlParser
         void CompleteSequence()
         {
             if (pendingKey is null) return;
-            if (pendingValues.Count == 0)
+            if (pendingValues.Count == 0 && pendingObjects.Count == 0)
                 throw Error(pendingLine, $"'{pendingKey}' requires at least one sequence item", sourcePath);
             if (pendingKey == "%INCLUDE")
                 includes.AddRange(pendingValues);
             else
-                metadata.Add(pendingKey, new MetadataValue(true, pendingValues.ToArray()));
+                metadata.Add(pendingKey, new MetadataValue(true, pendingValues.ToArray())
+                {
+                    Objects = pendingObjects.Count == 0 ? null : pendingObjects.ToArray()
+                });
             pendingKey = null;
             pendingValues.Clear();
+            pendingObjects.Clear();
+            currentObject = null;
         }
 
         while (position < text.Length)
@@ -61,12 +68,32 @@ public sealed class YamlParser
                 leading++;
             }
             if (line[leading] == '#') continue;
+            if (line.StartsWith("    ", StringComparison.Ordinal) && currentObject is not null)
+            {
+                AddObjectField(currentObject, line[4..], lineNumber, sourcePath, 5);
+                continue;
+            }
             if (line.StartsWith("  - ", StringComparison.Ordinal))
             {
                 if (pendingKey is null) throw Error(lineNumber, "unexpected sequence item", sourcePath);
                 if (line.Length > 4 && char.IsWhiteSpace(line[4]))
                     throw Error(lineNumber, "expected exactly one space after '-'", sourcePath, 5);
-                string item = ParseScalar(line[4..], lineNumber, sourcePath, 5);
+                string itemText = line[4..];
+                int itemColon = itemText.IndexOf(':');
+                if (itemColon > 0 && KeyPattern.IsMatch(itemText[..itemColon]) &&
+                    itemColon + 2 < itemText.Length && itemText[itemColon + 1] == ' ' &&
+                    !char.IsWhiteSpace(itemText[itemColon + 2]))
+                {
+                    if (pendingKey == "%INCLUDE" || pendingValues.Count != 0)
+                        throw Error(lineNumber, "cannot mix scalar and object sequence items", sourcePath);
+                    currentObject = new Dictionary<string, string>(StringComparer.Ordinal);
+                    AddObjectField(currentObject, itemText, lineNumber, sourcePath, 5);
+                    pendingObjects.Add(currentObject);
+                    continue;
+                }
+                if (pendingObjects.Count != 0)
+                    throw Error(lineNumber, "cannot mix scalar and object sequence items", sourcePath);
+                string item = ParseScalar(itemText, lineNumber, sourcePath, 5);
                 if (pendingKey == "%INCLUDE" && item.Length == 0)
                     throw Error(lineNumber, "include path cannot be empty", sourcePath, 5);
                 if (pendingKey == "%INCLUDE")
@@ -109,6 +136,19 @@ public sealed class YamlParser
             }
         }
         throw Error(Math.Max(lineNumber, 1), "missing required --- header separator", sourcePath);
+    }
+
+    /// <summary>Parses one scalar field of a sequence item mapping.</summary>
+    private void AddObjectField(Dictionary<string, string> fields, string text, int line, string? path, int column)
+    {
+        int colon = text.IndexOf(':');
+        if (colon < 1 || !KeyPattern.IsMatch(text[..colon]) || colon + 2 > text.Length ||
+            text[colon + 1] != ' ' || (colon + 2 < text.Length && char.IsWhiteSpace(text[colon + 2])))
+            throw Error(line, "expected an object field with a scalar value", path, column);
+        string key = text[..colon];
+        string value = ParseScalar(text[(colon + 2)..], line, path, column + colon + 2);
+        if (!fields.TryAdd(key, value))
+            throw Error(line, $"duplicate object field '{key}'", path, column);
     }
 
     /// <summary>Validates and decodes a scalar in the supported YAML subset.</summary>
