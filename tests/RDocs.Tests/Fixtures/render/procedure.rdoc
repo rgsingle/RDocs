@@ -5,9 +5,11 @@ steps:
   - type: input
     text: "<script>alert(1)</script>"
     pattern: ^OK$
+    fail-pattern: ^ERROR$
   - type: file
     text: Select report
     pattern: ^DONE$
+    fail-pattern: ""
   - type: check
     text: Acknowledge
   - type: text

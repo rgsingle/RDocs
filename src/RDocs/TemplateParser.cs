@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace RDocs;
 
 /// <summary>Identifies the supported template token types.</summary>
-public enum TemplateTokenKind { Text, Variable, Import, If, ElseIf, Else, EndIf, For, EndFor, Foreach, EndForeach }
+public enum TemplateTokenKind { Text, Variable, Import, If, ElseIf, Else, EndIf, For, EndFor, Foreach, EndForeach, IfDefined }
 
 /// <summary>Maps a caller variable to a name in an imported template.</summary>
 public sealed record ImportArgument(string Source, string Alias);
@@ -86,13 +86,13 @@ public sealed class TemplateParser
         string operand = parts.Length == 2 ? parts[1].Trim() : "";
         TemplateTokenKind kind = command switch
         {
-            "IF" => TemplateTokenKind.If, "ELSEIF" => TemplateTokenKind.ElseIf,
+            "IF" => TemplateTokenKind.If, "IFDEFINED" => TemplateTokenKind.IfDefined, "ELSEIF" => TemplateTokenKind.ElseIf,
             "ELSE" => TemplateTokenKind.Else, "ENDIF" => TemplateTokenKind.EndIf,
             "FOR" => TemplateTokenKind.For, "ENDFOR" => TemplateTokenKind.EndFor,
             "FOREACH" => TemplateTokenKind.Foreach, "ENDFOREACH" => TemplateTokenKind.EndForeach,
             _ => throw Error(path, lexeme.Location, "Invalid or unsupported template directive.")
         };
-        if (kind is TemplateTokenKind.If or TemplateTokenKind.ElseIf)
+        if (kind is TemplateTokenKind.If or TemplateTokenKind.IfDefined or TemplateTokenKind.ElseIf)
         {
             if (!ReferencePattern.IsMatch(operand))
                 throw Error(path, lexeme.Location, "A condition must be a variable name.");

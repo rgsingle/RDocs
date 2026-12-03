@@ -167,6 +167,18 @@ def main():
                 button.click(); await wait(inputStep, 'timed out');
                 next.click(); assert(!inputStep.hidden, 'timeout blocks progression');
                 inputStep.dataset.pattern = '^READY$'; input.value = 'READY';
+                inputStep.dataset.failPattern = 'READY'; button.click(); await wait(inputStep, 'fail-pattern matched');
+                next.click(); assert(!inputStep.hidden, 'failure pattern overrides acceptance');
+                inputStep.dataset.failPattern = '['; input.value = 'NO'; button.click();
+                await wait(inputStep, 'Invalid fail-pattern');
+                next.click(); assert(!inputStep.hidden, 'invalid failure pattern blocks progression even on mismatch');
+                inputStep.dataset.failPattern = ''; button.click(); await wait(inputStep, 'fail-pattern cannot be empty');
+                inputStep.dataset.failPattern = '(a+)+$'; input.value = 'a'.repeat(30000) + '!';
+                button.click(); await wait(inputStep, 'timed out');
+                next.click(); assert(!inputStep.hidden, 'failure pattern timeout blocks progression');
+                delete inputStep.dataset.failPattern; input.value = 'READY'; button.click(); await wait(inputStep, 'Pass:');
+                inputStep.dataset.failPattern = 'FAULT';
+                inputStep.dataset.pattern = '^READY$'; input.value = 'READY';
                 input.dispatchEvent(new Event('input')); button.click(); await wait(inputStep, 'Pass:');
                 next.click(); assert(inputStep.hidden && !fileStep.hidden, 'verified input advances');
                 fileStep.querySelector('button').click(); await wait(fileStep, 'select a file');
@@ -180,10 +192,10 @@ def main():
                 const step = document.querySelectorAll('.rdoc-procedure-step')[3];
                 step.querySelector('.rdoc-procedure-control button').click();
                 for (let i = 0; i < 100; i++) {
-                  if (step.querySelector('[role=status]').textContent.includes('Fail:')) break;
+                  if (step.querySelector('[role=status]').textContent.includes('fail-pattern matched')) break;
                   await new Promise(resolve => setTimeout(resolve, 50));
                 }
-                if (!step.textContent.includes('Fail:')) throw new Error('File mismatch not detected');
+                if (!step.textContent.includes('fail-pattern matched')) throw new Error('File failure pattern not detected');
                 step.querySelector('.rdoc-procedure-next').click();
                 if (step.hidden) throw new Error('File mismatch advanced');
             """)
@@ -224,6 +236,23 @@ def main():
                   await new Promise(resolve => setTimeout(resolve, 50));
                 }
                 if (!step.textContent.includes('Pass:')) throw new Error('Matching file did not pass');
+                step.dataset.failPattern = 'READY';
+                step.querySelector('.rdoc-procedure-control button').click();
+                for (let i = 0; i < 100; i++) {
+                  if (step.querySelector('[role=status]').textContent.includes('fail-pattern matched')) break;
+                  await new Promise(resolve => setTimeout(resolve, 50));
+                }
+                if (!step.textContent.includes('fail-pattern matched')) throw new Error('Failure pattern did not override file acceptance');
+                step.querySelector('.rdoc-procedure-next').click();
+                if (step.hidden) throw new Error('File failure pattern advanced');
+                step.dataset.failPattern = '[';
+                step.querySelector('.rdoc-procedure-control button').click();
+                for (let i = 0; i < 100; i++) {
+                  if (step.querySelector('[role=status]').textContent.includes('Invalid fail-pattern')) break;
+                  await new Promise(resolve => setTimeout(resolve, 50));
+                }
+                if (!step.textContent.includes('Invalid fail-pattern')) throw new Error('Invalid file failure pattern was accepted');
+                step.dataset.failPattern = 'FAULT';
             """)
             call("DOM.setFileInputFiles", {"nodeId": file_node, "files": [str(ROOT / "tests" / "browser" / "not-ready.txt")]})
             run("""

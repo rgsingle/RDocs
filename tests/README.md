@@ -18,5 +18,5 @@ Python, `websocket-client`, Microsoft Edge and the .NET SDK installed. Set
 procedure example and drives the real offline page in headless Edge, including
 button sizing, hover, focus and contrast, keyboard progression, verification
 gates, final completion, input, file,
-invalid-pattern, timeout and read-error paths. Files in
+invalid acceptance and failure patterns, timeout and read-error paths. Files in
 `tests/browser` are checked-in upload fixtures.

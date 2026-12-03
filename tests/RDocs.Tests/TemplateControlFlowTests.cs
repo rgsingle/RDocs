@@ -6,6 +6,17 @@ namespace RDocs.Tests;
 [TestClass]
 public sealed class TemplateControlFlowTests
 {
+    /// <summary>Distinguishes absent variables and fields from present empty values.</summary>
+    [TestMethod]
+    public void RenderDefinedConditions()
+    {
+        string path = FixturePaths.Get("render", "defined-fields.rdoc");
+        Document document = new DocumentReader().Read(path);
+        string actual = new TemplateRenderer().Render(document, new TemplateResolver().Resolve(path, document));
+        Assert.AreEqual(File.ReadAllText(FixturePaths.Get("render", "defined-fields.expected.txt")).Replace("\r\n", "\n"),
+            actual.Replace("\r\n", "\n"));
+    }
+
     /// <summary>Renders ordered object fields with normal escaping and optional fields.</summary>
     [TestMethod]
     public void RenderObjectSequence()

@@ -10,7 +10,7 @@
   <h2>{{ procedure_title }}</h2>
   <p>Verification results are local checks, not proof of safety or authorization.</p>
   <ol>
-{% FOREACH step IN steps %}    <li class="rdoc-procedure-step" data-type="{{ step.type }}"{% IF step.pattern %} data-pattern="{{ step.pattern }}"{% ENDIF %}>
+{% FOREACH step IN steps %}    <li class="rdoc-procedure-step" data-type="{{ step.type }}"{% IF step.pattern %} data-pattern="{{ step.pattern }}"{% ENDIF %}{% IFDEFINED step.fail-pattern %} data-fail-pattern="{{ step.fail-pattern }}"{% ENDIF %}>
       <p class="rdoc-procedure-instruction" tabindex="-1">{{ step.text }}</p>
       <div class="rdoc-procedure-control"></div>
       <p class="rdoc-procedure-result" role="status" aria-live="polite"></p>
@@ -27,12 +27,22 @@
   const maxBytes = 1048576;
   const workerSource = `
     self.onmessage = event => {
+      let expression;
+      let failure;
       try {
-        const expression = new RegExp(event.data.pattern);
-        self.postMessage({ matched: expression.test(event.data.text) });
+        expression = new RegExp(event.data.pattern);
       } catch (error) {
         self.postMessage({ error: "Invalid regular expression: " + error.message });
+        return;
       }
+      try {
+        failure = event.data.failPattern === null ? null : new RegExp(event.data.failPattern);
+      } catch (error) {
+        self.postMessage({ error: "Invalid fail-pattern regular expression: " + error.message });
+        return;
+      }
+      const failed = failure !== null && failure.test(event.data.text);
+      self.postMessage({ failed, matched: !failed && expression.test(event.data.text) });
     };
   `;
   const workerUrl = URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
@@ -115,6 +125,10 @@
         show("Error: acceptance pattern is required.");
         return;
       }
+      if (step.hasAttribute("data-fail-pattern") && !step.dataset.failPattern) {
+        show("Error: fail-pattern cannot be empty.");
+        return;
+      }
       show("Checking...");
       let text;
       if (type === "file") {
@@ -141,7 +155,8 @@
           if (current !== generation) return;
           verified = !event.data.error && event.data.matched === true;
           cancel();
-          show(event.data.error ? "Error: " + event.data.error : event.data.matched ? "Pass: pattern matched." : "Fail: pattern did not match.");
+          show(event.data.error ? "Error: " + event.data.error : event.data.failed ? "Fail: fail-pattern matched." :
+            event.data.matched ? "Pass: pattern matched." : "Fail: pattern did not match.");
         };
         activeWorker.onerror = () => {
           if (current !== generation) return;
@@ -153,7 +168,8 @@
           cancel();
           show("Error: verification timed out.");
         }, 1000);
-        activeWorker.postMessage({ pattern: step.dataset.pattern, text });
+        activeWorker.postMessage({ pattern: step.dataset.pattern,
+          failPattern: step.hasAttribute("data-fail-pattern") ? step.dataset.failPattern : null, text });
       } catch (error) {
         cancel();
         show("Error: verification could not run.");

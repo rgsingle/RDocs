@@ -40,10 +40,10 @@ internal sealed class TemplateProgramParser
             if (token.Kind is TemplateTokenKind.ElseIf or TemplateTokenKind.Else or TemplateTokenKind.EndIf
                 or TemplateTokenKind.EndFor or TemplateTokenKind.EndForeach) break;
             position++;
-            if (token.Kind is TemplateTokenKind.If or TemplateTokenKind.For or TemplateTokenKind.Foreach)
+            if (token.Kind is TemplateTokenKind.If or TemplateTokenKind.IfDefined or TemplateTokenKind.For or TemplateTokenKind.Foreach)
             {
                 if (depth >= MaximumDepth) throw Error(token, "Template nesting limit exceeded.");
-                if (token.Kind == TemplateTokenKind.If)
+                if (token.Kind is TemplateTokenKind.If or TemplateTokenKind.IfDefined)
                 {
                     var branches = new List<TemplateBranch> { new(token, ParseBody(depth + 1)) };
                     while (position < tokens.Count && tokens[position].Kind == TemplateTokenKind.ElseIf)

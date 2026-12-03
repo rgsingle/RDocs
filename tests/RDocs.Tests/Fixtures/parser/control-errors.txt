@@ -11,3 +11,6 @@
 {% IF flag %}
 {% IF flag %}ok{% ELSE %}{% ELSE %}{% ENDIF %}
 {% IF flag %}ok{% ELSE %}{% FOR i IN 0..2 %}{% ENDIF %}
+{% IFDEFINED %}{% ENDIF %}
+{% IFDEFINED object.key.extra %}{% ENDIF %}
+{% IFDEFINED flag %}

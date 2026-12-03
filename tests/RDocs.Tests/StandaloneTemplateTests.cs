@@ -20,8 +20,8 @@ public sealed class StandaloneTemplateTests
         string html = _templateRenderer.Render(document, _templateResolver.Resolve(path, document));
         StringAssert.Contains(html, "Fixture &lt;procedure&gt;");
         StringAssert.Contains(html, "&lt;script&gt;alert(1)&lt;/script&gt;");
-        StringAssert.Contains(html, "data-type=\"input\" data-pattern=\"^OK$\"");
-        StringAssert.Contains(html, "data-type=\"file\" data-pattern=\"^DONE$\"");
+        StringAssert.Contains(html, "data-type=\"input\" data-pattern=\"^OK$\" data-fail-pattern=\"^ERROR$\"");
+        StringAssert.Contains(html, "data-type=\"file\" data-pattern=\"^DONE$\" data-fail-pattern=\"\"");
         StringAssert.Contains(html, "class=\"rdoc-procedure-next\" type=\"button\" hidden>Next</button>");
         StringAssert.Contains(html, "class=\"rdoc-procedure-progress\" role=\"status\" aria-live=\"polite\"");
         Assert.IsTrue(html.IndexOf("data-type=\"check\"", StringComparison.Ordinal) <

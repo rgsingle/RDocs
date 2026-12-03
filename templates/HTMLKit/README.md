@@ -224,6 +224,10 @@ a nonempty `pattern` using JavaScript regular expression syntax. Matching uses
 `RegExp.test`, so use `^` and `$` when the entire value must match. Unknown
 types, missing or invalid patterns, failed reads, invalid UTF-8, and inputs
 over 1 MiB are reported as errors. Verification times out after one second.
+For `input` and `file`, the optional nonempty `fail-pattern` is a second
+JavaScript regex: if it matches, the step fails even when `pattern` matches.
+If it does not match, `pattern` must still match for the step to pass. Invalid
+or empty `fail-pattern` values are errors, even if `pattern` would not match.
 
 Only one step is shown at a time. Use **Next** to advance: instructions can
 advance immediately, acknowledgment steps require the checkbox, and input and
@@ -254,9 +258,11 @@ steps:
   - type: input
     text: Enter the displayed status.
     pattern: ^READY$
+    fail-pattern: FAULT
   - type: file
     text: Select a UTF-8 report containing the expected status.
     pattern: ^STATUS=READY[\r\n]*$
+    fail-pattern: FAULT
 ---
 {% IMPORT page_start WITH title %}
 {% IMPORT title_block WITH title, summary %}

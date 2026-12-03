@@ -62,11 +62,14 @@ public sealed class TemplateRenderer
                 output.Append(WebUtility.HtmlEncode(value.Values[0]));
                 continue;
             }
-            if (token.Kind == TemplateTokenKind.If)
+            if (token.Kind is TemplateTokenKind.If or TemplateTokenKind.IfDefined)
             {
                 foreach (TemplateBranch branch in node.Branches!)
                 {
-                    if (branch.Condition is null || IsTrue(context, branch.Condition.Value))
+                    if (branch.Condition is null ||
+                        (branch.Condition.Kind == TemplateTokenKind.IfDefined
+                            ? TryResolve(context, branch.Condition.Value, out _)
+                            : IsTrue(context, branch.Condition.Value)))
                     {
                         RenderNodes(branch.Body, context, path, templates, parsed, stack, output, ref iterations);
                         break;

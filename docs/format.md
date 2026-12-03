@@ -128,6 +128,9 @@ Sequences may instead contain flat objects with scalar fields. In an object
 loop, use `{{ item.field }}` or `{% IF item.field %}`; missing fields are false
 in conditions and errors when interpolated. Object fields cannot be passed
 individually with `WITH`; the bound item can be passed under an alias.
+`{% IFDEFINED item.field %}...{% ENDIF %}` tests whether the field exists,
+including when its value is empty. `IFDEFINED` also works with ordinary
+variables and supports `ELSEIF` and `ELSE` branches like `IF`.
 
 ## YAML subset
 
