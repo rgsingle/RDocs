@@ -20,7 +20,7 @@ args:
 {{ exe }} {% FOREACH arg IN args %}{{arg}} {% ENDFOR %}
 ```
 
-Is intended to generate the following once rendering is implemented:
+Renders to the following output:
 
 ```console
 RDocs.exe render example.rdoc out.md
@@ -40,4 +40,4 @@ src/
 templates: Provided templates for generating a standalone HTML site
 ```
 
-The parser produces a flat, linked template section list. The library renderer supports expressions, conditionals, loops, and INCLUDE statements. The CLI render command is not yet implemented.
+The parser produces a flat, linked template section list. The library renderer supports expressions, conditionals, loops, and INCLUDE statements; the CLI render command loads an `.rdoc` file and writes the rendered output without overwriting an existing destination.
