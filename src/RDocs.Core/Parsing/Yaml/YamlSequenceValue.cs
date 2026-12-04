@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace RDocs.Core.Parsing;
+namespace RDocs.Core.Parsing.Yaml;
 
 /// <summary>
 /// Holds sequence item nodes until they are materialized as ordinary list values.

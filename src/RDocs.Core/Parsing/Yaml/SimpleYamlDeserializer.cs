@@ -2,18 +2,22 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
-
-namespace RDocs.Core.Parsing;
+namespace RDocs.Core.Parsing.Yaml;
 
 /// <summary>
 /// Deserializes the intentionally small YAML subset supported by RDocs without external dependencies.
 /// </summary>
-internal sealed class SimpleYamlDeserializer
+public sealed class SimpleYamlDeserializer
 {
     /// <summary>
     /// Stores the source name used for diagnostic locations.
     /// </summary>
     private readonly string _sourceName;
+
+    /// <summary>
+    /// Stores whether the YAML stream begins with a byte-order mark character.
+    /// </summary>
+    private readonly bool _hasBom;
 
     /// <summary>
     /// Stores the YAML source lines.
@@ -23,7 +27,7 @@ internal sealed class SimpleYamlDeserializer
     /// <summary>
     /// Stores the ordered import directives.
     /// </summary>
-    private readonly List<RDocSource> _imports;
+    private readonly List<RDocImport> _imports;
 
     /// <summary>
     /// Tracks the current source-line index.
@@ -39,14 +43,15 @@ internal sealed class SimpleYamlDeserializer
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceName);
 
         _sourceName = sourceName;
+        _hasBom = content.StartsWith('\uFEFF');
         _lines = CreateLines(content);
-        _imports = new List<RDocSource>();
+        _imports = new List<RDocImport>();
     }
 
     /// <summary>
     /// Deserializes the YAML section as a root mapping.
     /// </summary>
-    public RDocYamlDocument Deserialize()
+    public YamlDeserializationResult Deserialize()
     {
         SkipIgnorableLines();
         if (_index >= _lines.Count)
@@ -63,7 +68,7 @@ internal sealed class SimpleYamlDeserializer
         if (root.Value is not Dictionary<string, object?> data)
             throw new DocumentParseException("The YAML data section must be a mapping.", root.Location);
 
-        return new RDocYamlDocument(data, _imports);
+        return new YamlDeserializationResult(data, _imports);
     }
 
     /// <summary>
@@ -369,7 +374,7 @@ internal sealed class SimpleYamlDeserializer
             if (Materialize(item.Value) is not string path || string.IsNullOrWhiteSpace(path))
                 throw new DocumentParseException("Each %IMPORT entry must be a non-empty string path.", item.Location);
 
-            _imports.Add(new RDocSource(path, item.Location));
+            _imports.Add(new RDocImport(path, item.Location));
         }
 
         if (_imports.Count == 0)
@@ -788,7 +793,8 @@ internal sealed class SimpleYamlDeserializer
         }
 
         var line = _lines[lineIndex];
-        return new SourceLocation(_sourceName, line.Offset + column, line.Number, column + 1);
+        var bomOffset = line.Number == 1 && _hasBom ? 1 : 0;
+        return new SourceLocation(_sourceName, line.Offset + column + bomOffset, line.Number, column + bomOffset + 1);
     }
 
     /// <summary>

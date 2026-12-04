@@ -85,6 +85,6 @@ The `%IMPORT` directive specifies a YAML sequence of paths relative to the curre
   - ../templates/HTMLKit/title_block.rdoc
 ```
 
-Imports are merged in declaration order, including `%IMPORT` directives from transitively imported documents. Later imports override data and definitions supplied by earlier imports. Data and `DEFINE` blocks in the importing file override imported entries. Nested data mappings use whole-mapping replacement rather than recursive merging. Repeating a `DEFINE` name within one document is a parsing error; definitions from an earlier imported document may be overridden by a later imported or importing document.
+Each `%IMPORT` is parsed eagerly into a child document. Child YAML data and definitions remain local to that child; merge precedence and definition resolution are deferred to rendering.
 
-A file is loaded once within an import graph. Import cycles produce parsing exceptions. Multiple `%IMPORT` directives are appended in source order. Relative paths may navigate outside the importing file's directory. Missing imports, invalid imported documents, and other import-resolution failures produce parsing exceptions before rendering begins.
+Each import occurrence is loaded separately; shared dependencies are not deduplicated. Multiple `%IMPORT` directives are appended in source order, and relative paths may navigate outside the importing file's directory. Missing imports, invalid imported documents, and other import-resolution failures produce parsing exceptions during construction. Import cycles recurse without cycle detection and can exhaust the process stack before rendering begins; the parser cannot meaningfully defer that validation to a renderer.

@@ -1,4 +1,4 @@
-namespace RDocs.Core.Parsing;
+namespace RDocs.Core.Parsing.Yaml;
 
 /// <summary>
 /// Represents one line of YAML source text.

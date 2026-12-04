@@ -8,7 +8,7 @@ namespace RDocs.Tests.Core;
 /// Verifies RDocs YAML/template source framing behavior.
 /// </summary>
 [TestClass]
-public sealed class RDocSourceFramingTests
+public sealed class RDocDocumentFramingTests
 {
     /// <summary>
     /// Supplies the engine used by each framing test.

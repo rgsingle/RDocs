@@ -1,6 +1,6 @@
-using RDocs.Core.Parsing;
 using System;
 using System.Collections.Generic;
+using System.IO;
 
 namespace RDocs.Core;
 
@@ -16,7 +16,34 @@ public sealed class RDocEngine : IRDocEngine
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        return new RDocImportGraphLoader().Load(path);
+        var location = new SourceLocation(path, 0, 1, 1);
+        string absolutePath;
+        try
+        {
+            absolutePath = Path.GetFullPath(path);
+        }
+        catch (Exception exception) when (
+            exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            throw new DocumentParseException(
+                $"Invalid document path '{path}'.",
+                location,
+                exception);
+        }
+
+        try
+        {
+            return new RDocDocument(absolutePath);
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or
+            ArgumentException or NotSupportedException)
+        {
+            throw new DocumentParseException(
+                $"Unable to read document '{absolutePath}'.",
+                location,
+                exception);
+        }
     }
 
     /// <summary>
@@ -27,7 +54,19 @@ public sealed class RDocEngine : IRDocEngine
         ArgumentNullException.ThrowIfNull(content);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceName);
 
-        return new RDocImportGraphLoader().Parse(content, sourceName);
+        var location = new SourceLocation(sourceName, 0, 1, 1);
+        try
+        {
+            return new RDocDocument(Path.GetFullPath(sourceName), content);
+        }
+        catch (Exception exception) when (
+            exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            throw new DocumentParseException(
+                $"Invalid document path '{sourceName}'.",
+                location,
+                exception);
+        }
     }
 
     /// <summary>

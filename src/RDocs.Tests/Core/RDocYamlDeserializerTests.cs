@@ -1,6 +1,8 @@
 using RDocs.Core;
+using RDocs.Core.Parsing.Yaml;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
 
 namespace RDocs.Tests.Core;
@@ -94,6 +96,55 @@ public sealed class RDocYamlDeserializerTests
 
         Assert.IsNotNull(exception.Location);
         Assert.AreEqual(3, exception.Location.Value.Line);
+    }
+
+    /// <summary>
+    /// Verifies YAML metadata and include directives are returned separately.
+    /// </summary>
+    [TestMethod]
+    public void Deserialize_Imports_AreSeparatedFromData()
+    {
+        var result = new SimpleYamlDeserializer(
+            "\uFEFFname: RDocs\n%IMPORT:\n  - shared.rdoc\nitems:\n  - parser\n",
+            "metadata.rdoc").Deserialize();
+
+        Assert.HasCount(2, result.Data);
+        Assert.IsFalse(result.Data.ContainsKey("%IMPORT"));
+        Assert.HasCount(1, result.Imports);
+        Assert.AreEqual("shared.rdoc", result.Imports[0].FilePath);
+        Assert.AreEqual(3, result.Imports[0].Location.Line);
+        Assert.AreEqual("parser", ((List<object?>)result.Data["items"]!)[0]);
+    }
+
+    /// <summary>
+    /// Verifies YAML results own a read-only top-level data snapshot.
+    /// </summary>
+    [TestMethod]
+    public void Deserialize_Data_IsReadOnlyTopLevelSnapshot()
+    {
+        var input = new Dictionary<string, object?>
+        {
+            ["name"] = "RDocs",
+        };
+        var result = new YamlDeserializationResult(input, []);
+
+        input["name"] = "Changed";
+
+        Assert.AreEqual("RDocs", result.Data["name"]);
+        Assert.IsInstanceOfType<ReadOnlyDictionary<string, object?>>(result.Data);
+    }
+
+    /// <summary>
+    /// Verifies BOM adjustment keeps YAML diagnostics at original source columns.
+    /// </summary>
+    [TestMethod]
+    public void Deserialize_BomDuplicateKey_PreservesSourceLocation()
+    {
+        var exception = Assert.ThrowsExactly<DocumentParseException>(
+            () => new SimpleYamlDeserializer("\uFEFFname: first\nname: second\n", "bom.rdoc").Deserialize());
+
+        Assert.AreEqual(2, exception.Location?.Line);
+        Assert.AreEqual(1, exception.Location?.Column);
     }
 
     /// <summary>

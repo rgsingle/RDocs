@@ -1,5 +1,0 @@
-%IMPORT:
-  - shared.rdoc
-loadedOnce: left
----
-Left
