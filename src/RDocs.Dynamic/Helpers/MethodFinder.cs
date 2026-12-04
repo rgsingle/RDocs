@@ -25,15 +25,41 @@ namespace RDocs.Dynamic.Helpers
             /// Gets the promoted arguments value.
             /// </summary>
             internal Expression[] PromotedArguments { get; }
+            /// <summary>
+            /// Gets whether the final parameter accepts a variable argument list.
+            /// </summary>
+            internal bool IsParamArray { get; }
+            /// <summary>
+            /// Gets whether the parameter array was supplied in expanded form.
+            /// </summary>
+            internal bool IsExpandedParams { get; }
 
             /// <summary>
             /// Initializes a new instance of the <see cref="MethodCandidate"/> class or structure.
             /// </summary>
-            internal MethodCandidate(MethodBase method, ParameterInfo[] parameters, Expression[] promotedArguments)
+            internal MethodCandidate(
+                MethodBase method,
+                ParameterInfo[] parameters,
+                Expression[] promotedArguments,
+                bool isParamArray,
+                bool isExpandedParams)
             {
                 Method = method;
                 Parameters = parameters;
                 PromotedArguments = promotedArguments;
+                IsParamArray = isParamArray;
+                IsExpandedParams = isExpandedParams;
+            }
+
+            /// <summary>
+            /// Gets the effective parameter type for an original source argument.
+            /// </summary>
+            internal Type GetArgumentType(int argumentIndex)
+            {
+                if (IsParamArray && argumentIndex >= Parameters.Length - 1)
+                    return Parameters[^1].ParameterType.GetElementType()!;
+
+                return Parameters[argumentIndex].ParameterType;
             }
         }
 
@@ -286,6 +312,7 @@ namespace RDocs.Dynamic.Helpers
         {
             var parameters = method.GetParameters();
             var isParamArray = parameters.Length > 0 && parameters.Last().IsDefined(typeof(ParamArrayAttribute), false);
+            var isExpandedParams = false;
 
             if ((!isParamArray && parameters.Length != args.Length) ||
                 (isParamArray && parameters.Length - 1 > args.Length))
@@ -298,8 +325,12 @@ namespace RDocs.Dynamic.Helpers
             {
                 if (isParamArray && i == parameters.Length - 1)
                 {
-                    if (parameters.Length == args.Length + 1 ||
-                        (parameters.Length == args.Length && args[i] is ConstantExpression { Value: null }))
+                    if (parameters.Length == args.Length + 1)
+                    {
+                        promotedArguments[^1] = Expression.NewArrayInit(parameters[^1].ParameterType.GetElementType()!);
+                        isExpandedParams = true;
+                    }
+                    else if (parameters.Length == args.Length && args[i] is ConstantExpression { Value: null })
                     {
                         promotedArguments[^1] = Expression.Constant(null, parameters[^1].ParameterType);
                     }
@@ -309,6 +340,7 @@ namespace RDocs.Dynamic.Helpers
                     }
                     else
                     {
+                        isExpandedParams = true;
                         var paramElementType = parameters[^1].ParameterType.GetElementType()!;
                         var arrayInitializerExpressions = new List<Expression>();
                         for (var j = parameters.Length - 1; j < args.Length; j++)
@@ -344,7 +376,12 @@ namespace RDocs.Dynamic.Helpers
                 }
             }
 
-            return new MethodCandidate(method, parameters, promotedArguments);
+            return new MethodCandidate(
+                method,
+                parameters,
+                promotedArguments,
+                isParamArray,
+                isExpandedParams);
         }
 
         /// <summary>
@@ -359,40 +396,55 @@ namespace RDocs.Dynamic.Helpers
             }
 
             var better = false;
+            var worse = false;
             for (var i = 0; i < args.Length; i++)
             {
-                var result = CompareConversions(args[i].Type, first.Parameters[i].ParameterType, second.Parameters[i].ParameterType);
+                var result = CompareConversions(
+                    args[i],
+                    first.GetArgumentType(i),
+                    second.GetArgumentType(i));
 
                 switch (result)
                 {
-                    // If second is better, return false
                     case 1:
-                        return false;
+                        worse = true;
+                        break;
 
-                    // If first is better, return true
                     case -1:
-                        return true;
-
-                    // If both are same, just set better to true and continue
-                    default:
                         better = true;
                         break;
+
                 }
             }
 
-            return better;
+            if (better != worse)
+                return better;
+
+            if (first.IsExpandedParams != second.IsExpandedParams)
+                return !first.IsExpandedParams;
+
+            return true;
         }
 
         /// <summary>
         /// Ranks two candidate parameter types for a source argument.
         /// </summary>
         /// <returns>-1 when <paramref name="first"/> is preferred, 1 when <paramref name="second"/> is preferred, otherwise 0.</returns>
-        private static int CompareConversions(Type source, Type first, Type second)
+        private static int CompareConversions(Expression sourceExpression, Type first, Type second)
         {
             if (first == second)
             {
                 return 0;
             }
+
+            if (sourceExpression is ConstantExpression { Value: null } &&
+                TypeHelper.TypeCanBeNull(first) &&
+                TypeHelper.TypeCanBeNull(second))
+            {
+                return 0;
+            }
+
+            var source = sourceExpression.Type;
             if (source == first)
             {
                 return -1;

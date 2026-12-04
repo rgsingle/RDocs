@@ -30,7 +30,9 @@ namespace RDocs.Dynamic.Helpers
         /// </summary>
         public static Expression Add(Expression left, Expression right)
         {
-            return Expression.Add(left, right);
+            return IsCheckedArithmetic(left.Type)
+                ? Expression.AddChecked(left, right)
+                : Expression.Add(left, right);
         }
 
         /// <summary>
@@ -38,7 +40,29 @@ namespace RDocs.Dynamic.Helpers
         /// </summary>
         public static Expression Subtract(Expression left, Expression right)
         {
-            return Expression.Subtract(left, right);
+            return IsCheckedArithmetic(left.Type)
+                ? Expression.SubtractChecked(left, right)
+                : Expression.Subtract(left, right);
+        }
+
+        /// <summary>
+        /// Multiplies operands with overflow checks for exact numeric types.
+        /// </summary>
+        public static Expression Multiply(Expression left, Expression right)
+        {
+            return IsCheckedArithmetic(left.Type)
+                ? Expression.MultiplyChecked(left, right)
+                : Expression.Multiply(left, right);
+        }
+
+        /// <summary>
+        /// Negates an operand with overflow checks for exact numeric types.
+        /// </summary>
+        public static Expression Negate(Expression expression)
+        {
+            return IsCheckedArithmetic(expression.Type)
+                ? Expression.NegateChecked(expression)
+                : Expression.Negate(expression);
         }
 
         /// <summary>
@@ -344,5 +368,13 @@ namespace RDocs.Dynamic.Helpers
         {
             return exp is ConstantExpression { Value: null };
         }
+
+        /// <summary>
+        /// Determines whether arithmetic on a type must reject overflow.
+        /// </summary>
+        private static bool IsCheckedArithmetic(Type type) =>
+            TypeHelper.IsSignedIntegralType(type) ||
+            TypeHelper.IsUnsignedIntegralType(type) ||
+            TypeHelper.GetNonNullableType(type) == typeof(decimal);
     }
 }

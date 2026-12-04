@@ -205,6 +205,152 @@ public sealed class RDocDocumentTests
     }
 
     /// <summary>
+    /// Verifies repeated import paths each construct an independent eager child.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_RepeatedImport_LoadsEachOccurrence()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            File.WriteAllText(Path.Combine(directory, "shared.rdoc"), "---\nImported");
+            var document = new RDocDocument(
+                Path.Combine(directory, "root.rdoc"),
+                "%IMPORT:\n  - shared.rdoc\n%IMPORT:\n  - shared.rdoc\n---\nBody");
+
+            Assert.HasCount(2, document.Imports);
+            Assert.AreNotSame(document.Imports[0], document.Imports[1]);
+            Assert.AreEqual(document.Imports[0].FilePath, document.Imports[1].FilePath);
+        });
+    }
+
+    /// <summary>
+    /// Verifies absolute import paths are rejected at the import source location.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_AbsoluteImportPath_ThrowsLocatedDocumentParseException()
+    {
+        var rooted = AbsolutePath("shared.rdoc").Replace("\\", "/");
+        var exception = Assert.ThrowsExactly<DocumentParseException>(
+            () => new RDocDocument(
+                AbsolutePath("root.rdoc"),
+                $"%IMPORT:\n  - \"{rooted}\"\n---\nBody"));
+
+        Assert.AreEqual(2, exception.Location?.Line);
+        Assert.AreEqual(5, exception.Location?.Column);
+        StringAssert.Contains(exception.Message, "must be relative");
+    }
+
+    /// <summary>
+    /// Verifies invalid import paths preserve the parsing cause and directive location.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_InvalidImportPath_ThrowsLocatedDocumentParseException()
+    {
+        var exception = Assert.ThrowsExactly<DocumentParseException>(
+            () => new RDocDocument(
+                AbsolutePath("root.rdoc"),
+                "%IMPORT:\n  - \"invalid\0path.rdoc\"\n---\nBody"));
+
+        Assert.AreEqual(2, exception.Location?.Line);
+        StringAssert.Contains(exception.Message, "Invalid %IMPORT path");
+        Assert.IsInstanceOfType<ArgumentException>(exception.InnerException);
+    }
+
+    /// <summary>
+    /// Verifies the direct path constructor exposes the underlying file I/O failure.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_MissingFile_PreservesIoException()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            var path = Path.Combine(directory, "missing.rdoc");
+
+            var exception = Assert.ThrowsExactly<FileNotFoundException>(() => new RDocDocument(path));
+
+            Assert.AreEqual(path, exception.FileName);
+        });
+    }
+
+    /// <summary>
+    /// Verifies engine path reads wrap I/O failures with the original source location.
+    /// </summary>
+    [TestMethod]
+    public void Load_MissingFile_WrapsIoFailureWithDiagnostic()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            var path = Path.Combine(directory, "missing.rdoc");
+
+            var exception = Assert.ThrowsExactly<DocumentParseException>(
+                () => new RDocEngine().Load(path));
+
+            Assert.AreEqual(path, exception.Location?.SourceName);
+            Assert.AreEqual(1, exception.Location?.Line);
+            Assert.AreEqual(1, exception.Location?.Column);
+            Assert.IsInstanceOfType<FileNotFoundException>(exception.InnerException);
+        });
+    }
+
+    /// <summary>
+    /// Verifies missing imports preserve the import location and underlying I/O cause.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_MissingImport_WrapsIoFailureAtDirective()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            var exception = Assert.ThrowsExactly<DocumentParseException>(
+                () => new RDocDocument(
+                    Path.Combine(directory, "root.rdoc"),
+                    "%IMPORT:\n  - missing.rdoc\n---\nBody"));
+
+            Assert.AreEqual(Path.Combine(directory, "root.rdoc"), exception.Location?.SourceName);
+            Assert.AreEqual(2, exception.Location?.Line);
+            StringAssert.Contains(exception.Message, "Unable to read imported document");
+            Assert.IsInstanceOfType<FileNotFoundException>(exception.InnerException);
+        });
+    }
+
+    /// <summary>
+    /// Verifies invalid imported documents retain their own diagnostic source.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_InvalidImport_PreservesChildDiagnostic()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            var childPath = Path.Combine(directory, "invalid.rdoc");
+            File.WriteAllText(childPath, "name: Invalid");
+            var exception = Assert.ThrowsExactly<DocumentParseException>(
+                () => new RDocDocument(
+                    Path.Combine(directory, "root.rdoc"),
+                    "%IMPORT:\n  - invalid.rdoc\n---\nBody"));
+
+            Assert.AreEqual(childPath, exception.Location?.SourceName);
+            Assert.AreEqual(1, exception.Location?.Line);
+            StringAssert.Contains(exception.Message, "separator");
+        });
+    }
+
+    /// <summary>
+    /// Runs a test action with an isolated temporary directory and removes it afterward.
+    /// </summary>
+    private static void WithTemporaryDirectory(Action<string> action)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "RDocs-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            action(directory);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    /// <summary>
     /// Creates document.
     /// </summary>
     private static RDocDocument CreateDocument()
