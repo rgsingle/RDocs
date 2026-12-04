@@ -18,7 +18,7 @@ public sealed class CommandLineGrammar
     {
         Render = new CommandDefinition(
             "render",
-            "Render an RDoc document to an output path (not implemented).",
+            "Render an RDoc document to an output path.",
             "render",
             [
                 new("input", "Input .rdoc document path.", true),

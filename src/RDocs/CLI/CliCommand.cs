@@ -33,7 +33,7 @@ public sealed record CliCommand
     public string? InputPath { get; }
 
     /// <summary>
-    /// Gets the destination path reserved for future output support.
+    /// Gets the destination path for a render command.
     /// </summary>
     public string? OutputPath { get; }
 
