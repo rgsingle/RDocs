@@ -88,5 +88,8 @@ The `%IMPORT` directive specifies a YAML sequence of paths relative to the curre
 Each `%IMPORT` is parsed eagerly into a child document. Child YAML data and
 definitions remain local to that child; merge precedence and definition
 resolution are deferred to rendering, which is not yet implemented.
+The YAML deserializer exposes ordered, source-located root directives as generic
+values; document construction validates and loads imports, excluding `%IMPORT`
+from document data.
 
 Each import occurrence is loaded separately; shared dependencies are not deduplicated. Multiple `%IMPORT` directives are appended in source order, and relative paths may navigate outside the importing file's directory. Missing imports, invalid imported documents, and other import-resolution failures produce parsing exceptions during construction. Import cycles recurse without cycle detection and can exhaust the process stack before rendering begins; the parser cannot meaningfully defer that validation to a renderer.

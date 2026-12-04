@@ -94,10 +94,10 @@ public sealed class RDocYamlDeserializerTests
     }
 
     /// <summary>
-    /// Verifies YAML metadata and include directives are returned separately.
+    /// Verifies YAML data and generic directives are returned separately.
     /// </summary>
     [TestMethod]
-    public void Deserialize_Imports_AreSeparatedFromData()
+    public void Deserialize_Directives_AreSeparatedFromData()
     {
         var result = new SimpleYamlDeserializer(
             "\uFEFFname: RDocs\n%IMPORT:\n  - shared.rdoc\nitems:\n  - parser\n",
@@ -105,9 +105,12 @@ public sealed class RDocYamlDeserializerTests
 
         Assert.HasCount(2, result.Data);
         Assert.IsFalse(result.Data.ContainsKey("%IMPORT"));
-        Assert.HasCount(1, result.Imports);
-        Assert.AreEqual("shared.rdoc", result.Imports[0].FilePath);
-        Assert.AreEqual(3, result.Imports[0].Location.Line);
+        Assert.HasCount(1, result.Directives);
+        Assert.AreEqual("%IMPORT", result.Directives[0].Name);
+        Assert.AreEqual("shared.rdoc", ((List<object?>)result.Directives[0].Value!)[0]);
+        Assert.AreEqual(2, result.Directives[0].Location.Line);
+        Assert.AreEqual(3, result.Directives[0].ItemLocations[0].Line);
+        Assert.AreEqual(5, result.Directives[0].ItemLocations[0].Column);
         Assert.AreEqual("parser", ((List<object?>)result.Data["items"]!)[0]);
     }
 
@@ -143,24 +146,29 @@ public sealed class RDocYamlDeserializerTests
     }
 
     /// <summary>
-    /// Verifies repeated import directives retain each occurrence and source position.
+    /// Verifies repeated generic directives retain their values and source positions.
     /// </summary>
     [TestMethod]
-    public void Deserialize_RepeatedImports_PreservesEveryOccurrenceInSourceOrder()
+    public void Deserialize_RepeatedDirectives_PreservesEveryOccurrenceInSourceOrder()
     {
         var result = Deserialize(
-            "%IMPORT:\n  - first.rdoc\n%IMPORT:\n  - second.rdoc\n%IMPORT:\n  - third.rdoc\n");
+            "%OTHER: 42\n%IMPORT:\n  - first.rdoc\n%IMPORT:\n  - second.rdoc\n");
 
         CollectionAssert.AreEqual(
-            new[] { "first.rdoc", "second.rdoc", "third.rdoc" },
-            result.Imports.Select(item => item.FilePath).ToArray());
+            new[] { "%OTHER", "%IMPORT", "%IMPORT" },
+            result.Directives.Select(item => item.Name).ToArray());
+        Assert.AreEqual(42, result.Directives[0].Value);
+        Assert.AreEqual("first.rdoc", ((List<object?>)result.Directives[1].Value!)[0]);
+        Assert.AreEqual("second.rdoc", ((List<object?>)result.Directives[2].Value!)[0]);
         CollectionAssert.AreEqual(
-            new[] { 2, 4, 6 },
-            result.Imports.Select(item => item.Location.Line).ToArray());
+            new[] { 1, 2, 4 },
+            result.Directives.Select(item => item.Location.Line).ToArray());
+        Assert.AreEqual(3, result.Directives[1].ItemLocations[0].Line);
+        Assert.AreEqual(5, result.Directives[2].ItemLocations[0].Line);
     }
 
     /// <summary>
-    /// Verifies every import directive independently requires a non-empty string sequence.
+    /// Verifies directive values are parsed without import-specific validation.
     /// </summary>
     [TestMethod]
     [DataRow("%IMPORT: shared.rdoc\n")]
@@ -169,9 +177,42 @@ public sealed class RDocYamlDeserializerTests
     [DataRow("%IMPORT:\n  - \"  \"\n")]
     [DataRow("%IMPORT:\n")]
     [DataRow("%IMPORT:\n  - first.rdoc\n%IMPORT:\n")]
-    public void Deserialize_InvalidImportValue_ThrowsDocumentParseException(string yaml)
+    public void Deserialize_ImportValues_AreNotInterpreted(string yaml)
     {
-        Assert.ThrowsExactly<DocumentParseException>(() => Deserialize(yaml));
+        Assert.IsNotEmpty(Deserialize(yaml).Directives);
+    }
+
+    /// <summary>
+    /// Verifies arbitrary directives support mapping values and nested data remains ordinary data.
+    /// </summary>
+    [TestMethod]
+    public void Deserialize_GenericDirective_PreservesMappingValue()
+    {
+        var result = Deserialize("%CONFIG:\n  enabled: true\nnested:\n  %OTHER: value\n");
+
+        Assert.AreEqual(true, ((Dictionary<string, object?>)result.Directives[0].Value!)["enabled"]);
+        Assert.AreEqual("value", ((Dictionary<string, object?>)result.Data["nested"]!)["%OTHER"]);
+    }
+
+    /// <summary>
+    /// Verifies directives retain their own sequence location snapshot.
+    /// </summary>
+    [TestMethod]
+    public void Directive_ItemLocations_AreReadOnlySnapshot()
+    {
+        var key = new SourceLocation("source.rdoc", 0, 1, 1);
+        var item = new SourceLocation("source.rdoc", 15, 2, 5);
+        var locations = new List<SourceLocation> { item };
+        var directive = new YamlDirective("%CONFIG", "value", key, item, locations);
+
+        locations.Clear();
+
+        Assert.AreEqual("%CONFIG", directive.Name);
+        Assert.AreEqual("value", directive.Value);
+        Assert.AreEqual(key, directive.Location);
+        Assert.AreEqual(item, directive.ValueLocation);
+        Assert.AreEqual(item, directive.ItemLocations[0]);
+        Assert.IsInstanceOfType<ReadOnlyCollection<SourceLocation>>(directive.ItemLocations);
     }
 
     /// <summary>

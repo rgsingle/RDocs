@@ -26,9 +26,9 @@ public sealed class SimpleYamlDeserializer
     private readonly List<YamlLine> _lines;
 
     /// <summary>
-    /// Stores the ordered import directives.
+    /// Stores the ordered root directives.
     /// </summary>
-    private readonly List<RDocImport> _imports;
+    private readonly List<YamlDirective> _directives;
 
     /// <summary>
     /// Tracks the current source-line index.
@@ -46,7 +46,7 @@ public sealed class SimpleYamlDeserializer
         _sourceName = sourceName;
         _hasBom = content.StartsWith('\uFEFF');
         _lines = CreateLines(content);
-        _imports = new List<RDocImport>();
+        _directives = new List<YamlDirective>();
     }
 
     /// <summary>
@@ -69,7 +69,7 @@ public sealed class SimpleYamlDeserializer
         if (root.Value is not Dictionary<string, object?> data)
             throw new DocumentParseException("The YAML data section must be a mapping.", root.Location);
 
-        return new YamlDeserializationResult(data, _imports);
+        return new YamlDeserializationResult(data, _directives);
     }
 
     /// <summary>
@@ -187,9 +187,13 @@ public sealed class SimpleYamlDeserializer
         _index = lineIndex + 1;
         var value = ParseMappingValue(rawValue, mappingIndent, lineIndex, valueColumn);
 
-        if (mappingIndent == 0 && string.Equals(key, "%IMPORT", StringComparison.Ordinal))
+        if (mappingIndent == 0 && key.StartsWith('%'))
         {
-            AddImports(value, keyLocation);
+            var itemLocations = value.Value is YamlSequenceValue sequence
+                ? sequence.Items.ConvertAll(item => item.Location)
+                : new List<SourceLocation>();
+            _directives.Add(new YamlDirective(
+                key, Materialize(value.Value), keyLocation, value.Location, itemLocations));
             return keyLocation;
         }
 
@@ -360,26 +364,6 @@ public sealed class SimpleYamlDeserializer
             paragraphs.Add(string.Join(" ", current));
 
         return paragraphs.Count == 0 ? string.Empty : string.Join("\n", paragraphs) + "\n";
-    }
-
-    /// <summary>
-    /// Adds a root-level import sequence while allowing repeated directives.
-    /// </summary>
-    private void AddImports(YamlNode value, SourceLocation keyLocation)
-    {
-        if (value.Value is not YamlSequenceValue sequence)
-            throw new DocumentParseException("%IMPORT must contain a YAML sequence of relative paths.", value.Location);
-
-        foreach (var item in sequence.Items)
-        {
-            if (Materialize(item.Value) is not string path || string.IsNullOrWhiteSpace(path))
-                throw new DocumentParseException("Each %IMPORT entry must be a non-empty string path.", item.Location);
-
-            _imports.Add(new RDocImport(path, item.Location));
-        }
-
-        if (_imports.Count == 0)
-            throw new DocumentParseException("%IMPORT must contain at least one relative path.", keyLocation);
     }
 
     /// <summary>
