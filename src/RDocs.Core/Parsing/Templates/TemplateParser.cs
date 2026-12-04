@@ -4,18 +4,21 @@ using System.Collections.Generic;
 namespace RDocs.Core.Parsing.Templates;
 
 /// <summary>
-/// Splits template text into ordered raw, statement, expression, and comment sections.
+/// Parses template text into ordered raw, statement, expression, and comment sections.
 /// </summary>
 public sealed class TemplateParser
 {
+    private readonly object _parseGate = new();
     private string _template = string.Empty;
     private string _sourceName = string.Empty;
     private int _baseOffset;
     private int _baseLine;
     private List<int> _lineStarts = [];
+    private int _cursor;
+    private bool _isParsing;
 
     /// <summary>
-    /// Lexically parses template text without constructing control-flow or render programs.
+    /// Structurally parses template text without evaluating or rendering it.
     /// </summary>
     public IReadOnlyList<TemplateSection> Parse(
         string template,
@@ -32,259 +35,197 @@ public sealed class TemplateParser
         if (baseLine < 1)
             throw new ArgumentOutOfRangeException(nameof(baseLine));
 
+        lock (_parseGate)
+        {
+            if (_isParsing)
+                throw new InvalidOperationException(
+                    "TemplateParser cannot be reentered while parsing.");
+
+            _isParsing = true;
+            try
+            {
+                Initialize(template, sourceName, baseOffset, baseLine);
+                return ParseSections();
+            }
+            finally
+            {
+                Reset();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Parses sections until an allowed statement boundary or end of template.
+    /// </summary>
+    internal (
+        IReadOnlyList<TemplateSection> Sections,
+        TemplateStatementHeader? Boundary) ParseUntil(
+        IReadOnlySet<string>? boundaryKeywords,
+        string? expectedKeyword)
+    {
+        var sections = new List<TemplateSection>();
+        while (_cursor < _template.Length)
+        {
+            var delimiterStart = FindNextDelimiter(_cursor);
+            if (delimiterStart < 0)
+            {
+                if (_cursor < _template.Length)
+                    sections.Add(new RawTemplateSection(
+                        _template[_cursor..],
+                        LocationAt(_cursor)));
+
+                _cursor = _template.Length;
+                break;
+            }
+
+            if (delimiterStart > _cursor)
+            {
+                sections.Add(new RawTemplateSection(
+                    _template[_cursor..delimiterStart],
+                    LocationAt(_cursor)));
+                _cursor = delimiterStart;
+            }
+
+            var delimiter = _template[delimiterStart..(delimiterStart + 2)];
+            if (delimiter == "{%")
+            {
+                var header = TemplateStatementHeader.Parse(this, delimiterStart);
+                if (boundaryKeywords?.Contains(header.Keyword) == true)
+                    return (sections.AsReadOnly(), header);
+
+                if (TemplateStatementKeywords.IsBlockBoundary(header.Keyword))
+                    throw UnexpectedBoundary(header, expectedKeyword);
+
+                sections.Add(StatementTemplateSection.Parse(this, header));
+                continue;
+            }
+
+            sections.Add(delimiter switch
+            {
+                "{{" => ExpressionTemplateSection.Parse(this, delimiterStart),
+                _ => CommentTemplateSection.Parse(this, delimiterStart)
+            });
+        }
+
+        return (sections.AsReadOnly(), null);
+    }
+
+    /// <summary>
+    /// Reads a delimited section without advancing the parser cursor.
+    /// </summary>
+    internal (string Content, int SignificantStart, int EndOffset) ReadDelimited(
+        int delimiterStart)
+    {
+        var delimiter = _template[delimiterStart..(delimiterStart + 2)];
+        var closing = delimiter switch
+        {
+            "{{" => "}}",
+            "{%" => "%}",
+            _ => "#}"
+        };
+        var contentStart = delimiterStart + 2;
+        var closingStart = FindClosingDelimiter(contentStart, closing);
+        if (closingStart < 0)
+            throw new TemplateParseException(
+                $"Unterminated template delimiter '{delimiter}'.",
+                LocationAt(delimiterStart));
+
+        var content = _template[contentStart..closingStart];
+        return (
+            content,
+            contentStart + CountLeadingWhitespace(content),
+            closingStart + 2);
+    }
+
+    /// <summary>
+    /// Advances the parser cursor to a previously parsed offset.
+    /// </summary>
+    internal void AdvanceTo(int offset)
+    {
+        if (offset < _cursor || offset > _template.Length)
+            throw new ArgumentOutOfRangeException(nameof(offset));
+
+        _cursor = offset;
+    }
+
+    /// <summary>
+    /// Converts a template offset into an original source location.
+    /// </summary>
+    internal SourceLocation LocationAt(int offset)
+    {
+        var lower = 0;
+        var upper = _lineStarts.Count - 1;
+        while (lower <= upper)
+        {
+            var middle = lower + (upper - lower) / 2;
+            if (_lineStarts[middle] <= offset)
+                lower = middle + 1;
+            else
+                upper = middle - 1;
+        }
+
+        var lineIndex = Math.Max(0, upper);
+        return new SourceLocation(
+            _sourceName,
+            _baseOffset + offset,
+            _baseLine + lineIndex,
+            offset - _lineStarts[lineIndex] + 1);
+    }
+
+    /// <summary>
+    /// Counts leading whitespace in text.
+    /// </summary>
+    internal static int CountLeadingWhitespace(string text)
+    {
+        var count = 0;
+        while (count < text.Length && char.IsWhiteSpace(text[count]))
+            count++;
+
+        return count;
+    }
+
+    /// <summary>
+    /// Initializes call-scoped mutable parsing state.
+    /// </summary>
+    private void Initialize(
+        string template,
+        string sourceName,
+        int baseOffset,
+        int baseLine)
+    {
         _template = template;
         _sourceName = sourceName;
         _baseOffset = baseOffset;
         _baseLine = baseLine;
         _lineStarts = BuildLineStarts(template);
-
-        var sections = new List<TemplateSection>();
-        var rawStart = 0;
-        var searchStart = 0;
-        while (searchStart < template.Length)
-        {
-            var delimiterStart = FindNextDelimiter(searchStart);
-            if (delimiterStart < 0)
-                break;
-
-            if (delimiterStart > rawStart)
-                sections.Add(new RawTemplateSection(
-                    template[rawStart..delimiterStart],
-                    LocationAt(rawStart)));
-
-            var delimiter = template[delimiterStart..(delimiterStart + 2)];
-            var closing = delimiter switch
-            {
-                "{{" => "}}",
-                "{%" => "%}",
-                _ => "#}"
-            };
-            var contentStart = delimiterStart + 2;
-            var closingStart = FindClosingDelimiter(contentStart, closing);
-            if (closingStart < 0)
-                throw new TemplateParseException(
-                    $"Unterminated template delimiter '{delimiter}'.",
-                    LocationAt(delimiterStart));
-
-            var content = template[contentStart..closingStart];
-            var leading = CountLeadingWhitespace(content);
-            var significantStart = contentStart + leading;
-            var sectionLocation = LocationAt(significantStart);
-
-            switch (delimiter)
-            {
-                case "{{":
-                    sections.Add(new ExpressionTemplateSection(content, sectionLocation));
-                    break;
-                case "{%":
-                    sections.Add(ParseStatement(content, significantStart));
-                    break;
-                default:
-                    sections.Add(new CommentTemplateSection(content, sectionLocation));
-                    break;
-            }
-
-            rawStart = closingStart + 2;
-            searchStart = rawStart;
-        }
-
-        if (rawStart < template.Length)
-            sections.Add(new RawTemplateSection(template[rawStart..], LocationAt(rawStart)));
-
-        return sections.AsReadOnly();
+        _cursor = 0;
     }
 
     /// <summary>
-    /// Creates a statement section and locates embedded expression payloads.
+    /// Clears call-scoped state after success or failure.
     /// </summary>
-    private StatementTemplateSection ParseStatement(string content, int significantStart)
+    private void Reset()
     {
-        var statement = content.Trim();
-        var keywordEnd = 0;
-        while (keywordEnd < statement.Length && !char.IsWhiteSpace(statement[keywordEnd]))
-            keywordEnd++;
-
-        var keyword = statement[..keywordEnd];
-        var keywordLocation = LocationAt(significantStart);
-        var references = LocateExpressionReferences(content, significantStart, keyword);
-        ValidateLoopBindings(content, significantStart, keyword);
-
-        var location = references.Count > 0 ? references[0].Location : keywordLocation;
-        return new StatementTemplateSection(
-            content,
-            keywordLocation,
-            location,
-            keyword,
-            references);
+        _template = string.Empty;
+        _sourceName = string.Empty;
+        _baseOffset = 0;
+        _baseLine = 0;
+        _lineStarts = [];
+        _cursor = 0;
+        _isParsing = false;
     }
 
     /// <summary>
-    /// Locates statement expressions so diagnostics can point to the invalid payload.
+    /// Parses all top-level sections.
     /// </summary>
-    private List<TemplateExpressionReference> LocateExpressionReferences(
-        string content,
-        int significantStart,
-        string keyword)
+    private IReadOnlyList<TemplateSection> ParseSections()
     {
-        var references = new List<TemplateExpressionReference>();
-        var bodyStart = significantStart + keyword.Length;
-        var body = content.Trim()[keyword.Length..];
-
-        if (keyword is "IF" or "ELSEIF")
-        {
-            AddReference(references, body, bodyStart, 0);
-            return references;
-        }
-
-        if (keyword is "FOR" or "FOREACH")
-        {
-            var inIndex = FindKeyword(body, "IN");
-            if (inIndex >= 0)
-            {
-                var expressionStart = inIndex + 2;
-                var expression = body[expressionStart..];
-                var indexIndex = FindKeyword(expression, "INDEX");
-                if (indexIndex >= 0)
-                    expression = expression[..indexIndex];
-
-                AddReference(references, expression, bodyStart, expressionStart);
-            }
-
-            return references;
-        }
-
-        var withIndex = FindKeyword(body, "WITH");
-        if (withIndex >= 0)
-        {
-            var mappings = body[(withIndex + 4)..];
-            foreach (var (mapping, relativeStart) in SplitTopLevel(mappings, ','))
-            {
-                var asIndex = FindKeyword(mapping, "AS");
-                var source = asIndex >= 0 ? mapping[..asIndex] : mapping;
-                AddReference(
-                    references,
-                    source,
-                    bodyStart,
-                    withIndex + 4 + relativeStart);
-            }
-        }
-
-        return references;
+        var (sections, _) = ParseUntil(null, null);
+        return sections;
     }
 
     /// <summary>
-    /// Rejects duplicate FOR/FOREACH variable and INDEX bindings during lexical parsing.
-    /// </summary>
-    private void ValidateLoopBindings(string content, int significantStart, string keyword)
-    {
-        if (keyword is not ("FOR" or "FOREACH"))
-            return;
-
-        var trimmed = content.Trim();
-        var body = trimmed[keyword.Length..];
-        var inIndex = FindKeyword(body, "IN");
-        if (inIndex < 0)
-            return;
-
-        var bindings = body[..inIndex];
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        var bodyOffset = significantStart + keyword.Length;
-        foreach (var (binding, relativeStart) in SplitTopLevel(bindings, ','))
-        {
-            var nameOffset = CountLeadingWhitespace(binding);
-            var name = binding.Trim();
-            if (name.Length == 0 || !IsIdentifier(name))
-                continue;
-
-            if (!names.Add(name))
-                throw new TemplateParseException(
-                    $"Duplicate {keyword} binding name '{name}'.",
-                    LocationAt(bodyOffset + relativeStart + nameOffset));
-        }
-
-        if (keyword != "FOREACH")
-            return;
-
-        var remainder = body[(inIndex + 2)..];
-        var indexIndex = FindKeyword(remainder, "INDEX");
-        if (indexIndex < 0)
-            return;
-
-        var indexText = remainder[(indexIndex + 5)..];
-        var indexNameOffset = CountLeadingWhitespace(indexText);
-        var indexName = indexText.Trim();
-        if (indexName.Length > 0 && IsIdentifier(indexName) && !names.Add(indexName))
-        {
-            var absoluteStart =
-                bodyOffset + inIndex + 2 + indexIndex + 5 + indexNameOffset;
-            throw new TemplateParseException(
-                $"Duplicate FOREACH binding name '{indexName}'.",
-                LocationAt(absoluteStart));
-        }
-    }
-
-    /// <summary>
-    /// Adds a non-empty trimmed expression with its exact source location.
-    /// </summary>
-    private void AddReference(
-        List<TemplateExpressionReference> references,
-        string text,
-        int bodyStart,
-        int relativeStart)
-    {
-        var leading = CountLeadingWhitespace(text);
-        var expression = text.Trim();
-        if (expression.Length == 0)
-            return;
-
-        references.Add(new TemplateExpressionReference(
-            expression,
-            LocationAt(bodyStart + relativeStart + leading)));
-    }
-
-    /// <summary>
-    /// Splits a top-level comma list while retaining relative offsets.
-    /// </summary>
-    private static List<(string Text, int Offset)> SplitTopLevel(string text, char separator)
-    {
-        var values = new List<(string Text, int Offset)>();
-        var start = 0;
-        var depth = 0;
-        char? quote = null;
-        var escaped = false;
-        for (var index = 0; index < text.Length; index++)
-        {
-            var character = text[index];
-            if (quote.HasValue)
-            {
-                if (escaped)
-                    escaped = false;
-                else if (character == '\\')
-                    escaped = true;
-                else if (character == quote)
-                    quote = null;
-                continue;
-            }
-
-            if (character is '\'' or '"')
-                quote = character;
-            else if (character is '(' or '[')
-                depth++;
-            else if (character is ')' or ']')
-                depth--;
-            else if (character == separator && depth == 0)
-            {
-                values.Add((text[start..index], start));
-                start = index + 1;
-            }
-        }
-
-        values.Add((text[start..], start));
-        return values;
-    }
-
-    /// <summary>
-    /// Finds the next template delimiter outside raw text.
+    /// Finds the next template delimiter.
     /// </summary>
     private int FindNextDelimiter(int start)
     {
@@ -344,69 +285,16 @@ public sealed class TemplateParser
     }
 
     /// <summary>
-    /// Finds a standalone keyword outside nested expressions and strings.
+    /// Creates a located error for an unexpected block boundary.
     /// </summary>
-    private static int FindKeyword(string text, string keyword)
+    private static TemplateParseException UnexpectedBoundary(
+        TemplateStatementHeader header,
+        string? expectedKeyword)
     {
-        var depth = 0;
-        char? quote = null;
-        var escaped = false;
-        for (var index = 0; index <= text.Length - keyword.Length; index++)
-        {
-            var character = text[index];
-            if (quote.HasValue)
-            {
-                if (escaped)
-                    escaped = false;
-                else if (character == '\\')
-                    escaped = true;
-                else if (character == quote)
-                    quote = null;
-                continue;
-            }
-
-            if (character is '\'' or '"')
-                quote = character;
-            else if (character is '(' or '[')
-                depth++;
-            else if (character is ')' or ']')
-                depth--;
-            else if (
-                depth == 0 &&
-                string.Compare(text, index, keyword, 0, keyword.Length, StringComparison.Ordinal) == 0 &&
-                (index == 0 || char.IsWhiteSpace(text[index - 1])) &&
-                (index + keyword.Length == text.Length || char.IsWhiteSpace(text[index + keyword.Length])))
-                return index;
-        }
-
-        return -1;
-    }
-
-    /// <summary>
-    /// Determines whether text is a supported variable identifier.
-    /// </summary>
-    private static bool IsIdentifier(string text)
-    {
-        if (text.Length == 0 || !(char.IsLetter(text[0]) || text[0] == '_'))
-            return false;
-
-        for (var index = 1; index < text.Length; index++)
-            if (!(char.IsLetterOrDigit(text[index]) || text[index] == '_'))
-                return false;
-
-        return true;
-    }
-
-    /// <summary>
-    /// Counts leading whitespace in text.
-    /// </summary>
-    private static int CountLeadingWhitespace(string text)
-    {
-        var count = 0;
-        while (count < text.Length && char.IsWhiteSpace(text[count]))
-            count++;
-
-        return count;
+        var message = expectedKeyword is null
+            ? $"Unexpected template statement keyword '{header.Keyword}'."
+            : $"Template statement keyword '{header.Keyword}' does not match expected '{expectedKeyword}'.";
+        return new TemplateParseException(message, header.KeywordLocation);
     }
 
     /// <summary>
@@ -420,29 +308,5 @@ public sealed class TemplateParser
                 starts.Add(index + 1);
 
         return starts;
-    }
-
-    /// <summary>
-    /// Converts a template offset into an original source location.
-    /// </summary>
-    private SourceLocation LocationAt(int offset)
-    {
-        var lower = 0;
-        var upper = _lineStarts.Count - 1;
-        while (lower <= upper)
-        {
-            var middle = lower + (upper - lower) / 2;
-            if (_lineStarts[middle] <= offset)
-                lower = middle + 1;
-            else
-                upper = middle - 1;
-        }
-
-        var lineIndex = Math.Max(0, upper);
-        return new SourceLocation(
-            _sourceName,
-            _baseOffset + offset,
-            _baseLine + lineIndex,
-            offset - _lineStarts[lineIndex] + 1);
     }
 }

@@ -20,4 +20,19 @@ public sealed class CommentTemplateSection : TemplateSection
     {
         Content = content ?? throw new ArgumentNullException(nameof(content));
     }
+
+    /// <summary>
+    /// Parses one comment delimiter and advances the parser cursor.
+    /// </summary>
+    internal static CommentTemplateSection Parse(
+        TemplateParser parser,
+        int delimiterStart)
+    {
+        var (content, significantStart, endOffset) =
+            parser.ReadDelimited(delimiterStart);
+        parser.AdvanceTo(endOffset);
+        return new CommentTemplateSection(
+            content,
+            parser.LocationAt(significantStart));
+    }
 }
