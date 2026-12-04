@@ -1,5 +1,0 @@
-%IMPORT:
-  - diamond/left.rdoc
-  - diamond/right.rdoc
----
-Diamond

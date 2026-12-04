@@ -77,6 +77,55 @@ public sealed class RDocDocumentTests
     }
 
     /// <summary>
+    /// Verifies constructor eagerly loads direct and transitive child documents.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_EagerlyLoadsDirectAndTransitiveImports()
+    {
+        var document = RDocDocument.Load(Fixture("root.rdoc"));
+
+        Assert.HasCount(2, document.Imports);
+        Assert.AreEqual("first.rdoc", Path.GetFileName(document.Imports[0].FilePath));
+        Assert.AreEqual("second.rdoc", Path.GetFileName(document.Imports[1].FilePath));
+        Assert.AreEqual(
+            "transitive.rdoc",
+            Path.GetFileName(document.Imports[1].Imports[0].FilePath));
+        Assert.AreEqual(true, document.Imports[1].Imports[0].Data["transitive"]);
+    }
+
+    /// <summary>
+    /// Verifies eager children retain their own YAML data without parent merging.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_ImportsPreserveLocalData()
+    {
+        var document = RDocDocument.Load(Fixture("root.rdoc"));
+        var shared = (Dictionary<string, object?>)document.Data["shared"]!;
+
+        Assert.AreEqual("local", document.Data["title"]);
+        Assert.IsFalse(document.Data.ContainsKey("fromFirst"));
+        Assert.IsFalse(document.Data.ContainsKey("transitive"));
+        Assert.AreEqual("first", document.Imports[0].Data["title"]);
+        Assert.AreEqual("second", document.Imports[1].Data["title"]);
+        Assert.AreEqual("yes", shared["local"]);
+        Assert.HasCount(1, shared);
+    }
+
+    /// <summary>
+    /// Verifies active-path cycle detection reports the import back edge.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_ImportCycle_ThrowsLocatedParseException()
+    {
+        var exception = Assert.ThrowsExactly<DocumentParseException>(
+            () => RDocDocument.Load(Fixture("cycle-a.rdoc")));
+
+        Assert.IsNotNull(exception.Location);
+        StringAssert.Contains(exception.Location.Value.SourceName, "cycle-b.rdoc");
+        StringAssert.Contains(exception.Message, "Import cycle detected");
+    }
+
+    /// <summary>
     /// Verifies that the document retains its constructor inputs and framed raw sections.
     /// </summary>
     [TestMethod]
@@ -133,4 +182,10 @@ public sealed class RDocDocumentTests
             "example.rdoc",
             "title: RDocs\n---\n# {{ title }}");
     }
+
+    /// <summary>
+    /// Gets a copied import fixture path.
+    /// </summary>
+    private static string Fixture(string fileName) =>
+        Path.Combine(AppContext.BaseDirectory, "Fixtures", "Imports", fileName);
 }
