@@ -25,6 +25,7 @@
   <ItemGroup>
     <ProjectReference Include="..\RDocs.Core\RDocs.Core.csproj" />
     <ProjectReference Include="..\RDocs.Dynamic\RDocs.Dynamic.csproj" />
+    <ProjectReference Include="..\RDocs\RDocs.csproj" />
   </ItemGroup>
 
 </Project>
