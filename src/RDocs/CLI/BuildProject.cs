@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
-using RDocs.Core;
 using RDocs.Core.Parsing.Yaml;
 
 namespace RDocs.CLI;
@@ -14,10 +14,14 @@ internal sealed class BuildProject
     /// <summary>
     /// Initializes a validated project with absolute paths.
     /// </summary>
-    private BuildProject(string outputDirectory, IReadOnlyList<BuildProjectDocument> documents)
+    private BuildProject(
+        string outputDirectory,
+        IReadOnlyList<BuildProjectDocument> documents,
+        ReadOnlyDictionary<string, object?> data)
     {
         OutputDirectory = outputDirectory;
         Documents = documents;
+        Data = data;
     }
 
     /// <summary>
@@ -29,6 +33,11 @@ internal sealed class BuildProject
     /// Gets the validated input and destination paths.
     /// </summary>
     public IReadOnlyList<BuildProjectDocument> Documents { get; }
+
+    /// <summary>
+    /// Gets the project-level overrides for top-level documents.
+    /// </summary>
+    public ReadOnlyDictionary<string, object?> Data { get; }
 
     /// <summary>
     /// Loads and validates a YAML build project relative to its own location.
@@ -44,7 +53,16 @@ internal sealed class BuildProject
             throw new InvalidDataException("Build project files do not support YAML directives.");
 
         var root = parsed.Data;
-        ValidateProperties(root, ["outputDirectory", "documents"], "project");
+        ValidateProperties(root, ["outputDirectory", "documents", "data"], "project");
+        var data = new Dictionary<string, object?>(StringComparer.Ordinal);
+        if (root.TryGetValue("data", out var rawData))
+        {
+            if (rawData is not IReadOnlyDictionary<string, object?> dataMapping)
+                throw new InvalidDataException("Project property 'data' must be a YAML mapping.");
+            foreach (var item in dataMapping)
+                data.Add(item.Key, item.Value);
+        }
+
         var outputDirectoryValue = GetRequiredString(root, "outputDirectory", "project");
         var outputDirectory = Path.GetFullPath(outputDirectoryValue, projectDirectory);
         if (!root.TryGetValue("documents", out var rawDocuments) ||
@@ -96,7 +114,7 @@ internal sealed class BuildProject
             index++;
         }
 
-        return new BuildProject(outputDirectory, entries);
+        return new BuildProject(outputDirectory, entries, new ReadOnlyDictionary<string, object?>(data));
     }
 
     /// <summary>

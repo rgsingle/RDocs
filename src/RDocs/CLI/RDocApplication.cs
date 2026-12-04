@@ -68,7 +68,8 @@ public sealed class RDocApplication
     /// </summary>
     private int Render(CliCommand command)
     {
-        if (!TryRenderInput(command.InputPath!, out var rendered))
+        var overrides = new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>());
+        if (!TryRenderInput(command.InputPath!, overrides, out var rendered))
             return (int)ExitCode.ProcessingFailure;
 
         return WriteOutput(command.OutputPath!, rendered);
@@ -97,7 +98,7 @@ public sealed class RDocApplication
         var outputs = new List<(string Path, string Content)>();
         foreach (var entry in project.Documents)
         {
-            if (!TryRenderInput(entry.InputPath, out var rendered))
+            if (!TryRenderInput(entry.InputPath, project.Data, out var rendered))
                 return (int)ExitCode.ProcessingFailure;
             outputs.Add((entry.OutputPath, rendered));
         }
@@ -108,13 +109,14 @@ public sealed class RDocApplication
     /// <summary>
     /// Loads and renders one document, reporting input and template errors.
     /// </summary>
-    private bool TryRenderInput(string inputPath, out string rendered)
+    private bool TryRenderInput(
+        string inputPath,
+        ReadOnlyDictionary<string, object?> overrides,
+        out string rendered)
     {
         try
         {
             var document = new RDocDocument(Path.GetFullPath(inputPath));
-            var overrides = new ReadOnlyDictionary<string, object?>(
-                new Dictionary<string, object?>());
             rendered = new RDocRenderer(document, overrides).Render();
             return true;
         }

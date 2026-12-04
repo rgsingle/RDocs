@@ -288,6 +288,125 @@ public sealed class RDocApplicationTests
     }
 
     /// <summary>
+    /// Verifies project data overrides imports and local values for every top-level entry.
+    /// </summary>
+    [TestMethod]
+    public void Run_BuildProjectData_OverridesImportedAndLocalValuesForEveryDocument()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "defaults.rdoc"),
+                "imported: from-import\n---\nignored");
+            File.WriteAllText(Path.Combine(directory, "one.rdoc"),
+                "%IMPORT:\n  - defaults.rdoc\nlocal: from-local\nnullable: value\nmap:\n  keep: old\n  replace: old\nCase: original\n---\n" +
+                "{{ imported }}|{{ local }}|{{ added }}|[{{ nullable }}]|{{ map[\"replace\"] }}|{{ Case }}|{{ case }}");
+            File.WriteAllText(Path.Combine(directory, "two.rdoc"),
+                "---\n{{ imported }}|{{ local }}|{{ added }}");
+            File.WriteAllText(Path.Combine(directory, "project.yaml"),
+                """
+                outputDirectory: out
+                data:
+                  imported: project-import
+                  local: project-local
+                  added: project-added
+                  nullable: null
+                  map:
+                    replace: new
+                  case: lower
+                documents:
+                  - input: one.rdoc
+                    output: one.md
+                  - input: two.rdoc
+                    output: two.md
+                """);
+            var console = new MemoryConsole();
+
+            var exitCode = CreateApplication(console).Run(["build", Path.Combine(directory, "project.yaml")]);
+
+            Assert.AreEqual((int)ExitCode.Success, exitCode, console.Error.ToString());
+            Assert.AreEqual("project-import|project-local|project-added|[]|new|original|lower",
+                File.ReadAllText(Path.Combine(directory, "out", "one.md")));
+            Assert.AreEqual("project-import|project-local|project-added",
+                File.ReadAllText(Path.Combine(directory, "out", "two.md")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Verifies nested mappings replace whole document values rather than merging their keys.
+    /// </summary>
+    [TestMethod]
+    public void Run_BuildProjectData_ReplacesNestedMappingShallowly()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "one.rdoc"),
+                "map:\n  keep: local\n---\n{{ map[\"keep\"] }}");
+            File.WriteAllText(Path.Combine(directory, "project.yaml"),
+                """
+                outputDirectory: out
+                data:
+                  map:
+                    replace: project
+                documents:
+                  - input: one.rdoc
+                    output: one.md
+                """);
+            var console = new MemoryConsole();
+
+            var exitCode = CreateApplication(console).Run(["build", Path.Combine(directory, "project.yaml")]);
+
+            Assert.AreEqual((int)ExitCode.ProcessingFailure, exitCode);
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "out")));
+            StringAssert.Contains(console.Error.ToString(), "keep");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Verifies project data reaches includes only through explicit WITH mappings.
+    /// </summary>
+    [TestMethod]
+    public void Run_BuildProjectData_OnlyExplicitlyMappedValuesReachIncludes()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "child.rdoc"),
+                "title: child\n---\n[{{ title }}:{{ mapped }}]");
+            File.WriteAllText(Path.Combine(directory, "one.rdoc"),
+                "---\n{{ title }} {% INCLUDE \"child.rdoc\" WITH title AS mapped %}");
+            File.WriteAllText(Path.Combine(directory, "project.yaml"),
+                """
+                outputDirectory: out
+                data:
+                  title: project
+                documents:
+                  - input: one.rdoc
+                    output: one.md
+                """);
+            var console = new MemoryConsole();
+
+            var exitCode = CreateApplication(console).Run(["build", Path.Combine(directory, "project.yaml")]);
+
+            Assert.AreEqual((int)ExitCode.Success, exitCode, console.Error.ToString());
+            Assert.AreEqual("project [child:project]", File.ReadAllText(Path.Combine(directory, "out", "one.md")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
     /// Verifies the checked-in batch project renders its included quick-start example.
     /// </summary>
     [TestMethod]
@@ -307,7 +426,7 @@ public sealed class RDocApplicationTests
             Assert.AreEqual(
                 string.Join(
                     Environment.NewLine,
-                    "# Project Notes",
+                    "# Batch Project Notes",
                     "",
                     "Simple source. Structured documents.",
                     "",
@@ -317,7 +436,7 @@ public sealed class RDocApplicationTests
                     "- Step 2",
                     "- Step 3",
                     "",
-                    "*Generated with RDocs: Project Notes*",
+                    "*Generated with RDocs: Batch Project Notes*",
                     ""),
                 File.ReadAllText(Path.Combine(directory, "output", "quick-start.md")));
         }
@@ -394,6 +513,25 @@ public sealed class RDocApplicationTests
             output: one.md
         """,
         "project.outputDirectory must be a non-empty string")]
+    [DataRow(
+        """
+        outputDirectory: out
+        data: null
+        documents:
+          - input: one.rdoc
+            output: one.md
+        """,
+        "Project property 'data' must be a YAML mapping")]
+    [DataRow(
+        """
+        outputDirectory: out
+        data:
+          - value
+        documents:
+          - input: one.rdoc
+            output: one.md
+        """,
+        "Project property 'data' must be a YAML mapping")]
     [DataRow("outputDirectory: out\ndocuments:\n - input: one.rdoc\n  output: one.md", "Unable to load build project")]
     public void Run_BuildInvalidProject_ReturnsFailureWithoutOutput(
         string projectYaml,

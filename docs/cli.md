@@ -39,6 +39,8 @@ directory. The YAML project file contains an `outputDirectory` and a non-empty
 
 ```yaml
 outputDirectory: output
+data:
+  title: "Batch Project Notes"
 documents:
   - input: quick-start.rdoc
     output: quick-start.md
@@ -51,6 +53,14 @@ inside that directory. The output directory is created if needed. Project keys
 and entries are validated strictly; inputs must exist and use the `.rdoc`
 extension, output names must be unique, and existing destinations are never
 overwritten.
+
+Optional `data` is a YAML mapping applied to each listed document after its
+imported and local YAML data. Keys are case-sensitive, and matching values are
+replaced shallowly, including by null. Project data is scoped to each top-level
+document: included documents receive their own data and only values explicitly
+passed with `INCLUDE ... WITH`. Omit `data` to apply no overrides. The project
+uses the same YAML subset as [document data](yaml-data.md); `data`, when
+present, must be a mapping.
 
 All inputs are loaded and rendered before output files are staged, so an input
 or render failure publishes no outputs. Files are staged in the destination
