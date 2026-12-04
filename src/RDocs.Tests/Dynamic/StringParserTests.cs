@@ -15,11 +15,28 @@ public sealed class StringParserTests
     [DataRow("\"tab\\tvalue\"", "tab\tvalue")]
     [DataRow("\"quoted: \\\"value\\\"\"", "quoted: \"value\"")]
     [DataRow("'\\''", "'")]
+    [DataRow("\"\\U00000041\"", "A")]
+    [DataRow("\"\\U0001F600\"", "\U0001F600")]
+    [DataRow("\"\\U0010FFFF\"", "\U0010FFFF")]
+    [DataRow("\"\\\\U00000041\"", "\\U00000041")]
+    [DataRow("\"line\\n\\U00000041\\tend\"", "line\nA\tend")]
     public void ParseStringAndUnescape_ValidString_ReturnsUnescapedValue(string text, string expected)
     {
         var actual = StringParser.ParseStringAndUnescape(text, 0);
 
         Assert.AreEqual(expected, actual);
+    }
+
+    /// <summary>
+    /// Verifies Unicode escapes can represent individual UTF-16 surrogate code units.
+    /// </summary>
+    [TestMethod]
+    public void ParseStringAndUnescape_SurrogateEscape_ReturnsCodeUnit()
+    {
+        var actual = StringParser.ParseStringAndUnescape("\"\\U0000D800\"", 0);
+
+        Assert.AreEqual(1, actual.Length);
+        Assert.AreEqual('\uD800', actual[0]);
     }
 
     /// <summary>
@@ -68,5 +85,21 @@ public sealed class StringParserTests
 
         Assert.AreEqual(9, exception.Position);
         Assert.IsNotNull(exception.InnerException);
+    }
+
+    /// <summary>
+    /// Verifies malformed Unicode escapes report the literal source position.
+    /// </summary>
+    [TestMethod]
+    [DataRow("\"\\U0000004\"")]
+    [DataRow("\"\\U0000004G\"")]
+    [DataRow("\"\\U00110000\"")]
+    [DataRow("\"\\UFFFFFFFF\"")]
+    public void ParseStringAndUnescape_InvalidUnicodeEscape_ThrowsExpressionParseException(string literal)
+    {
+        var exception = Assert.ThrowsExactly<ExpressionParseException>(
+            () => StringParser.ParseStringAndUnescape(literal, 9));
+
+        Assert.AreEqual(9, exception.Position);
     }
 }
