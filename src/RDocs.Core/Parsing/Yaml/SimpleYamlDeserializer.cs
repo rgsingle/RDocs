@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 namespace RDocs.Core.Parsing.Yaml;
 
@@ -203,7 +204,7 @@ public sealed class SimpleYamlDeserializer
     /// </summary>
     private YamlNode ParseMappingValue(string rawValue, int mappingIndent, int lineIndex, int valueColumn)
     {
-        var location = GetLocation(lineIndex, valueColumn - 1);
+        var location = GetLocation(lineIndex, valueColumn);
         if (rawValue.Length == 0)
         {
             var next = GetNextSignificantLine();
@@ -434,6 +435,9 @@ public sealed class SimpleYamlDeserializer
         if (TryParseNumber(value, out var number))
             return number;
 
+        if (LooksLikeNumber(value))
+            throw new DocumentParseException($"Invalid or out-of-range YAML number '{value}'.", location);
+
         return value;
     }
 
@@ -606,7 +610,8 @@ public sealed class SimpleYamlDeserializer
             return false;
         }
 
-        if (double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out var floatingPoint))
+        if (double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out var floatingPoint) &&
+            double.IsFinite(floatingPoint))
         {
             value = floatingPoint;
             return true;
@@ -614,6 +619,27 @@ public sealed class SimpleYamlDeserializer
 
         value = string.Empty;
         return false;
+    }
+
+    /// <summary>
+    /// Determines whether an unquoted scalar is intended to use a supported numeric form.
+    /// </summary>
+    private static bool LooksLikeNumber(string text)
+    {
+        var unsigned = text.StartsWith('-') || text.StartsWith('+') ? text[1..] : text;
+        if (unsigned.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ||
+            unsigned.StartsWith("0o", StringComparison.OrdinalIgnoreCase) ||
+            unsigned.StartsWith("0b", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (unsigned.Length == 0 || !char.IsDigit(unsigned[0]))
+            return false;
+
+        return unsigned.All(character =>
+            char.IsDigit(character) ||
+            character is '.' or '+' or '-' or 'e' or 'E' or '_');
     }
 
     /// <summary>

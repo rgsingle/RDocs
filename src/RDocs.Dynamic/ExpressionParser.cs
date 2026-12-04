@@ -198,12 +198,17 @@ namespace RDocs.Dynamic
 
                 if (left.Type == right.Type)
                 {
+                    if (op.Id.IsEqualityOperator() && !left.Type.GetTypeInfo().IsValueType)
+                    {
+                        typesAreSameAndImplementCorrectInterface = true;
+                    }
+
                     var interfaces = left.Type.GetInterfaces().Where(x => x.GetTypeInfo().IsGenericType);
-                    if (op.Id.IsEqualityOperator())
+                    if (op.Id.IsEqualityOperator() && !typesAreSameAndImplementCorrectInterface)
                     {
                         typesAreSameAndImplementCorrectInterface = interfaces.Any(x => x.GetGenericTypeDefinition() == typeof(IEquatable<>));
                     }
-                    else
+                    else if (!op.Id.IsEqualityOperator())
                     {
                         typesAreSameAndImplementCorrectInterface = left.Type != typeof(bool) &&
                             interfaces.Any(x => x.GetGenericTypeDefinition() == typeof(IComparable<>));
@@ -337,7 +342,7 @@ namespace RDocs.Dynamic
                 switch (op.Id)
                 {
                     case TokenId.Asterisk:
-                        left = Expression.Multiply(left, right);
+                        left = ExpressionHelper.Multiply(left, right);
                         break;
 
                     case TokenId.Slash:
@@ -375,7 +380,7 @@ namespace RDocs.Dynamic
                 if (op.Id == TokenId.Minus)
                 {
                     ExpressionPromoter.CheckAndPromoteOperand(typeof(INegationSignatures), op.Text, ref expr, op.Pos);
-                    expr = Expression.Negate(expr);
+                    expr = ExpressionHelper.Negate(expr);
                 }
                 else
                 {
@@ -577,6 +582,11 @@ namespace RDocs.Dynamic
                 NextToken();
             }
 
+            if (!TypeFinder.IsSafeMember(type!, id))
+                throw new ExpressionParseException(
+                    string.Format(CultureInfo.CurrentCulture, "Member '{0}' is not available on type '{1}'", id, TypeHelper.GetTypeName(type)),
+                    errorPos);
+
             // Method Call
             if (currentToken.Id == TokenId.OpenParen)
             {
@@ -592,7 +602,7 @@ namespace RDocs.Dynamic
                 switch (MethodFinder.FindMethod(type, id, expression == null, ref expression, ref args, out var methodBase))
                 {
                     case 0:
-                        throw ParseError("No applicable method '{0}' exists in type '{1}'", id, TypeHelper.GetTypeName(type));
+                        throw ParseErrorAt(errorPos, "No applicable method '{0}' exists in type '{1}'", id, TypeHelper.GetTypeName(type));
 
                     case 1:
                         var method = (MethodInfo)methodBase!;
@@ -608,7 +618,7 @@ namespace RDocs.Dynamic
                         return MethodFinder.CallMethod(expression, methodToCall, args);
 
                     default:
-                        throw ParseError("Ambiguous invocation of method '{0}' in type '{1}'", id, TypeHelper.GetTypeName(type));
+                        throw ParseErrorAt(errorPos, "Ambiguous invocation of method '{0}' in type '{1}'", id, TypeHelper.GetTypeName(type));
                 }
             }
 
@@ -634,7 +644,7 @@ namespace RDocs.Dynamic
                 return ParseAsEnumOrNestedClass(id);
             }
 
-            throw ParseError("No property or field '{0}' exists in type '{1}'", id, TypeHelper.GetTypeName(type));
+            throw ParseErrorAt(errorPos, "No property or field '{0}' exists in type '{1}'", id, TypeHelper.GetTypeName(type));
         }
 
         /// <summary>
@@ -697,6 +707,7 @@ namespace RDocs.Dynamic
         private Expression ParseElementAccess(Expression expr)
         {
             ValidateToken(TokenId.OpenBracket, "'[' expected");
+            var errorPos = currentToken.Pos;
             NextToken();
 
             Expression[] args = ParseArguments();
@@ -711,10 +722,10 @@ namespace RDocs.Dynamic
                     null,
                     expr,
                     Expression.NewArrayInit(typeof(object), args.Select(arg => Expression.Convert(arg, typeof(object)))),
-                    Expression.Constant(_lexer.TextPos));
+                    Expression.Constant(errorPos));
             }
 
-            return CreateElementAccess(expr, args, _lexer.TextPos);
+            return CreateElementAccess(expr, args, errorPos);
         }
 
         /// <summary>
@@ -812,6 +823,11 @@ namespace RDocs.Dynamic
         /// </summary>
         private static Expression CreateElementAccess(Expression expr, Expression[] args, int position)
         {
+            if (!TypeFinder.IsSafeIndexTarget(expr.Type))
+                throw new ExpressionParseException(
+                    string.Format(CultureInfo.CurrentCulture, "Indexing type '{0}' is not supported", TypeHelper.GetTypeName(expr.Type)),
+                    position);
+
             if (expr.Type.IsArray)
             {
                 if (expr.Type.GetArrayRank() != 1 || args.Length != 1)
@@ -885,7 +901,15 @@ namespace RDocs.Dynamic
         /// </summary>
         private ExpressionParseException ParseError(string format, params object[] args)
         {
-            return new ExpressionParseException(string.Format(CultureInfo.CurrentCulture, format, args), _lexer.TextPos);
+            return ParseErrorAt(currentToken.Pos, format, args);
+        }
+
+        /// <summary>
+        /// Creates a parser exception at an explicitly captured token position.
+        /// </summary>
+        private static ExpressionParseException ParseErrorAt(int position, string format, params object[] args)
+        {
+            return new ExpressionParseException(string.Format(CultureInfo.CurrentCulture, format, args), position);
         }
 
         #region Text Parser

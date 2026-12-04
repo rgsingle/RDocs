@@ -148,6 +148,186 @@ public sealed class RDocYamlDeserializerTests
     }
 
     /// <summary>
+    /// Verifies repeated import directives retain each occurrence and source position.
+    /// </summary>
+    [TestMethod]
+    public void Deserialize_RepeatedImports_PreservesEveryOccurrenceInSourceOrder()
+    {
+        var result = Deserialize(
+            "%IMPORT:\n  - first.rdoc\n%IMPORT:\n  - second.rdoc\n%IMPORT:\n  - third.rdoc\n");
+
+        CollectionAssert.AreEqual(
+            new[] { "first.rdoc", "second.rdoc", "third.rdoc" },
+            result.Imports.Select(item => item.FilePath).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { 2, 4, 6 },
+            result.Imports.Select(item => item.Location.Line).ToArray());
+    }
+
+    /// <summary>
+    /// Verifies every import directive independently requires a non-empty string sequence.
+    /// </summary>
+    [TestMethod]
+    [DataRow("%IMPORT: shared.rdoc\n")]
+    [DataRow("%IMPORT:\n  source: shared.rdoc\n")]
+    [DataRow("%IMPORT:\n  - 42\n")]
+    [DataRow("%IMPORT:\n  - \"  \"\n")]
+    [DataRow("%IMPORT:\n")]
+    [DataRow("%IMPORT:\n  - first.rdoc\n%IMPORT:\n")]
+    public void Deserialize_InvalidImportValue_ThrowsDocumentParseException(string yaml)
+    {
+        Assert.ThrowsExactly<DocumentParseException>(() => Deserialize(yaml));
+    }
+
+    /// <summary>
+    /// Verifies plain comments and quoted comment markers are distinguished.
+    /// </summary>
+    [TestMethod]
+    public void Deserialize_CommentsAndQuotes_PreservesQuotedText()
+    {
+        var result = Deserialize(
+            "plain: value # ignored\nsingle: 'It''s # data' # ignored\ndouble: \"hash # and \\\"quote\\\"\"\n");
+
+        Assert.AreEqual("value", result.Data["plain"]);
+        Assert.AreEqual("It's # data", result.Data["single"]);
+        Assert.AreEqual("hash # and \"quote\"", result.Data["double"]);
+    }
+
+    /// <summary>
+    /// Verifies malformed quotes fail at their source location.
+    /// </summary>
+    [TestMethod]
+    [DataRow("value: 'unterminated\n", "Unterminated single-quoted")]
+    [DataRow("value: 'closed' trailing\n", "must end")]
+    [DataRow("value: \"unterminated\n", "Unterminated double-quoted")]
+    [DataRow("value: \"closed\" trailing\n", "Unexpected text")]
+    public void Deserialize_InvalidQuote_ThrowsLocatedDocumentParseException(string yaml, string message)
+    {
+        var exception = Assert.ThrowsExactly<DocumentParseException>(() => Deserialize(yaml));
+
+        Assert.AreEqual(1, exception.Location?.Line);
+        Assert.AreEqual(8, exception.Location?.Column);
+        StringAssert.Contains(exception.Message, message);
+    }
+
+    /// <summary>
+    /// Verifies indentation tabs are rejected as located YAML syntax errors.
+    /// </summary>
+    [TestMethod]
+    [DataRow("root:\n\tchild: value\n", 2, 1)]
+    [DataRow("root:\n \tchild: value\n", 2, 2)]
+    public void Deserialize_TabIndentation_ThrowsLocatedDocumentParseException(
+        string yaml,
+        int line,
+        int column)
+    {
+        var exception = Assert.ThrowsExactly<DocumentParseException>(() => Deserialize(yaml));
+
+        Assert.AreEqual(line, exception.Location?.Line);
+        Assert.AreEqual(column, exception.Location?.Column);
+        StringAssert.Contains(exception.Message, "Tabs are not supported");
+    }
+
+    /// <summary>
+    /// Verifies literal and folded block scalar chomping produces documented line endings.
+    /// </summary>
+    [TestMethod]
+    [DataRow("|-", "one\ntwo")]
+    [DataRow("|", "one\ntwo\n")]
+    [DataRow("|+", "one\ntwo\n\n")]
+    [DataRow(">-", "one two")]
+    [DataRow(">", "one two\n")]
+    [DataRow(">+", "one two\n\n")]
+    public void Deserialize_BlockScalarChomping_ReturnsExpectedNewlines(string indicator, string expected)
+    {
+        var result = Deserialize($"value: {indicator}\n  one\n  two\n");
+
+        Assert.AreEqual(expected, result.Data["value"]);
+    }
+
+    /// <summary>
+    /// Verifies a block scalar dedents consistently after optional blank lines.
+    /// </summary>
+    [TestMethod]
+    public void Deserialize_BlockScalarInconsistentIndentation_ThrowsDocumentParseException()
+    {
+        var exception = Assert.ThrowsExactly<DocumentParseException>(
+            () => Deserialize("value: |\n  first\n\n line\n"));
+
+        Assert.AreEqual(4, exception.Location?.Line);
+        Assert.AreEqual(2, exception.Location?.Column);
+        StringAssert.Contains(exception.Message, "inconsistent indentation");
+    }
+
+    /// <summary>
+    /// Verifies invalid and overflowing YAML numbers are diagnosed instead of silently stringified.
+    /// </summary>
+    [TestMethod]
+    [DataRow("0xNOPE")]
+    [DataRow("0b102")]
+    [DataRow("9223372036854775808")]
+    [DataRow("1e309")]
+    [DataRow("1.2.3")]
+    public void Deserialize_InvalidOrOverflowNumber_ThrowsDocumentParseException(string value)
+    {
+        var exception = Assert.ThrowsExactly<DocumentParseException>(
+            () => Deserialize($"value: {value}\n"));
+
+        Assert.AreEqual(1, exception.Location?.Line);
+        StringAssert.Contains(exception.Message, "number");
+    }
+
+    /// <summary>
+    /// Verifies timestamp-shaped invalid values report their original line and column.
+    /// </summary>
+    [TestMethod]
+    [DataRow("2025-13-01")]
+    [DataRow("2025-02-30T10:00:00")]
+    [DataRow("2025-01-01T10:00:00+19:00")]
+    public void Deserialize_InvalidTimestamp_ThrowsLocatedDocumentParseException(string timestamp)
+    {
+        var exception = Assert.ThrowsExactly<DocumentParseException>(
+            () => Deserialize($"when: {timestamp}\n"));
+
+        Assert.AreEqual(1, exception.Location?.Line);
+        Assert.AreEqual(7, exception.Location?.Column);
+        StringAssert.Contains(exception.Message, "timestamp");
+    }
+
+    /// <summary>
+    /// Verifies YAML input is restricted to one root mapping with no trailing content.
+    /// </summary>
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("- one\n- two\n")]
+    [DataRow("scalar\n")]
+    [DataRow("name: valid\ntrailing\n")]
+    public void Deserialize_InvalidRootOrExtraContent_ThrowsDocumentParseException(string yaml)
+    {
+        Assert.ThrowsExactly<DocumentParseException>(() => Deserialize(yaml));
+    }
+
+    /// <summary>
+    /// Verifies CRLF and BOM handling retain original diagnostic coordinates.
+    /// </summary>
+    [TestMethod]
+    public void Deserialize_CrLfBomError_PreservesSourceLocation()
+    {
+        var exception = Assert.ThrowsExactly<DocumentParseException>(
+            () => Deserialize("\uFEFFname: first\r\nname: second\r\n"));
+
+        Assert.AreEqual(2, exception.Location?.Line);
+        Assert.AreEqual(1, exception.Location?.Column);
+        Assert.AreEqual("name: first\r\n".Length + 1, exception.Location?.Offset);
+    }
+
+    /// <summary>
+    /// Deserializes inline YAML using a stable source name.
+    /// </summary>
+    private static YamlDeserializationResult Deserialize(string yaml) =>
+        new SimpleYamlDeserializer(yaml, "inline.rdoc").Deserialize();
+
+    /// <summary>
     /// Gets a copied YAML fixture path.
     /// </summary>
     private static string Fixture(string fileName) => Path.Combine(AppContext.BaseDirectory, "Fixtures", "Yaml", fileName);

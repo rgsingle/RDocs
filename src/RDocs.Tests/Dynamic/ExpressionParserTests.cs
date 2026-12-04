@@ -232,6 +232,213 @@ public sealed class ExpressionParserTests
         Assert.ThrowsExactly<ExpressionParseException>(() => Evaluate<int>("1 2"));
     }
 
+    /// <summary>
+    /// Verifies null variables compare as null and promote to requested reference types.
+    /// </summary>
+    [TestMethod]
+    public void Parse_NullVariable_PreservesNullSemantics()
+    {
+        var variables = new Dictionary<string, object?>
+        {
+            ["value"] = null,
+        };
+
+        Assert.IsNull(Evaluate<string?>("value", variables));
+        Assert.IsTrue(Evaluate<bool>("value == null", variables));
+        Assert.IsTrue(Evaluate<bool>("null == value", variables));
+    }
+
+    /// <summary>
+    /// Verifies logical operators do not evaluate a failing right operand when short-circuited.
+    /// </summary>
+    [TestMethod]
+    [DataRow("false && values[5] == 0", false)]
+    [DataRow("true || values[5] == 0", true)]
+    public void Parse_LogicalOperator_ShortCircuitsRightOperand(string expression, bool expected)
+    {
+        var variables = new Dictionary<string, object?>
+        {
+            ["values"] = Array.Empty<int>(),
+        };
+
+        Assert.AreEqual(expected, Evaluate<bool>(expression, variables));
+    }
+
+    /// <summary>
+    /// Verifies integer division by zero preserves the runtime exception shape.
+    /// </summary>
+    [TestMethod]
+    public void Parse_IntegerDivisionByZero_ThrowsDivideByZeroException()
+    {
+        Assert.ThrowsExactly<DivideByZeroException>(() => Evaluate<int>("10 / 0"));
+    }
+
+    /// <summary>
+    /// Verifies documented checked integer arithmetic rejects overflow at evaluation time.
+    /// </summary>
+    [TestMethod]
+    [DataRow("2147483647 + 1")]
+    [DataRow("-2147483648 - 1")]
+    [DataRow("46341 * 46341")]
+    [DataRow("-(-2147483648)")]
+    public void Parse_IntegerOverflow_ThrowsOverflowException(string expression)
+    {
+        Assert.ThrowsExactly<OverflowException>(() => Evaluate<int>(expression));
+    }
+
+    /// <summary>
+    /// Verifies unsupported types and side-effecting members remain outside the expression surface.
+    /// </summary>
+    [TestMethod]
+    [DataRow("File.ReadAllText(\"secret\")", "File")]
+    [DataRow("DateTime.Now", "Now")]
+    [DataRow("Guid.NewGuid()", "NewGuid")]
+    [DataRow("probe.Run()", "Run")]
+    public void Parse_UnsafeMemberAccess_ThrowsExpressionParseException(string expression, string member)
+    {
+        var variables = new Dictionary<string, object?>
+        {
+            ["probe"] = new UnsafeProbe(),
+        };
+
+        var exception = Assert.ThrowsExactly<ExpressionParseException>(() => Evaluate<object>(expression, variables));
+
+        StringAssert.Contains(exception.Message, member);
+    }
+
+    /// <summary>
+    /// Verifies missing members and unsupported indexes fail while parsing.
+    /// </summary>
+    [TestMethod]
+    public void Parse_InvalidMemberAndIndexAccess_ThrowsExpressionParseException()
+    {
+        var variables = new Dictionary<string, object?>
+        {
+            ["text"] = "RDocs",
+            ["matrix"] = new int[1, 1],
+        };
+
+        var member = Assert.ThrowsExactly<ExpressionParseException>(
+            () => Evaluate<object>("text.Missing", variables));
+        var index = Assert.ThrowsExactly<ExpressionParseException>(
+            () => Evaluate<object>("matrix[0]", variables));
+
+        StringAssert.Contains(member.Message, "Missing");
+        StringAssert.Contains(index.Message, "multi-dimensional");
+    }
+
+    /// <summary>
+    /// Verifies arbitrary indexers are outside the safe expression boundary.
+    /// </summary>
+    [TestMethod]
+    public void Parse_UnsupportedIndexer_ThrowsExpressionParseException()
+    {
+        var variables = new Dictionary<string, object?>
+        {
+            ["probe"] = new UnsafeProbe(),
+        };
+
+        var exception = Assert.ThrowsExactly<ExpressionParseException>(
+            () => Evaluate<object>("probe[\"value\"]", variables));
+
+        StringAssert.Contains(exception.Message, "Indexing type");
+    }
+
+    /// <summary>
+    /// Verifies parameter-array overloads are ranked and invoked without indexing past declarations.
+    /// </summary>
+    [TestMethod]
+    [DataRow("string.Concat(\"R\", \"Docs\")", "RDocs")]
+    [DataRow("string.Concat(\"R\", \"Docs\", \"!\")", "RDocs!")]
+    public void Parse_ParamsMethodInvocation_ReturnsExpectedResult(string expression, string expected)
+    {
+        Assert.AreEqual(expected, Evaluate<string>(expression));
+    }
+
+    /// <summary>
+    /// Verifies element access preserves array, dictionary, and null runtime failures.
+    /// </summary>
+    [TestMethod]
+    public void Parse_ElementAccess_RuntimeFailures_PreserveExceptionShape()
+    {
+        var variables = new Dictionary<string, object?>
+        {
+            ["values"] = Array.Empty<int>(),
+            ["lookup"] = new Dictionary<string, int>(),
+            ["empty"] = (object?)null,
+        };
+
+        Assert.ThrowsExactly<IndexOutOfRangeException>(
+            () => Evaluate<object>("values[0]", variables));
+        Assert.ThrowsExactly<KeyNotFoundException>(
+            () => Evaluate<object>("lookup[\"missing\"]", variables));
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(
+            () => Evaluate<object>("empty[0]", variables));
+        StringAssert.Contains(exception.Message, "null value");
+    }
+
+    /// <summary>
+    /// Verifies equally applicable static and instance overloads are diagnosed as ambiguous.
+    /// </summary>
+    [TestMethod]
+    [DataRow("Convert.ToString(null)", "Convert")]
+    [DataRow("text.CompareTo(null)", "String")]
+    public void Parse_AmbiguousMethodInvocation_ThrowsExpressionParseException(string expression, string typeName)
+    {
+        var variables = new Dictionary<string, object?>
+        {
+            ["text"] = "RDocs",
+        };
+
+        var exception = Assert.ThrowsExactly<ExpressionParseException>(
+            () => Evaluate<object>(expression, variables));
+
+        StringAssert.Contains(exception.Message, "Ambiguous invocation");
+        StringAssert.Contains(exception.Message, typeName);
+    }
+
+    /// <summary>
+    /// Verifies syntax diagnostics identify the zero-based offending token position.
+    /// </summary>
+    [TestMethod]
+    [DataRow("missing", 0)]
+    [DataRow("1 + true", 2)]
+    [DataRow("text.Missing", 5)]
+    [DataRow("text[\"x\"]", 4)]
+    [DataRow("1 2", 2)]
+    [DataRow("(1", 2)]
+    public void Parse_InvalidSyntax_ReportsOffendingPosition(string expression, int expectedPosition)
+    {
+        var variables = new Dictionary<string, object?>
+        {
+            ["text"] = "RDocs",
+        };
+
+        var exception = Assert.ThrowsExactly<ExpressionParseException>(
+            () => Evaluate<object>(expression, variables));
+
+        Assert.AreEqual(expectedPosition, exception.Position);
+    }
+
+    /// <summary>
+    /// Provides an intentionally unsafe object for access-boundary tests.
+    /// </summary>
+    private sealed class UnsafeProbe
+    {
+        /// <summary>
+        /// Provides an unsafe custom indexer for access-boundary tests.
+        /// </summary>
+        public int this[string key] => key.Length;
+
+        /// <summary>
+        /// Performs a simulated unsafe side effect.
+        /// </summary>
+        public int Run() => 1;
+    }
+
+    /// <summary>
+    /// Parses, compiles, and executes an expression with the requested result type.
+    /// </summary>
     private static T Evaluate<T>(string expression, IReadOnlyDictionary<string, object?>? variables = null)
     {
         var parsed = new ExpressionParser(expression, variables).Parse(typeof(T));
