@@ -2,6 +2,10 @@
 
 The Markdown-formatted template section of an `.rdoc` file supports multiple non-standard template syntax. Along with basic and extended Markdown syntax described [here](https://www.markdownguide.org/cheat-sheet/), the templates support the following:
 
+The template language below describes intended rendering behavior. The current
+implementation parses template structure and operands, but does not evaluate
+expressions, resolve template references, or render output.
+
 - `{{ ... }}` for Expressions to print to the template output
 - `{% ... %}` for Statements
 - `{# ... #}` for Comments not included in the template output
@@ -106,7 +110,7 @@ Example:
 
 # Reusable Template Components
 
-The `INCLUDE` statement renders another `.rdoc` file and outputs its template into the current template. It optionally accepts `WITH source [AS target]` mappings separated by commas. With `WITH`, it creates a fresh context containing only the mapped values; without `WITH`, it supplies the current context. Included YAML data and definitions are scoped to the included render and are not merged into the caller. The path is relative to the template containing the statement and may navigate outside that directory. Missing includes and include parse failures are reported while parsing the complete render graph.
+The intended `INCLUDE` statement renders another `.rdoc` file and optionally accepts `WITH source [AS target]` mappings separated by commas. INCLUDE targets are not currently loaded or validated.
 
 ```
 {% INCLUDE "header.rdoc" WITH title AS documentTitle %}
@@ -116,7 +120,7 @@ Body goes here.
 
 The `DEFINE` statement declares a named template body through `ENDDEFINE`. The `CALL` statement invokes it with a string literal matching that definition name. It optionally accepts `WITH source [AS target]` mappings separated by commas.
 
-When `WITH` is supplied, `CALL` creates a fresh context containing only the explicitly named mappings. When `WITH` is omitted, the current context is supplied. `DEFINE` names are case-sensitive. Repeating a name within one document is a parsing error; a local or later imported definition can override a definition from an earlier import. A missing referenced definition produces a parsing exception.
+`DEFINE` names are case-sensitive; repeating a name within one document is a parsing error. CALL targets are not currently resolved.
 
 ```
 {% DEFINE "greet" %}
@@ -130,4 +134,7 @@ Hello {{ name }}!
 
 Variable names are case-sensitive. A missing variable produces a source-located error. A `null` expression result renders as an empty string. Values are formatted with invariant culture, and expression results are emitted as raw Markdown/HTML without escaping.
 
-Standalone statement lines have their statement text and one adjacent newline removed from the output. Inline statements do not trim surrounding text. Standalone or block comments remove one adjacent newline; inline comments remove only the comment itself. All other literal whitespace is preserved.
+Standalone statement/comment lines remove the indentation, delimiter span, trailing line whitespace, and following newline. CRLF is consumed as one newline. At EOF, the delimiter's standalone line is removed without consuming the prior content line's newline. Inline statements preserve surrounding whitespace; inline comments remove only the comment span. Multiline comments remove their complete delimiter span and the following adjacent newline when the opening and closing lines otherwise contain only indentation/trailing spaces. All other literal whitespace and line endings are preserved.
+
+These output rules are intended behavior, not currently implemented. Circular
+`%IMPORT` detection is also unimplemented.

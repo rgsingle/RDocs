@@ -273,26 +273,6 @@ public sealed class RDocDocumentTests
     }
 
     /// <summary>
-    /// Verifies engine path reads wrap I/O failures with the original source location.
-    /// </summary>
-    [TestMethod]
-    public void Load_MissingFile_WrapsIoFailureWithDiagnostic()
-    {
-        WithTemporaryDirectory(directory =>
-        {
-            var path = Path.Combine(directory, "missing.rdoc");
-
-            var exception = Assert.ThrowsExactly<DocumentParseException>(
-                () => new RDocEngine().Load(path));
-
-            Assert.AreEqual(path, exception.Location?.SourceName);
-            Assert.AreEqual(1, exception.Location?.Line);
-            Assert.AreEqual(1, exception.Location?.Column);
-            Assert.IsInstanceOfType<FileNotFoundException>(exception.InnerException);
-        });
-    }
-
-    /// <summary>
     /// Verifies missing imports preserve the import location and underlying I/O cause.
     /// </summary>
     [TestMethod]

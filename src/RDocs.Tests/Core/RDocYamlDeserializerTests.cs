@@ -8,23 +8,18 @@ using System.IO;
 namespace RDocs.Tests.Core;
 
 /// <summary>
-/// Verifies the supported YAML data subset through the RDocs engine.
+/// Verifies the supported YAML data subset through parsed documents.
 /// </summary>
 [TestClass]
 public sealed class RDocYamlDeserializerTests
 {
-    /// <summary>
-    /// Supplies the engine used by each YAML test.
-    /// </summary>
-    private readonly RDocEngine _engine = new();
-
     /// <summary>
     /// Verifies mappings, sequences, comments, strings, and block scalars.
     /// </summary>
     [TestMethod]
     public void Load_CompleteYaml_DeserializesStructuredValues()
     {
-        var document = _engine.Load(Fixture("complete.rdoc"));
+        var document = new RDocDocument(Fixture("complete.rdoc"));
         var person = (Dictionary<string, object?>)document.Data["person"]!;
         var tags = (List<object?>)person["tags"]!;
 
@@ -42,7 +37,7 @@ public sealed class RDocYamlDeserializerTests
     [TestMethod]
     public void Load_CompleteYaml_ConvertsScalars()
     {
-        var document = _engine.Load(Fixture("complete.rdoc"));
+        var document = new RDocDocument(Fixture("complete.rdoc"));
 
         Assert.AreEqual(true, document.Data["enabled"]);
         Assert.AreEqual(false, document.Data["disabled"]);
@@ -62,7 +57,7 @@ public sealed class RDocYamlDeserializerTests
     [TestMethod]
     public void Load_CompleteYaml_ConvertsTimestamps()
     {
-        var document = _engine.Load(Fixture("complete.rdoc"));
+        var document = new RDocDocument(Fixture("complete.rdoc"));
 
         var created = (DateTime)document.Data["created"]!;
         var when = (DateTimeOffset)document.Data["when"]!;
@@ -79,7 +74,7 @@ public sealed class RDocYamlDeserializerTests
     {
         var path = Fixture("duplicate.rdoc");
 
-        var exception = Assert.ThrowsExactly<DocumentParseException>(() => _engine.Load(path));
+        var exception = Assert.ThrowsExactly<DocumentParseException>(() => new RDocDocument(path));
 
         Assert.IsNotNull(exception.Location);
         Assert.AreEqual(2, exception.Location.Value.Line);
@@ -92,7 +87,7 @@ public sealed class RDocYamlDeserializerTests
     [TestMethod]
     public void Load_MalformedYaml_ThrowsDocumentParseException()
     {
-        var exception = Assert.ThrowsExactly<DocumentParseException>(() => _engine.Load(Fixture("malformed.rdoc")));
+        var exception = Assert.ThrowsExactly<DocumentParseException>(() => new RDocDocument(Fixture("malformed.rdoc")));
 
         Assert.IsNotNull(exception.Location);
         Assert.AreEqual(3, exception.Location.Value.Line);

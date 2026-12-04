@@ -13,6 +13,8 @@ internal sealed class TemplateStatementHeader
     /// </summary>
     private TemplateStatementHeader(
         string content,
+        string payload,
+        SourceLocation payloadLocation,
         int endOffset,
         string keyword,
         SourceLocation keywordLocation,
@@ -20,6 +22,8 @@ internal sealed class TemplateStatementHeader
         IReadOnlyList<TemplateExpressionReference> expressionReferences)
     {
         Content = content;
+        Payload = payload;
+        PayloadLocation = payloadLocation;
         EndOffset = endOffset;
         Keyword = keyword;
         KeywordLocation = keywordLocation;
@@ -31,6 +35,16 @@ internal sealed class TemplateStatementHeader
     /// Gets the unmodified text between statement delimiters.
     /// </summary>
     public string Content { get; }
+
+    /// <summary>
+    /// Gets the trimmed statement payload after its keyword.
+    /// </summary>
+    public string Payload { get; }
+
+    /// <summary>
+    /// Gets the first significant payload character location.
+    /// </summary>
+    public SourceLocation PayloadLocation { get; }
 
     /// <summary>
     /// Gets the offset immediately after the statement delimiter.
@@ -86,8 +100,14 @@ internal sealed class TemplateStatementHeader
             significantStart,
             keyword);
 
+        var payload = statement[keyword.Length..].Trim();
+        var payloadLeading = TemplateParser.CountLeadingWhitespace(
+            statement[keyword.Length..]);
         return new TemplateStatementHeader(
             content,
+            payload,
+            parser.LocationAt(
+                significantStart + keyword.Length + payloadLeading),
             endOffset,
             keyword,
             keywordLocation,
@@ -132,12 +152,13 @@ internal sealed class TemplateStatementHeader
 
         if (keyword is "FOR" or "FOREACH")
         {
-            var inIndex = FindKeyword(body, "IN");
+            var inIndex = TemplateStatementSyntax.FindKeyword(body, "IN");
             if (inIndex >= 0)
             {
                 var expressionStart = inIndex + 2;
                 var expression = body[expressionStart..];
-                var indexIndex = FindKeyword(expression, "INDEX");
+                var indexIndex =
+                    TemplateStatementSyntax.FindKeyword(expression, "INDEX");
                 if (indexIndex >= 0)
                     expression = expression[..indexIndex];
 
@@ -152,13 +173,15 @@ internal sealed class TemplateStatementHeader
             return references;
         }
 
-        var withIndex = FindKeyword(body, "WITH");
+        var withIndex = TemplateStatementSyntax.FindKeyword(body, "WITH");
         if (withIndex >= 0)
         {
             var mappings = body[(withIndex + 4)..];
-            foreach (var (mapping, relativeStart) in SplitTopLevel(mappings, ','))
+            foreach (var (mapping, relativeStart) in
+                     TemplateStatementSyntax.SplitTopLevel(mappings))
             {
-                var asIndex = FindKeyword(mapping, "AS");
+                var asIndex =
+                    TemplateStatementSyntax.FindKeyword(mapping, "AS");
                 var source = asIndex >= 0 ? mapping[..asIndex] : mapping;
                 AddReference(
                     parser,
@@ -186,18 +209,20 @@ internal sealed class TemplateStatementHeader
 
         var trimmed = content.Trim();
         var body = trimmed[keyword.Length..];
-        var inIndex = FindKeyword(body, "IN");
+        var inIndex = TemplateStatementSyntax.FindKeyword(body, "IN");
         if (inIndex < 0)
             return;
 
         var bindings = body[..inIndex];
         var names = new HashSet<string>(StringComparer.Ordinal);
         var bodyOffset = significantStart + keyword.Length;
-        foreach (var (binding, relativeStart) in SplitTopLevel(bindings, ','))
+        foreach (var (binding, relativeStart) in
+                 TemplateStatementSyntax.SplitTopLevel(bindings))
         {
             var nameOffset = TemplateParser.CountLeadingWhitespace(binding);
             var name = binding.Trim();
-            if (name.Length == 0 || !IsIdentifier(name))
+            if (name.Length == 0 ||
+                !TemplateStatementSyntax.IsIdentifier(name))
                 continue;
 
             if (!names.Add(name))
@@ -210,7 +235,8 @@ internal sealed class TemplateStatementHeader
             return;
 
         var remainder = body[(inIndex + 2)..];
-        var indexIndex = FindKeyword(remainder, "INDEX");
+        var indexIndex =
+            TemplateStatementSyntax.FindKeyword(remainder, "INDEX");
         if (indexIndex < 0)
             return;
 
@@ -219,7 +245,7 @@ internal sealed class TemplateStatementHeader
             TemplateParser.CountLeadingWhitespace(indexText);
         var indexName = indexText.Trim();
         if (indexName.Length > 0 &&
-            IsIdentifier(indexName) &&
+            TemplateStatementSyntax.IsIdentifier(indexName) &&
             !names.Add(indexName))
         {
             var absoluteStart =
@@ -250,107 +276,4 @@ internal sealed class TemplateStatementHeader
             parser.LocationAt(bodyStart + relativeStart + leading)));
     }
 
-    /// <summary>
-    /// Splits a top-level comma list while retaining offsets.
-    /// </summary>
-    private static List<(string Text, int Offset)> SplitTopLevel(
-        string text,
-        char separator)
-    {
-        var values = new List<(string Text, int Offset)>();
-        var start = 0;
-        var depth = 0;
-        char? quote = null;
-        var escaped = false;
-        for (var index = 0; index < text.Length; index++)
-        {
-            var character = text[index];
-            if (quote.HasValue)
-            {
-                if (escaped)
-                    escaped = false;
-                else if (character == '\\')
-                    escaped = true;
-                else if (character == quote)
-                    quote = null;
-                continue;
-            }
-
-            if (character is '\'' or '"')
-                quote = character;
-            else if (character is '(' or '[')
-                depth++;
-            else if (character is ')' or ']')
-                depth--;
-            else if (character == separator && depth == 0)
-            {
-                values.Add((text[start..index], start));
-                start = index + 1;
-            }
-        }
-
-        values.Add((text[start..], start));
-        return values;
-    }
-
-    /// <summary>
-    /// Finds a standalone keyword outside nested expressions and strings.
-    /// </summary>
-    private static int FindKeyword(string text, string keyword)
-    {
-        var depth = 0;
-        char? quote = null;
-        var escaped = false;
-        for (var index = 0; index <= text.Length - keyword.Length; index++)
-        {
-            var character = text[index];
-            if (quote.HasValue)
-            {
-                if (escaped)
-                    escaped = false;
-                else if (character == '\\')
-                    escaped = true;
-                else if (character == quote)
-                    quote = null;
-                continue;
-            }
-
-            if (character is '\'' or '"')
-                quote = character;
-            else if (character is '(' or '[')
-                depth++;
-            else if (character is ')' or ']')
-                depth--;
-            else if (
-                depth == 0 &&
-                string.Compare(
-                    text,
-                    index,
-                    keyword,
-                    0,
-                    keyword.Length,
-                    StringComparison.Ordinal) == 0 &&
-                (index == 0 || char.IsWhiteSpace(text[index - 1])) &&
-                (index + keyword.Length == text.Length ||
-                 char.IsWhiteSpace(text[index + keyword.Length])))
-                return index;
-        }
-
-        return -1;
-    }
-
-    /// <summary>
-    /// Determines whether text is a supported variable identifier.
-    /// </summary>
-    private static bool IsIdentifier(string text)
-    {
-        if (text.Length == 0 || !(char.IsLetter(text[0]) || text[0] == '_'))
-            return false;
-
-        for (var index = 1; index < text.Length; index++)
-            if (!(char.IsLetterOrDigit(text[index]) || text[index] == '_'))
-                return false;
-
-        return true;
-    }
 }

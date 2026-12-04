@@ -5,7 +5,7 @@ using System.Collections.ObjectModel;
 namespace RDocs.Core.Parsing.Templates;
 
 /// <summary>
-/// Provides common data for a parsed template statement.
+/// Provides immutable keyword and source data for a flat statement section.
 /// </summary>
 public abstract class StatementTemplateSection : TemplateSection
 {
@@ -17,6 +17,7 @@ public abstract class StatementTemplateSection : TemplateSection
     {
         Content = header.Content;
         Statement = header.Content.Trim();
+        Payload = header.Payload;
         Keyword = header.Keyword;
         KeywordLocation = header.KeywordLocation;
         ExpressionReferences = new ReadOnlyCollection<TemplateExpressionReference>(
@@ -24,50 +25,33 @@ public abstract class StatementTemplateSection : TemplateSection
     }
 
     /// <summary>
-    /// Gets the unmodified text between statement delimiters.
+    /// Gets the unmodified delimiter content.
     /// </summary>
     public string Content { get; }
 
     /// <summary>
-    /// Gets the trimmed statement text.
+    /// Gets the trimmed full statement text.
     /// </summary>
     public string Statement { get; }
 
     /// <summary>
-    /// Gets the leading statement keyword.
+    /// Gets the trimmed payload after the keyword.
+    /// </summary>
+    public string Payload { get; }
+
+    /// <summary>
+    /// Gets the case-sensitive leading keyword.
     /// </summary>
     public string Keyword { get; }
 
     /// <summary>
-    /// Gets the statement keyword location.
+    /// Gets the keyword source location.
     /// </summary>
     public SourceLocation KeywordLocation { get; }
 
     /// <summary>
-    /// Gets dynamic expression references contained by the statement.
+    /// Gets located expression operands embedded in this statement.
     /// </summary>
     public IReadOnlyList<TemplateExpressionReference> ExpressionReferences { get; }
 
-    /// <summary>
-    /// Parses a statement and delegates block bodies to the selected subtype.
-    /// </summary>
-    internal static StatementTemplateSection Parse(
-        TemplateParser parser,
-        TemplateStatementHeader header)
-    {
-        StatementTemplateSection section = header.Keyword switch
-        {
-            "IF" => new IfStatementTemplateSection(header),
-            "FOR" => new ForStatementTemplateSection(header),
-            "FOREACH" => new ForeachStatementTemplateSection(header),
-            "DEFINE" => new DefineStatementTemplateSection(header),
-            _ => new SimpleStatementTemplateSection(header)
-        };
-
-        parser.AdvanceTo(header.EndOffset);
-        if (section is BlockStatementTemplateSection block)
-            block.ParseBody(parser);
-
-        return section;
-    }
 }

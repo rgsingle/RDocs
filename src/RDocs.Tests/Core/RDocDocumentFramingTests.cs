@@ -11,17 +11,12 @@ namespace RDocs.Tests.Core;
 public sealed class RDocDocumentFramingTests
 {
     /// <summary>
-    /// Supplies the engine used by each framing test.
-    /// </summary>
-    private readonly RDocEngine _engine = new();
-
-    /// <summary>
     /// Verifies that a template-only document begins with the separator.
     /// </summary>
     [TestMethod]
     public void Load_WithoutYaml_UsesSeparatorAsFirstLine()
     {
-        var document = _engine.Load(Fixture("Framing", "without-yaml.rdoc"));
+        var document = new RDocDocument(Fixture("Framing", "without-yaml.rdoc"));
 
         Assert.IsEmpty(document.Data);
         Assert.AreEqual($"# No YAML{Environment.NewLine}body{Environment.NewLine}", document.Template);
@@ -33,7 +28,7 @@ public sealed class RDocDocumentFramingTests
     [TestMethod]
     public void Load_LaterSeparator_RemainsLiteralTemplateContent()
     {
-        var document = _engine.Load(Fixture("Framing", "later-separator.rdoc"));
+        var document = new RDocDocument(Fixture("Framing", "later-separator.rdoc"));
 
         Assert.AreEqual("Example", document.Data["title"]);
         Assert.AreEqual($"Before{Environment.NewLine}---{Environment.NewLine}After{Environment.NewLine}", document.Template);
@@ -45,7 +40,8 @@ public sealed class RDocDocumentFramingTests
     [TestMethod]
     public void Parse_BlanksBeforeOnlySeparator_ThrowsLocatedException()
     {
-        var exception = Assert.ThrowsExactly<DocumentParseException>(() => _engine.Parse("\n---\nbody", "blank.rdoc"));
+        var exception = Assert.ThrowsExactly<DocumentParseException>(() =>
+            new RDocDocument(Path.GetFullPath("blank.rdoc"), "\n---\nbody"));
 
         Assert.IsNotNull(exception.Location);
         Assert.AreEqual(2, exception.Location.Value.Line);
@@ -57,7 +53,8 @@ public sealed class RDocDocumentFramingTests
     [TestMethod]
     public void Parse_MissingSeparator_ThrowsDocumentParseException()
     {
-        Assert.ThrowsExactly<DocumentParseException>(() => _engine.Parse("title: Missing", "missing.rdoc"));
+        Assert.ThrowsExactly<DocumentParseException>(() =>
+            new RDocDocument(Path.GetFullPath("missing.rdoc"), "title: Missing"));
     }
 
     /// <summary>

@@ -1,24 +1,43 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 
 namespace RDocs.Core.Parsing.Templates;
 
 /// <summary>
-/// Parses template text into ordered raw, statement, expression, and comment sections.
+/// Parses template text directly into an immutable flat section list.
 /// </summary>
 public sealed class TemplateParser
 {
-    private readonly object _parseGate = new();
-    private string _template = string.Empty;
-    private string _sourceName = string.Empty;
-    private int _baseOffset;
-    private int _baseLine;
-    private List<int> _lineStarts = [];
+    private readonly string _template;
+    private readonly string _sourceName;
+    private readonly int _baseOffset;
+    private readonly int _baseLine;
+    private readonly List<int> _lineStarts;
     private int _cursor;
-    private bool _isParsing;
 
     /// <summary>
-    /// Structurally parses template text without evaluating or rendering it.
+    /// Initializes a reusable parser.
+    /// </summary>
+    public TemplateParser()
+        : this(string.Empty, string.Empty, 0, 1)
+    {
+    }
+
+    /// <summary>
+    /// Initializes state owned by a single parse operation.
+    /// </summary>
+    private TemplateParser(string template, string sourceName, int baseOffset, int baseLine)
+    {
+        _template = template;
+        _sourceName = sourceName;
+        _baseOffset = baseOffset;
+        _baseLine = baseLine;
+        _lineStarts = BuildLineStarts(template);
+    }
+
+    /// <summary>
+    /// Iteratively parses and links template text without evaluating it.
     /// </summary>
     public IReadOnlyList<TemplateSection> Parse(
         string template,
@@ -31,87 +50,15 @@ public sealed class TemplateParser
 
         if (baseOffset < 0)
             throw new ArgumentOutOfRangeException(nameof(baseOffset));
-
         if (baseLine < 1)
             throw new ArgumentOutOfRangeException(nameof(baseLine));
 
-        lock (_parseGate)
-        {
-            if (_isParsing)
-                throw new InvalidOperationException(
-                    "TemplateParser cannot be reentered while parsing.");
-
-            _isParsing = true;
-            try
-            {
-                Initialize(template, sourceName, baseOffset, baseLine);
-                return ParseSections();
-            }
-            finally
-            {
-                Reset();
-            }
-        }
+        return new TemplateParser(template, sourceName, baseOffset, baseLine)
+            .ParseFlatSections();
     }
 
     /// <summary>
-    /// Parses sections until an allowed statement boundary or end of template.
-    /// </summary>
-    internal (
-        IReadOnlyList<TemplateSection> Sections,
-        TemplateStatementHeader? Boundary) ParseUntil(
-        IReadOnlySet<string>? boundaryKeywords,
-        string? expectedKeyword)
-    {
-        var sections = new List<TemplateSection>();
-        while (_cursor < _template.Length)
-        {
-            var delimiterStart = FindNextDelimiter(_cursor);
-            if (delimiterStart < 0)
-            {
-                if (_cursor < _template.Length)
-                    sections.Add(new RawTemplateSection(
-                        _template[_cursor..],
-                        LocationAt(_cursor)));
-
-                _cursor = _template.Length;
-                break;
-            }
-
-            if (delimiterStart > _cursor)
-            {
-                sections.Add(new RawTemplateSection(
-                    _template[_cursor..delimiterStart],
-                    LocationAt(_cursor)));
-                _cursor = delimiterStart;
-            }
-
-            var delimiter = _template[delimiterStart..(delimiterStart + 2)];
-            if (delimiter == "{%")
-            {
-                var header = TemplateStatementHeader.Parse(this, delimiterStart);
-                if (boundaryKeywords?.Contains(header.Keyword) == true)
-                    return (sections.AsReadOnly(), header);
-
-                if (TemplateStatementKeywords.IsBlockBoundary(header.Keyword))
-                    throw UnexpectedBoundary(header, expectedKeyword);
-
-                sections.Add(StatementTemplateSection.Parse(this, header));
-                continue;
-            }
-
-            sections.Add(delimiter switch
-            {
-                "{{" => ExpressionTemplateSection.Parse(this, delimiterStart),
-                _ => CommentTemplateSection.Parse(this, delimiterStart)
-            });
-        }
-
-        return (sections.AsReadOnly(), null);
-    }
-
-    /// <summary>
-    /// Reads a delimited section without advancing the parser cursor.
+    /// Reads one delimiter without advancing parser state.
     /// </summary>
     internal (string Content, int SignificantStart, int EndOffset) ReadDelimited(
         int delimiterStart)
@@ -138,18 +85,17 @@ public sealed class TemplateParser
     }
 
     /// <summary>
-    /// Advances the parser cursor to a previously parsed offset.
+    /// Advances after a parsed delimiter.
     /// </summary>
     internal void AdvanceTo(int offset)
     {
         if (offset < _cursor || offset > _template.Length)
             throw new ArgumentOutOfRangeException(nameof(offset));
-
         _cursor = offset;
     }
 
     /// <summary>
-    /// Converts a template offset into an original source location.
+    /// Converts a template-relative offset to an original source location.
     /// </summary>
     internal SourceLocation LocationAt(int offset)
     {
@@ -173,55 +119,345 @@ public sealed class TemplateParser
     }
 
     /// <summary>
-    /// Counts leading whitespace in text.
+    /// Counts leading whitespace in parser payload text.
     /// </summary>
     internal static int CountLeadingWhitespace(string text)
     {
         var count = 0;
         while (count < text.Length && char.IsWhiteSpace(text[count]))
             count++;
-
         return count;
     }
 
     /// <summary>
-    /// Initializes call-scoped mutable parsing state.
+    /// Parses all sections with an explicit block stack.
     /// </summary>
-    private void Initialize(
-        string template,
-        string sourceName,
-        int baseOffset,
-        int baseLine)
+    private IReadOnlyList<TemplateSection> ParseFlatSections()
     {
-        _template = template;
-        _sourceName = sourceName;
-        _baseOffset = baseOffset;
-        _baseLine = baseLine;
-        _lineStarts = BuildLineStarts(template);
-        _cursor = 0;
+        var sections = new List<TemplateSection>();
+        var blocks = new Stack<ParserBlockFrame>();
+
+        while (_cursor < _template.Length)
+        {
+            var delimiterStart = FindNextDelimiter(_cursor);
+            if (delimiterStart < 0)
+            {
+                AddRaw(sections, _cursor, _template.Length);
+                _cursor = _template.Length;
+                break;
+            }
+
+            var delimiter = _template[delimiterStart..(delimiterStart + 2)];
+            var endOffset = ReadDelimited(delimiterStart).EndOffset;
+            var trim = delimiter is "{%" or "{#"
+                ? FindStandaloneEnd(delimiterStart, endOffset)
+                : null;
+            var rawEnd = trim?.Start ?? delimiterStart;
+            AddRaw(sections, _cursor, rawEnd);
+
+            if (delimiter == "{{")
+            {
+                sections.Add(ExpressionTemplateSection.Parse(
+                    this,
+                    delimiterStart));
+                continue;
+            }
+
+            if (delimiter == "{#")
+            {
+                sections.Add(CommentTemplateSection.Parse(
+                    this,
+                    delimiterStart));
+                _cursor = trim?.End ?? endOffset;
+                continue;
+            }
+
+            var header = TemplateStatementHeader.Parse(this, delimiterStart);
+            ProcessStatement(sections, blocks, header);
+            _cursor = trim?.End ?? endOffset;
+        }
+
+        if (blocks.Count > 0)
+        {
+            var frame = blocks.Peek();
+            throw frame.Opener.MissingTerminator();
+        }
+
+        var definitionNames = new HashSet<string>(StringComparer.Ordinal);
+        for (var index = 0; index < sections.Count; index++)
+        {
+            sections[index].Index = index;
+            if (sections[index] is DefineStatementTemplateSection definition &&
+                !definitionNames.Add(definition.Name))
+                throw new TemplateParseException(
+                    $"Duplicate local definition '{definition.Name}'.",
+                    definition.KeywordLocation);
+        }
+
+        return new ReadOnlyCollection<TemplateSection>(sections);
     }
 
     /// <summary>
-    /// Clears call-scoped state after success or failure.
+    /// Adds and links a parsed statement without recursive body parsing.
     /// </summary>
-    private void Reset()
+    private void ProcessStatement(
+        List<TemplateSection> sections,
+        Stack<ParserBlockFrame> blocks,
+        TemplateStatementHeader header)
     {
-        _template = string.Empty;
-        _sourceName = string.Empty;
-        _baseOffset = 0;
-        _baseLine = 0;
-        _lineStarts = [];
-        _cursor = 0;
-        _isParsing = false;
+        switch (header.Keyword)
+        {
+            case "IF":
+                var ifSection = new IfStatementTemplateSection(header);
+                sections.Add(ifSection);
+                blocks.Push(new ParserBlockFrame(
+                    ifSection,
+                    ifSection,
+                    false));
+                break;
+            case "ELSEIF":
+                ProcessElseIf(sections, blocks, header);
+                break;
+            case "ELSE":
+                ProcessElse(sections, blocks, header);
+                break;
+            case "ENDIF":
+                RequireEmptyPayload(header);
+                CloseConditional(sections, blocks, header);
+                break;
+            case "FOR":
+                var forSection = new ForStatementTemplateSection(header);
+                sections.Add(forSection);
+                blocks.Push(new ParserBlockFrame(forSection));
+                break;
+            case "FOREACH":
+                var foreachSection =
+                    new ForeachStatementTemplateSection(header);
+                sections.Add(foreachSection);
+                blocks.Push(new ParserBlockFrame(foreachSection));
+                break;
+            case "ENDFOR":
+                RequireEmptyPayload(header);
+                CloseLoop(sections, blocks, header);
+                break;
+            case "DEFINE":
+                var definition =
+                    new DefineStatementTemplateSection(header);
+                sections.Add(definition);
+                blocks.Push(new ParserBlockFrame(definition));
+                break;
+            case "ENDDEFINE":
+                RequireEmptyPayload(header);
+                CloseDefinition(blocks, sections.Count, header);
+                break;
+            case "INCLUDE":
+            case "CALL":
+                sections.Add(new SimpleStatementTemplateSection(header));
+                break;
+            default:
+                throw new TemplateParseException(
+                    $"Unsupported template statement '{header.Keyword}'.",
+                    header.KeywordLocation);
+        }
     }
 
     /// <summary>
-    /// Parses all top-level sections.
+    /// Links the previous conditional branch to one new condition.
     /// </summary>
-    private IReadOnlyList<TemplateSection> ParseSections()
+    private static void ProcessElseIf(
+        List<TemplateSection> sections,
+        Stack<ParserBlockFrame> blocks,
+        TemplateStatementHeader header)
     {
-        var (sections, _) = ParseUntil(null, null);
-        return sections;
+        var frame = RequireFrame(blocks, "ELSEIF", header.KeywordLocation);
+        if (frame.ElseSeen)
+            throw new TemplateParseException(
+                "Template statement 'ELSEIF' cannot follow 'ELSE'.",
+                header.KeywordLocation);
+
+        frame.BranchJumps.Add(new JumpTemplateSection(
+            header.KeywordLocation));
+        sections.Add(frame.BranchJumps[^1]);
+        var branch = new IfStatementTemplateSection(header);
+        frame.LastConditional!.FalseTarget = sections.Count;
+        sections.Add(branch);
+        frame.LastConditional = branch;
+        frame.Conditions.Add(branch);
+    }
+
+    /// <summary>
+    /// Links the last condition to an optional ELSE body.
+    /// </summary>
+    private static void ProcessElse(
+        List<TemplateSection> sections,
+        Stack<ParserBlockFrame> blocks,
+        TemplateStatementHeader header)
+    {
+        var frame = RequireFrame(blocks, "ELSE", header.KeywordLocation);
+        if (frame.ElseSeen)
+            throw new TemplateParseException(
+                "Conditional block cannot contain more than one 'ELSE'.",
+                header.KeywordLocation);
+        if (!string.IsNullOrWhiteSpace(header.Payload))
+            throw new TemplateParseException(
+                "Template statement 'ELSE' cannot contain operands.",
+                header.KeywordLocation);
+
+        frame.BranchJumps.Add(new JumpTemplateSection(
+            header.KeywordLocation));
+        sections.Add(frame.BranchJumps[^1]);
+        frame.LastConditional!.FalseTarget = sections.Count;
+        frame.ElseSeen = true;
+    }
+
+    /// <summary>
+    /// Resolves all branch targets for one conditional block.
+    /// </summary>
+    private static void CloseConditional(
+        List<TemplateSection> sections,
+        Stack<ParserBlockFrame> blocks,
+        TemplateStatementHeader header)
+    {
+        var frame = RequireFrame(blocks, "ENDIF", header.KeywordLocation);
+        var end = sections.Count;
+        if (!frame.ElseSeen)
+            frame.LastConditional!.FalseTarget = end;
+        foreach (var jump in frame.BranchJumps)
+            jump.Target = end;
+        foreach (var condition in frame.Conditions)
+        {
+            condition.ClosingKeywordLocation = header.KeywordLocation;
+            condition.EndTarget = end;
+        }
+        blocks.Pop();
+    }
+
+    /// <summary>
+    /// Adds one linked loop terminator.
+    /// </summary>
+    private static void CloseLoop(
+        List<TemplateSection> sections,
+        Stack<ParserBlockFrame> blocks,
+        TemplateStatementHeader header)
+    {
+        var frame = blocks.Count == 0 ? null : blocks.Peek();
+        if (frame?.Opener is not (ForStatementTemplateSection or
+            ForeachStatementTemplateSection))
+            throw UnexpectedBoundary(
+                header,
+                frame?.Opener.ClosingKeyword);
+
+        var opener = frame.Opener;
+        sections.Add(new LoopEndStatementTemplateSection(
+            header,
+            opener));
+        opener.ClosingKeywordLocation = header.KeywordLocation;
+        opener.EndTarget = sections.Count;
+        blocks.Pop();
+    }
+
+    /// <summary>
+    /// Links a definition's exclusive source range end.
+    /// </summary>
+    private static void CloseDefinition(
+        Stack<ParserBlockFrame> blocks,
+        int endIndex,
+        TemplateStatementHeader header)
+    {
+        var frame = blocks.Count == 0 ? null : blocks.Peek();
+        if (frame?.Opener is not DefineStatementTemplateSection definition)
+            throw UnexpectedBoundary(
+                header,
+                frame?.Opener.ClosingKeyword);
+
+        definition.ClosingKeywordLocation = header.KeywordLocation;
+        definition.EndTarget = endIndex;
+        blocks.Pop();
+    }
+
+    /// <summary>
+    /// Requires a matching conditional parser frame.
+    /// </summary>
+    private static ParserBlockFrame RequireFrame(
+        Stack<ParserBlockFrame> blocks,
+        string keyword,
+        SourceLocation location)
+    {
+        var frame = blocks.Count == 0 ? null : blocks.Peek();
+        if (frame?.Opener is not IfStatementTemplateSection)
+            throw new TemplateParseException(
+                blocks.Count == 0
+                    ? $"Unexpected template statement keyword '{keyword}'."
+                    : $"Template statement keyword '{keyword}' does not match expected '{frame!.Opener.ClosingKeyword}'.",
+                location);
+        return frame!;
+    }
+
+    /// <summary>
+    /// Requires a boundary-only statement to have no operand.
+    /// </summary>
+    private static void RequireEmptyPayload(TemplateStatementHeader header)
+    {
+        if (!string.IsNullOrWhiteSpace(header.Payload))
+            throw new TemplateParseException(
+                $"Template statement '{header.Keyword}' cannot contain operands.",
+                header.KeywordLocation);
+    }
+
+    /// <summary>
+    /// Creates a mismatched or orphaned boundary error.
+    /// </summary>
+    private static TemplateParseException UnexpectedBoundary(
+        TemplateStatementHeader header,
+        string? expectedKeyword)
+    {
+        var message = expectedKeyword is null
+            ? $"Unexpected template statement keyword '{header.Keyword}'."
+            : $"Template statement keyword '{header.Keyword}' does not match expected '{expectedKeyword}'.";
+        return new TemplateParseException(message, header.KeywordLocation);
+    }
+
+    /// <summary>
+    /// Adds one source-ordered literal section.
+    /// </summary>
+    private void AddRaw(
+        List<TemplateSection> sections,
+        int start,
+        int end)
+    {
+        if (end <= start)
+            return;
+        sections.Add(new RawTemplateSection(
+            _template[start..end],
+            LocationAt(start)));
+    }
+
+    /// <summary>
+    /// Locates a complete standalone delimiter line and following newline.
+    /// </summary>
+    private (int Start, int End)? FindStandaloneEnd(int start, int end)
+    {
+        var lineStart = start == 0
+            ? 0
+            : _template.LastIndexOf('\n', start - 1) + 1;
+        var lineEnd = _template.IndexOf('\n', end);
+        var contentEnd = lineEnd < 0 ? _template.Length : lineEnd;
+        if (!OnlyHorizontalWhitespace(lineStart, start) ||
+            !OnlyHorizontalWhitespace(end, contentEnd))
+            return null;
+
+        return (lineStart, lineEnd < 0 ? _template.Length : lineEnd + 1);
+    }
+
+    /// <summary>
+    /// Determines whether a slice contains line indentation only.
+    /// </summary>
+    private bool OnlyHorizontalWhitespace(int start, int end)
+    {
+        for (var index = start; index < end; index++)
+            if (_template[index] is not (' ' or '\t' or '\r'))
+                return false;
+        return true;
     }
 
     /// <summary>
@@ -229,14 +465,17 @@ public sealed class TemplateParser
     /// </summary>
     private int FindNextDelimiter(int start)
     {
-        var expression = _template.IndexOf("{{", start, StringComparison.Ordinal);
-        var statement = _template.IndexOf("{%", start, StringComparison.Ordinal);
-        var comment = _template.IndexOf("{#", start, StringComparison.Ordinal);
         var result = -1;
-        foreach (var value in new[] { expression, statement, comment })
-            if (value >= 0 && (result < 0 || value < result))
-                result = value;
-
+        foreach (var candidate in new[]
+                 {
+                     _template.IndexOf("{{", start, StringComparison.Ordinal),
+                     _template.IndexOf("{%", start, StringComparison.Ordinal),
+                     _template.IndexOf("{#", start, StringComparison.Ordinal)
+                 })
+        {
+            if (candidate >= 0 && (result < 0 || candidate < result))
+                result = candidate;
+        }
         return result;
     }
 
@@ -261,44 +500,25 @@ public sealed class TemplateParser
                     escaped = true;
                 else if (character == quote)
                     quote = null;
-
                 continue;
             }
 
             if (character is '\'' or '"')
-            {
                 quote = character;
-                continue;
-            }
-
-            if (string.Compare(
-                    _template,
-                    index,
-                    delimiter,
-                    0,
-                    delimiter.Length,
-                    StringComparison.Ordinal) == 0)
+            else if (string.Compare(
+                         _template,
+                         index,
+                         delimiter,
+                         0,
+                         delimiter.Length,
+                         StringComparison.Ordinal) == 0)
                 return index;
         }
-
         return -1;
     }
 
     /// <summary>
-    /// Creates a located error for an unexpected block boundary.
-    /// </summary>
-    private static TemplateParseException UnexpectedBoundary(
-        TemplateStatementHeader header,
-        string? expectedKeyword)
-    {
-        var message = expectedKeyword is null
-            ? $"Unexpected template statement keyword '{header.Keyword}'."
-            : $"Template statement keyword '{header.Keyword}' does not match expected '{expectedKeyword}'.";
-        return new TemplateParseException(message, header.KeywordLocation);
-    }
-
-    /// <summary>
-    /// Creates line-start offsets for source-location calculations.
+    /// Builds source line-start offsets.
     /// </summary>
     private static List<int> BuildLineStarts(string template)
     {
@@ -306,7 +526,6 @@ public sealed class TemplateParser
         for (var index = 0; index < template.Length; index++)
             if (template[index] == '\n')
                 starts.Add(index + 1);
-
         return starts;
     }
 }
