@@ -202,6 +202,54 @@ public sealed class RDocApplicationTests
     }
 
     /// <summary>
+    /// Verifies the documented quick-start example renders through the CLI.
+    /// </summary>
+    [TestMethod]
+    public void Run_DocumentedQuickStartExample_RendersYamlControlFlowAndInclude()
+    {
+        var input = Path.Combine(AppContext.BaseDirectory, "examples", "quick-start.rdoc");
+        var directory = Path.Combine(Path.GetTempPath(), $"RDocs-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var output = Path.Combine(directory, "quick-start.md");
+        try
+        {
+            var console = new MemoryConsole();
+            var exitCode = CreateApplication(console).Run(["render", input, output]);
+
+            Assert.AreEqual((int)ExitCode.Success, exitCode, console.Error.ToString());
+            Assert.AreEqual(
+                string.Join(
+                    Environment.NewLine,
+                    "# Project Notes",
+                    "",
+                    "Simple source. Structured documents.",
+                    "",
+                    "Status: published.",
+                    "",
+                    "- Step 1",
+                    "- Step 2",
+                    "- Step 3",
+                    "",
+                    "*Generated with RDocs: Project Notes*",
+                    ""),
+                File.ReadAllText(output));
+            var bytes = File.ReadAllBytes(output);
+            Assert.IsFalse(
+                bytes.Length >= 3 &&
+                bytes[0] == 0xEF &&
+                bytes[1] == 0xBB &&
+                bytes[2] == 0xBF,
+                "CLI output should be UTF-8 without a byte-order mark.");
+        }
+        finally
+        {
+            if (File.Exists(output))
+                File.Delete(output);
+            Directory.Delete(directory);
+        }
+    }
+
+    /// <summary>
     /// Builds arguments for each supported CLI invocation form.
     /// </summary>
     private static string[] CreateArguments(

@@ -99,3 +99,7 @@ loaded; imported templates are neither parsed nor rendered. Other root directive
 retained as data and must also follow all imports. Missing files, invalid data, absolute
 paths, and late imports produce source-located errors. Circular imports are not detected;
 users must prevent them, since recursive loading can exhaust the process stack.
+
+`%IMPORT` only merges YAML data; it does not render the imported document's
+template. To render another document as part of the output, use the template
+`INCLUDE` statement instead (see [reusable template components](markdown-template.md#reusable-template-components)).

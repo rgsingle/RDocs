@@ -34,9 +34,9 @@ sections retain surrounding literal text and raw sections preserve LF or CRLF.
 Each parse owns its mutable state, so a `TemplateParser` can be reused
 concurrently or after failure. Sections do not retain runtime collaborators.
 
-## Deferred Rendering
+## Rendering
 
-`RDocRenderer` is the initial public rendering entry point. Its constructor accepts
+`RDocRenderer` is the public rendering entry point. Its constructor accepts
 an `RDocDocument` and a `ReadOnlyDictionary<string, object?>` of overrides, rejects
 null arguments, retains the document reference, and shallow-copies override entries
 using case-sensitive ordinal keys. Its getter-only `Document` and `Overrides`
@@ -45,3 +45,6 @@ the caller. `Render()` copies document data and applies overrides, replacing
 same-named values (including null) and adding new keys without modifying document data.
 
 `string Render()` traverses template sections in order, preserving literal text, omitting comments, and evaluating expressions against the merged data. Results are formatted with invariant culture, with null emitted as empty text. Expression failures are reported as source-located `RDocRenderException` instances. Conditionals and loops follow the linked section targets. Loop bindings shadow outer values until the loop ends, and enumerators are disposed. Empty templates return an empty string. INCLUDE resolves paths relative to the containing document and renders the child using its own data and explicitly mapped overrides; circular INCLUDE references are rejected. The CLI loads and renders an `.rdoc` file, then writes the output without replacing an existing destination.
+
+YAML `%IMPORT` cycles are not detected, and recursive loading can exhaust the
+process stack. Counted `FOR` loops have no maximum iteration limit.
