@@ -82,7 +82,7 @@ public sealed class RDocDocumentTests
     [TestMethod]
     public void Constructor_EagerlyLoadsDirectAndTransitiveImports()
     {
-        var document = RDocDocument.Load(Fixture("root.rdoc"));
+        var document = new RDocDocument(Fixture("root.rdoc"));
 
         Assert.HasCount(2, document.Imports);
         Assert.AreEqual("first.rdoc", Path.GetFileName(document.Imports[0].FilePath));
@@ -99,7 +99,7 @@ public sealed class RDocDocumentTests
     [TestMethod]
     public void Constructor_ImportsPreserveLocalData()
     {
-        var document = RDocDocument.Load(Fixture("root.rdoc"));
+        var document = new RDocDocument(Fixture("root.rdoc"));
         var shared = (Dictionary<string, object?>)document.Data["shared"]!;
 
         Assert.AreEqual("local", document.Data["title"]);
@@ -123,6 +123,35 @@ public sealed class RDocDocumentTests
         Assert.IsNotNull(exception.Location);
         Assert.AreEqual("relative/example.rdoc", exception.Location.Value.SourceName);
         StringAssert.Contains(exception.Message, "must be absolute");
+    }
+
+    /// <summary>
+    /// Verifies the path-only constructor also rejects relative file paths before reading.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_PathOnlyRelativeFilePath_ThrowsLocatedParseException()
+    {
+        var exception = Assert.ThrowsExactly<DocumentParseException>(
+            () => new RDocDocument("relative/example.rdoc"));
+
+        Assert.IsNotNull(exception.Location);
+        Assert.AreEqual("relative/example.rdoc", exception.Location.Value.SourceName);
+        StringAssert.Contains(exception.Message, "must be absolute");
+    }
+
+    /// <summary>
+    /// Verifies the path-only constructor reads and parses the file.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_FilePath_ReadsDocument()
+    {
+        var path = Path.GetFullPath(Fixture("first.rdoc"));
+
+        var document = new RDocDocument(path);
+
+        Assert.AreEqual(path, document.FilePath);
+        Assert.AreEqual(path, document.TemplateSections[0].Location.SourceName);
+        Assert.AreEqual("first", document.Data["title"]);
     }
 
     /// <summary>
@@ -189,7 +218,7 @@ public sealed class RDocDocumentTests
     /// Gets a copied import fixture path.
     /// </summary>
     private static string Fixture(string fileName) =>
-        Path.Combine(AppContext.BaseDirectory, "Fixtures", "Imports", fileName);
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Imports", fileName));
 
     /// <summary>
     /// Creates an absolute path without requiring the target to exist.

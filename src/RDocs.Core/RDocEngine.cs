@@ -16,7 +16,34 @@ public sealed class RDocEngine : IRDocEngine
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        return RDocDocument.Load(path);
+        var location = new SourceLocation(path, 0, 1, 1);
+        string absolutePath;
+        try
+        {
+            absolutePath = Path.GetFullPath(path);
+        }
+        catch (Exception exception) when (
+            exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            throw new DocumentParseException(
+                $"Invalid document path '{path}'.",
+                location,
+                exception);
+        }
+
+        try
+        {
+            return new RDocDocument(absolutePath);
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or
+            ArgumentException or NotSupportedException)
+        {
+            throw new DocumentParseException(
+                $"Unable to read document '{absolutePath}'.",
+                location,
+                exception);
+        }
     }
 
     /// <summary>

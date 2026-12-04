@@ -4,7 +4,7 @@ RDocs parsing is divided into document framing, YAML deserialization, import res
 
 ## Document Pipeline
 
-1. `RDocs.Core.RDocDocument` accepts an absolute file path and unmodified text, then locates the first line beginning with `---` in `SeparatorLocation`. `RDocEngine` converts supplied root paths to absolute paths before construction.
+1. `RDocs.Core.RDocDocument` provides two required construction paths: an absolute file path, or an absolute file path plus intentionally supplied raw text. Both validate the absolute path and route through `Initialize`. `RDocEngine` converts supplied root paths to absolute paths before construction.
 2. Text before the separator is retained as the YAML section. Text after the separator is retained as the Markdown/template section with original line endings.
 3. `SimpleYamlDeserializer` in `RDocs.Core.Parsing.Yaml` parses the supported YAML subset into `YamlDeserializationResult`. The result exposes local metadata in `Data` and ordered `%IMPORT` declarations as source-located `RDocImport` values; directives are never added to metadata.
 4. `TemplateParser` in `RDocs.Core.Parsing.Templates` lexically splits the template into an ordered `RDocDocument.TemplateSections` list of `TemplateSection` instances:
@@ -12,7 +12,7 @@ RDocs parsing is divided into document framing, YAML deserialization, import res
    - `ExpressionTemplateSection` for `{{ ... }}` content
    - `StatementTemplateSection` for `{% ... %}` content
    - `CommentTemplateSection` for `{# ... #}` content
-5. `RDocDocument` eagerly resolves every `%IMPORT` declaration, reads the referenced file, and stores the resulting child `RDocDocument` in the parent's `Imports` list. Each child retains only its own YAML `Data`; construction does not merge imported values.
+5. `RDocDocument` eagerly resolves every `%IMPORT` declaration and uses the path constructor to read the referenced file and store the child `RDocDocument` in the parent's `Imports` list. Each child retains only its own YAML `Data`; construction does not merge imported values.
 
 ## Imports
 
@@ -20,7 +20,9 @@ Every relative `%IMPORT` path is resolved against the declaring document's absol
 
 Import cycles are therefore not checked during parsing. A cyclic import graph recursively constructs children until stack exhaustion or process termination. Because construction does not terminate, cycle validation cannot be meaningfully deferred to a future renderer.
 
-Import reads and paths are resolved relative to the containing document. Missing files, invalid paths, and malformed child documents retain the `%IMPORT` declaration location or child document location as the source of their diagnostic. Root file loading is exposed through `RDocDocument.Load`, while `RDocEngine.Parse` converts its source name to an absolute path before supplying raw content.
+Import reads and paths are resolved relative to the containing document. Missing files, invalid paths, and malformed child documents retain the `%IMPORT` declaration location or child document location as the source of their diagnostic.
+
+The path-only `RDocDocument` constructor calls `File.ReadAllText` directly. Direct callers therefore observe the underlying I/O exception shape; `RDocEngine.Load` and import construction wrap those file-read failures as source-located `DocumentParseException` values. `RDocEngine.Parse` converts its source name to an absolute path before using the explicit raw-text constructor.
 
 ## Template Sections
 

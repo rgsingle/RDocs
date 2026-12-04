@@ -57,34 +57,24 @@ public sealed class RDocDocument
         Array.Empty<RDocDocument>();
 
     /// <summary>
-    /// Initializes a parsed document from a file path and raw text.
+    /// Initializes a parsed document from an absolute file path and supplied raw text.
     /// </summary>
     public RDocDocument(string filePath, string rawText)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        ValidateAbsolutePath(filePath);
         ArgumentNullException.ThrowIfNull(rawText);
-
-        if (!Path.IsPathFullyQualified(filePath))
-        {
-            throw new DocumentParseException(
-                "RDocDocument file paths must be absolute.",
-                new SourceLocation(filePath, 0, 1, 1));
-        }
 
         Initialize(filePath, rawText);
     }
 
     /// <summary>
-    /// Loads and constructs a document graph from a file path.
+    /// Loads and parses a document from an absolute file path.
     /// </summary>
-    public static RDocDocument Load(string path)
+    public RDocDocument(string filePath)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ValidateAbsolutePath(filePath);
 
-        var location = new SourceLocation(path, 0, 1, 1);
-        var canonicalPath = GetCanonicalPath(path, location);
-        var content = ReadDocument(canonicalPath, path, null);
-        return new RDocDocument(canonicalPath, content);
+        Initialize(filePath, File.ReadAllText(filePath));
     }
 
     /// <summary>
@@ -107,8 +97,19 @@ public sealed class RDocDocument
         foreach (var import in yaml.Imports)
         {
             var importedPath = ResolveImport(filePath, import);
-            var content = ReadDocument(importedPath, importedPath, import.Location);
-            imports.Add(new RDocDocument(importedPath, content));
+            try
+            {
+                imports.Add(new RDocDocument(importedPath));
+            }
+            catch (Exception exception) when (
+                exception is IOException or UnauthorizedAccessException or
+                ArgumentException or NotSupportedException)
+            {
+                throw new DocumentParseException(
+                    $"Unable to read imported document '{importedPath}'.",
+                    import.Location,
+                    exception);
+            }
         }
 
         Imports = new ReadOnlyCollection<RDocDocument>(imports);
@@ -149,46 +150,16 @@ public sealed class RDocDocument
     }
 
     /// <summary>
-    /// Reads a document while retaining source-located I/O diagnostics.
+    /// Validates an absolute document path and reports relative paths as source-located parse errors.
     /// </summary>
-    private static string ReadDocument(
-        string canonicalPath,
-        string displayName,
-        SourceLocation? referenceLocation)
+    private static void ValidateAbsolutePath(string filePath)
     {
-        try
-        {
-            return File.ReadAllText(canonicalPath);
-        }
-        catch (Exception exception) when (
-            exception is IOException or UnauthorizedAccessException or
-            ArgumentException or NotSupportedException)
-        {
-            var location = referenceLocation ?? new SourceLocation(displayName, 0, 1, 1);
-            throw new DocumentParseException(
-                $"Unable to read imported document '{canonicalPath}'.",
-                location,
-                exception);
-        }
-    }
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
-    /// <summary>
-    /// Converts a document path into the graph's canonical identity.
-    /// </summary>
-    private static string GetCanonicalPath(string path, SourceLocation location)
-    {
-        try
-        {
-            return Path.GetFullPath(path);
-        }
-        catch (Exception exception) when (
-            exception is ArgumentException or NotSupportedException or PathTooLongException)
-        {
+        if (!Path.IsPathRooted(filePath) || !Path.IsPathFullyQualified(filePath))
             throw new DocumentParseException(
-                $"Invalid document path '{path}'.",
-                location,
-                exception);
-        }
+                "RDocDocument file paths must be absolute.",
+                new SourceLocation(filePath, 0, 1, 1));
     }
 
     /// <summary>
