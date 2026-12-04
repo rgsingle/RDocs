@@ -92,7 +92,7 @@ public sealed class RDocDocument
         var yaml = string.IsNullOrWhiteSpace(Yaml)
             ? new YamlDeserializationResult(new Dictionary<string, object?>(), [])
             : new SimpleYamlDeserializer(Yaml, filePath).Deserialize();
-        Data = CreateData(yaml.Data);
+        Data = yaml.Data;
         var imports = new List<RDocDocument>();
         foreach (var import in yaml.Imports)
         {
@@ -119,12 +119,6 @@ public sealed class RDocDocument
             framed.TemplateOffset,
             framed.TemplateLine);
     }
-
-    /// <summary>
-    /// Copies parsed data into a read-only mapping.
-    /// </summary>
-    private static ReadOnlyDictionary<string, object?> CreateData(IReadOnlyDictionary<string, object?> data) =>
-        new(new Dictionary<string, object?>(data, StringComparer.Ordinal));
 
     /// <summary>
     /// Resolves a relative import path against its containing document.

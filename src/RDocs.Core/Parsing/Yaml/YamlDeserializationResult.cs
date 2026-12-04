@@ -25,7 +25,8 @@ public sealed class YamlDeserializationResult
         IReadOnlyDictionary<string, object?> data,
         IReadOnlyList<RDocImport> imports)
     {
-        Data = data;
+        Data = new ReadOnlyDictionary<string, object?>(
+            new Dictionary<string, object?>(data, System.StringComparer.Ordinal));
         Imports = new ReadOnlyCollection<RDocImport>(
             new List<RDocImport>(imports));
     }

@@ -2,6 +2,7 @@ using RDocs.Core;
 using RDocs.Core.Parsing.Yaml;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
 
 namespace RDocs.Tests.Core;
@@ -113,6 +114,24 @@ public sealed class RDocYamlDeserializerTests
         Assert.AreEqual("shared.rdoc", result.Imports[0].FilePath);
         Assert.AreEqual(3, result.Imports[0].Location.Line);
         Assert.AreEqual("parser", ((List<object?>)result.Data["items"]!)[0]);
+    }
+
+    /// <summary>
+    /// Verifies YAML results own a read-only top-level data snapshot.
+    /// </summary>
+    [TestMethod]
+    public void Deserialize_Data_IsReadOnlyTopLevelSnapshot()
+    {
+        var input = new Dictionary<string, object?>
+        {
+            ["name"] = "RDocs",
+        };
+        var result = new YamlDeserializationResult(input, []);
+
+        input["name"] = "Changed";
+
+        Assert.AreEqual("RDocs", result.Data["name"]);
+        Assert.IsInstanceOfType<ReadOnlyDictionary<string, object?>>(result.Data);
     }
 
     /// <summary>
