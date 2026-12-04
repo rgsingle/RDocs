@@ -26,6 +26,65 @@ public sealed class ExpressionParserTests
         Assert.AreEqual(expected, actual);
     }
 
+    /// <summary>
+    /// Verifies bitwise operators use C# precedence and honor parentheses.
+    /// </summary>
+    [TestMethod]
+    [DataRow("1 | 2 & 4", 1)]
+    [DataRow("1 | 3 ^ 1", 3)]
+    [DataRow("7 ^ 3 & 1", 6)]
+    [DataRow("(1 | 2) & 4", 0)]
+    [DataRow("1 ^ 3 ^ 7", 5)]
+    public void Parse_MixedBitwiseOperators_UsesPrecedence(string expression, int expected)
+    {
+        Assert.AreEqual(expected, Evaluate<int>(expression));
+    }
+
+    /// <summary>
+    /// Verifies boolean bitwise precedence relative to comparisons and short-circuit operators.
+    /// </summary>
+    [TestMethod]
+    [DataRow("true | true ^ true", true)]
+    [DataRow("true ^ true & false", true)]
+    [DataRow("(true | true) ^ true", false)]
+    [DataRow("1 == 1 | false && false", false)]
+    [DataRow("false && true | true", false)]
+    public void Parse_MixedBooleanOperators_UsesPrecedence(string expression, bool expected)
+    {
+        Assert.AreEqual(expected, Evaluate<bool>(expression));
+    }
+
+    /// <summary>
+    /// Verifies both unsigned-long suffix orders and letter cases across integer bases.
+    /// </summary>
+    [TestMethod]
+    [DataRow("42")]
+    [DataRow("0x2A")]
+    [DataRow("0b101010")]
+    public void Parse_UnsignedLongSuffix_ReturnsUInt64(string digits)
+    {
+        foreach (var suffix in new[] { "UL", "Ul", "uL", "ul", "LU", "Lu", "lU", "lu" })
+        {
+            object value = Evaluate<object>(digits + suffix);
+            Assert.AreEqual(typeof(ulong), value.GetType(), digits + suffix);
+            Assert.AreEqual(42UL, value, digits + suffix);
+        }
+    }
+
+    /// <summary>
+    /// Verifies duplicate and trailing integer suffix characters remain invalid.
+    /// </summary>
+    [TestMethod]
+    [DataRow("42UU")]
+    [DataRow("42LL")]
+    [DataRow("42LUL")]
+    [DataRow("0x2ALUU")]
+    [DataRow("0b101ULx")]
+    public void Parse_InvalidIntegerSuffix_ThrowsExpressionParseException(string expression)
+    {
+        Assert.ThrowsExactly<ExpressionParseException>(() => Evaluate<object>(expression));
+    }
+
     [TestMethod]
     [DataRow("1.5", typeof(double), 1.5d)]
     [DataRow("1e2", typeof(double), 100d)]
@@ -163,6 +222,18 @@ public sealed class ExpressionParserTests
         var actual = Evaluate<char>("'\\''");
 
         Assert.AreEqual('\'', actual);
+    }
+
+    /// <summary>
+    /// Verifies eight-digit Unicode escapes work through expression tokenization.
+    /// </summary>
+    [TestMethod]
+    public void Parse_UnicodeEscapes_ReturnsDecodedLiterals()
+    {
+        Assert.AreEqual("A\U0001F600", Evaluate<string>("\"\\U00000041\\U0001F600\""));
+        Assert.AreEqual('A', Evaluate<char>("'\\U00000041'"));
+        Assert.AreEqual("\\U00000041", Evaluate<string>("\"\\\\U00000041\""));
+        Assert.ThrowsExactly<ExpressionParseException>(() => Evaluate<char>("'\\U0001F600'"));
     }
 
     /// <summary>

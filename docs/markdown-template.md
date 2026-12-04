@@ -21,13 +21,13 @@ Parenthetical expressions are evaluated before non-grouped expressions. Place ex
 The simplest form of expressions are literals. Literals are representations for values such as strings and numbers. The following literals exist:
 
 `"Hello World"`
-Everything between two double quotes is a string. Strings support C#-style common and Unicode escape sequences. Strings are useful whenever you need text in the template (e.g. as arguments to function calls and filters, or just to extend or include a template).
+Everything between two double quotes is a string. Strings support C#-style common and Unicode escape sequences, including eight-digit escapes such as `"\U0001F600"`. Strings are useful whenever you need text in the template (e.g. as arguments to function calls and filters, or just to extend or include a template).
 
 `'A'`
-Everything between two single quotes is a C#-style `char` literal, supports C#-style escapes, and must contain exactly one character.
+Everything between two single quotes is a C#-style `char` literal, supports C#-style escapes, and must contain exactly one UTF-16 code unit. Supplementary Unicode characters require a string rather than a `char`.
 
 `42`
-Integers are whole numbers without a decimal part. Decimal, hexadecimal, binary, and C# integer suffix forms are supported according to the expression parser's numeric rules.
+Integers are whole numbers without a decimal part. Decimal, hexadecimal, binary, and C# integer suffix forms are supported according to the expression parser's numeric rules. Unsigned long suffixes can be written as `UL` or `LU` in either case, for example `42UL` or `0x2Alu`.
 
 `42.23` / `42.1e2`
 Floating point numbers can be written using a `.` as a decimal mark. They can also be written in scientific notation with an upper or lower case `e`. C#-style floating-point and decimal suffix forms are supported.
@@ -39,7 +39,7 @@ Boolean values
 
 Arithmetic operators include `+`, `-`, `*`, `/`, `%`, `<<`, and `>>`.
 
-The `&`, `|`, and `^` operators perform C#-style bitwise AND, OR, and exclusive OR for compatible integral operands. They support logical AND, OR, and exclusive OR respectively when applied to boolean operands. Operators follow C# precedence and associativity. Integer arithmetic is checked and throws a render-time expression error when overflow occurs.
+The `&`, `|`, and `^` operators perform C#-style bitwise AND, OR, and exclusive OR for compatible integral operands. They support logical AND, OR, and exclusive OR respectively when applied to boolean operands. Their precedence, highest to lowest, is `&`, `^`, then `|`; operators at the same level associate left to right. Integer arithmetic is checked and throws a render-time expression error when overflow occurs.
 
 ### Logic & Comparisons
 

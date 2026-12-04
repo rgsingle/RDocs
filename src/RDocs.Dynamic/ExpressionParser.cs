@@ -121,32 +121,46 @@ namespace RDocs.Dynamic
         /// </summary>
         private Expression ParseAndOperator()
         {
-            Expression left = ParseLogicalAndOrOperator();
+            Expression left = ParseBitwiseOrOperator();
             while (currentToken.Id == TokenId.DoubleAmpersand)
             {
                 Token op = currentToken;
                 NextToken();
 
-                Expression right = ParseLogicalAndOrOperator();
+                Expression right = ParseBitwiseOrOperator();
                 ExpressionPromoter.CheckAndPromoteOperands(typeof(ILogicalSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
                 left = Expression.AndAlso(left, right);
             }
             return left;
         }
 
-        // &, | bitwise operators
         /// <summary>
-        /// Parses and validates logical and or operator.
+        /// Parses bitwise OR after the higher-precedence XOR operators.
         /// </summary>
-        private Expression ParseLogicalAndOrOperator()
-        {
-            Expression left = ParseComparisonOperator();
+        private Expression ParseBitwiseOrOperator() => ParseBitwiseOperator(TokenId.Bar, ParseBitwiseXorOperator);
 
-            while (currentToken.Id is TokenId.Ampersand or TokenId.Caret or TokenId.Bar)
+        /// <summary>
+        /// Parses bitwise XOR after the higher-precedence AND operators.
+        /// </summary>
+        private Expression ParseBitwiseXorOperator() => ParseBitwiseOperator(TokenId.Caret, ParseBitwiseAndOperator);
+
+        /// <summary>
+        /// Parses bitwise AND after comparison operators.
+        /// </summary>
+        private Expression ParseBitwiseAndOperator() => ParseBitwiseOperator(TokenId.Ampersand, ParseComparisonOperator);
+
+        /// <summary>
+        /// Parses a left-associative bitwise operator at its precedence level.
+        /// </summary>
+        private Expression ParseBitwiseOperator(TokenId operatorId, Func<Expression> parseOperand)
+        {
+            Expression left = parseOperand();
+
+            while (currentToken.Id == operatorId)
             {
                 Token op = currentToken;
                 NextToken();
-                Expression right = ParseComparisonOperator();
+                Expression right = parseOperand();
 
                 if (left.Type.GetTypeInfo().IsEnum || right.Type.GetTypeInfo().IsEnum)
                 {
@@ -1261,10 +1275,11 @@ namespace RDocs.Dynamic
 
                         if (_ch is 'U' or 'L' or 'u' or 'l')
                         {
+                            var firstQualifier = _ch;
                             NextChar();
-                            if (_ch is 'L' or 'l')
+                            if (_ch is 'U' or 'L' or 'u' or 'l')
                             {
-                                if (_text[_textPos - 1] is 'U' or 'u')
+                                if ((firstQualifier is 'U' or 'u') != (_ch is 'U' or 'u'))
                                 {
                                     NextChar();
                                 }
