@@ -118,7 +118,7 @@ internal sealed class RDocImportGraphLoader
     /// <summary>
     /// Resolves and validates a relative import path.
     /// </summary>
-    private static string ResolveImport(string importingPath, RDocDocument import)
+    private static string ResolveImport(string importingPath, RDocImport import)
     {
         if (Path.IsPathRooted(import.FilePath))
             throw new DocumentParseException("%IMPORT paths must be relative.", import.Location);

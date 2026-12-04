@@ -101,7 +101,7 @@ public sealed class RDocYamlDeserializerTests
     /// Verifies YAML metadata and include directives are returned separately.
     /// </summary>
     [TestMethod]
-    public void Deserialize_IncludeDirectives_AreSeparatedFromData()
+    public void Deserialize_Imports_AreSeparatedFromData()
     {
         var result = new SimpleYamlDeserializer(
             "\uFEFFname: RDocs\n%IMPORT:\n  - shared.rdoc\nitems:\n  - parser\n",
@@ -109,9 +109,9 @@ public sealed class RDocYamlDeserializerTests
 
         Assert.HasCount(2, result.Data);
         Assert.IsFalse(result.Data.ContainsKey("%IMPORT"));
-        Assert.HasCount(1, result.IncludeDirectives);
-        Assert.AreEqual("shared.rdoc", result.IncludeDirectives[0].FilePath);
-        Assert.AreEqual(3, result.IncludeDirectives[0].Location.Line);
+        Assert.HasCount(1, result.Imports);
+        Assert.AreEqual("shared.rdoc", result.Imports[0].FilePath);
+        Assert.AreEqual(3, result.Imports[0].Location.Line);
         Assert.AreEqual("parser", ((List<object?>)result.Data["items"]!)[0]);
     }
 

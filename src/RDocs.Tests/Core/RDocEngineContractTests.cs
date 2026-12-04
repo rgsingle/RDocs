@@ -23,7 +23,7 @@ public sealed class RDocEngineContractTests
     {
         var document = _engine.Parse("value: 7\n---\n{{ value }}", "logical/example.rdoc");
 
-        Assert.AreEqual("logical/example.rdoc", document.SourceName);
+        Assert.AreEqual("logical/example.rdoc", document.FilePath);
         Assert.AreEqual(7, document.Data["value"]);
         Assert.AreEqual("{{ value }}", document.Template);
     }

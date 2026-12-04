@@ -27,7 +27,7 @@ public sealed class SimpleYamlDeserializer
     /// <summary>
     /// Stores the ordered import directives.
     /// </summary>
-    private readonly List<RDocDocument> _imports;
+    private readonly List<RDocImport> _imports;
 
     /// <summary>
     /// Tracks the current source-line index.
@@ -45,7 +45,7 @@ public sealed class SimpleYamlDeserializer
         _sourceName = sourceName;
         _hasBom = content.StartsWith('\uFEFF');
         _lines = CreateLines(content);
-        _imports = new List<RDocDocument>();
+        _imports = new List<RDocImport>();
     }
 
     /// <summary>
@@ -374,7 +374,7 @@ public sealed class SimpleYamlDeserializer
             if (Materialize(item.Value) is not string path || string.IsNullOrWhiteSpace(path))
                 throw new DocumentParseException("Each %IMPORT entry must be a non-empty string path.", item.Location);
 
-            _imports.Add(RDocDocument.CreateIncludeReference(path, item.Location));
+            _imports.Add(new RDocImport(path, item.Location));
         }
 
         if (_imports.Count == 0)

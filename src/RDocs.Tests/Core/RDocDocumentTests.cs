@@ -6,14 +6,14 @@ namespace RDocs.Tests.Core;
 public sealed class RDocDocumentTests
 {
     /// <summary>
-    /// Performs the constructor exposes source name operation.
+    /// Performs the constructor exposes file path operation.
     /// </summary>
     [TestMethod]
-    public void Constructor_ExposesSourceName()
+    public void Constructor_ExposesFilePath()
     {
         var document = CreateDocument();
 
-        Assert.AreEqual("example.rdoc", document.SourceName);
+        Assert.AreEqual("example.rdoc", document.FilePath);
     }
 
     /// <summary>
@@ -93,7 +93,7 @@ public sealed class RDocDocumentTests
 
         Assert.AreEqual("Example", document.Data["title"]);
         Assert.AreEqual("{{ title }}", document.Template);
-        var expression = (RDocs.Core.Parsing.Templates.ExpressionTemplateSection)document.Sections[0];
+        var expression = (RDocs.Core.Parsing.Templates.ExpressionTemplateSection)document.TemplateSections[0];
         Assert.AreEqual(3, expression.Location.Line);
         Assert.AreEqual(4, expression.Location.Column);
         Assert.AreEqual(25, expression.Location.Offset);
@@ -111,7 +111,7 @@ public sealed class RDocDocumentTests
         var document = new RDocDocument("empty.rdoc", raw);
 
         Assert.IsEmpty(document.Template);
-        Assert.IsEmpty(document.Sections);
+        Assert.IsEmpty(document.TemplateSections);
     }
 
     /// <summary>

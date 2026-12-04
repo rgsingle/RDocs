@@ -11,7 +11,7 @@ namespace RDocs.Core;
 /// </summary>
 public sealed class RDocDocument
 {
-    private readonly IReadOnlyList<TemplateSection> _sections;
+    private readonly IReadOnlyList<TemplateSection> _templateSections;
 
     /// <summary>
     /// Gets the file path or logical source name supplied when the document was created.
@@ -31,17 +31,12 @@ public sealed class RDocDocument
     /// <summary>
     /// Gets the document separator location.
     /// </summary>
-    public SourceLocation Location { get; }
-
-    /// <summary>
-    /// Gets the source name.
-    /// </summary>
-    public string SourceName => FilePath;
+    public SourceLocation SeparatorLocation { get; }
 
     /// <summary>
     /// Gets the parsed effective data.
     /// </summary>
-    public IReadOnlyDictionary<string, object?> Data { get; }
+    public IReadOnlyDictionary<string, object?> Data { get; private set; }
 
     /// <summary>
     /// Gets the raw template section.
@@ -51,17 +46,12 @@ public sealed class RDocDocument
     /// <summary>
     /// Gets the lexically parsed template sections in source order.
     /// </summary>
-    public IReadOnlyList<TemplateSection> Sections => _sections;
+    public IReadOnlyList<TemplateSection> TemplateSections => _templateSections;
 
     /// <summary>
     /// Gets the ordered direct import references.
     /// </summary>
-    public IReadOnlyList<RDocDocument> Imports { get; }
-
-    /// <summary>
-    /// Gets the parsed include directives separately from YAML metadata.
-    /// </summary>
-    public IReadOnlyList<RDocDocument> IncludeDirectives => Imports;
+    public IReadOnlyList<RDocImport> Imports { get; }
 
     /// <summary>
     /// Initializes a parsed document from a file path and raw text.
@@ -76,15 +66,15 @@ public sealed class RDocDocument
         RawText = rawText;
         Yaml = framed.Yaml;
         Template = framed.Template;
-        Location = framed.Location;
+        SeparatorLocation = framed.Location;
 
         var yaml = string.IsNullOrWhiteSpace(Yaml)
             ? new YamlDeserializationResult(new Dictionary<string, object?>(), [])
             : new SimpleYamlDeserializer(Yaml, filePath).Deserialize();
         Data = CreateData(yaml.Data);
-        Imports = new ReadOnlyCollection<RDocDocument>(
-            new List<RDocDocument>(yaml.IncludeDirectives));
-        _sections = new TemplateParser().Parse(
+        Imports = new ReadOnlyCollection<RDocImport>(
+            new List<RDocImport>(yaml.Imports));
+        _templateSections = new TemplateParser().Parse(
             Template,
             filePath,
             framed.TemplateOffset,
@@ -92,48 +82,13 @@ public sealed class RDocDocument
     }
 
     /// <summary>
-    /// Initializes a source-located include reference.
+    /// Applies data merged by an import graph.
     /// </summary>
-    private RDocDocument(string filePath, SourceLocation location)
+    internal RDocDocument WithData(IReadOnlyDictionary<string, object?> data)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
-
-        FilePath = filePath;
-        RawText = string.Empty;
-        Yaml = string.Empty;
-        Template = string.Empty;
-        Location = location;
-        Data = CreateData(new Dictionary<string, object?>());
-        Imports = new ReadOnlyCollection<RDocDocument>([]);
-        _sections = new ReadOnlyCollection<TemplateSection>([]);
-    }
-
-    /// <summary>
-    /// Initializes a parsed document with graph-merged data.
-    /// </summary>
-    private RDocDocument(RDocDocument document, IReadOnlyDictionary<string, object?> data)
-    {
-        FilePath = document.FilePath;
-        RawText = document.RawText;
-        Yaml = document.Yaml;
-        Location = document.Location;
-        Template = document.Template;
-        _sections = document.Sections;
         Data = CreateData(data);
-        Imports = document.Imports;
+        return this;
     }
-
-    /// <summary>
-    /// Returns an immutable document using data merged by an import graph.
-    /// </summary>
-    internal RDocDocument WithData(IReadOnlyDictionary<string, object?> data) =>
-        new(this, data);
-
-    /// <summary>
-    /// Creates a document-shaped include reference without parsing document content.
-    /// </summary>
-    internal static RDocDocument CreateIncludeReference(string filePath, SourceLocation location) =>
-        new(filePath, location);
 
     /// <summary>
     /// Copies parsed data into a read-only mapping.
@@ -144,14 +99,7 @@ public sealed class RDocDocument
     /// <summary>
     /// Splits raw document text into YAML and template sections.
     /// </summary>
-    private static (
-        string Yaml,
-        string Template,
-        int TemplateOffset,
-        int TemplateLine,
-        SourceLocation Location) Split(
-        string content,
-        string sourceName)
+    private static (string Yaml, string Template, int TemplateOffset, int TemplateLine, SourceLocation Location) Split(string content, string sourceName)
     {
         var line = 1;
         var lineStart = 0;

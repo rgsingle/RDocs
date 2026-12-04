@@ -16,17 +16,17 @@ public sealed class YamlDeserializationResult
     /// <summary>
     /// Gets the ordered import declarations.
     /// </summary>
-    public IReadOnlyList<RDocDocument> IncludeDirectives { get; }
+    public IReadOnlyList<RDocImport> Imports { get; }
 
     /// <summary>
     /// Initializes a parsed YAML document.
     /// </summary>
     public YamlDeserializationResult(
         IReadOnlyDictionary<string, object?> data,
-        IReadOnlyList<RDocDocument> includeDirectives)
+        IReadOnlyList<RDocImport> imports)
     {
         Data = data;
-        IncludeDirectives = new ReadOnlyCollection<RDocDocument>(
-            new List<RDocDocument>(includeDirectives));
+        Imports = new ReadOnlyCollection<RDocImport>(
+            new List<RDocImport>(imports));
     }
 }
