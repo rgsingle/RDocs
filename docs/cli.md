@@ -31,9 +31,48 @@ The rendered template is written as-is: Markdown stays Markdown, HTML stays
 HTML, and expression values are not escaped. The CLI does not convert Markdown
 into HTML or generate a standalone site.
 
+## Batch Build
+
+Use `RDocs.exe build project.yaml` to render several `.rdoc` files into one
+directory. The YAML project file contains an `outputDirectory` and a non-empty
+`documents` sequence; every entry declares an `input` and an `output` file name:
+
+```yaml
+outputDirectory: output
+data:
+  title: "Batch Project Notes"
+documents:
+  - input: quick-start.rdoc
+    output: quick-start.md
+```
+
+See [`docs/examples/build-project.yaml`](examples/build-project.yaml) for a
+runnable project. Relative input paths and the output directory are resolved
+from the project file's directory. Each output must be a file name (not a path)
+inside that directory. The output directory is created if needed. Project keys
+and entries are validated strictly; inputs must exist and use the `.rdoc`
+extension, output names must be unique, and existing destinations are never
+overwritten.
+
+Optional `data` is a YAML mapping applied to each listed document after its
+imported and local YAML data. Keys are case-sensitive, and matching values are
+replaced shallowly, including by null. Project data is scoped to each top-level
+document: included documents receive their own data and only values explicitly
+passed with `INCLUDE ... WITH`. Omit `data` to apply no overrides. The project
+uses the same YAML subset as [document data](yaml-data.md); `data`, when
+present, must be a mapping.
+
+All inputs are loaded and rendered before output files are staged, so an input
+or render failure publishes no outputs. Files are staged in the destination
+directory before publication. A filesystem failure during publication triggers
+cleanup of staged and already-published files; any cleanup failure is included
+in the diagnostic.
+
 ## Help
 
-Use `RDocs.exe --help` for root help, `RDocs.exe render --help` for render help, or `RDocs.exe help render` for the equivalent help subcommand.
+Use `RDocs.exe --help` for root help, `RDocs.exe render --help` for render
+help, `RDocs.exe build --help` for build help, or `RDocs.exe help render` /
+`RDocs.exe help build` for equivalent help subcommands.
 
 ## Diagnostics and Exit Codes
 
@@ -44,7 +83,7 @@ reported as a failure and is left unchanged.
 | Exit code | Meaning |
 | --- | --- |
 | `0` | The command completed successfully. |
-| `1` | Input loading, parsing, rendering, or output writing failed. |
+| `1` | Project loading, input loading, parsing, rendering, or output writing failed. |
 | `2` | The command line is invalid. |
 
 ## Known Limitations

@@ -13,5 +13,10 @@ public enum CommandKind
     /// <summary>
     /// Loads and renders an RDocs document.
     /// </summary>
-    Render
+    Render,
+
+    /// <summary>
+    /// Renders the documents declared by a project file.
+    /// </summary>
+    Build
 }

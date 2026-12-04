@@ -14,12 +14,14 @@ public sealed record CliCommand
         CommandKind kind,
         string? inputPath,
         string? outputPath,
-        string? helpTarget)
+        string? helpTarget,
+        string? projectFilePath)
     {
         Kind = kind;
         InputPath = inputPath;
         OutputPath = outputPath;
         HelpTarget = helpTarget;
+        ProjectFilePath = projectFilePath;
     }
 
     /// <summary>
@@ -43,10 +45,15 @@ public sealed record CliCommand
     public string? HelpTarget { get; }
 
     /// <summary>
+    /// Gets the project file path for a build command.
+    /// </summary>
+    public string? ProjectFilePath { get; }
+
+    /// <summary>
     /// Creates a command that displays help.
     /// </summary>
     public static CliCommand Help(string? target = null) =>
-        new(CommandKind.Help, null, null, target);
+        new(CommandKind.Help, null, null, target, null);
 
     /// <summary>
     /// Creates a command that renders an input document to an output path.
@@ -56,6 +63,16 @@ public sealed record CliCommand
         ArgumentException.ThrowIfNullOrWhiteSpace(inputPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
-        return new(CommandKind.Render, inputPath, outputPath, null);
+        return new(CommandKind.Render, inputPath, outputPath, null, null);
+    }
+
+    /// <summary>
+    /// Creates a command that builds the documents in a project file.
+    /// </summary>
+    public static CliCommand Build(string projectFilePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(projectFilePath);
+
+        return new(CommandKind.Build, null, null, null, projectFilePath);
     }
 }

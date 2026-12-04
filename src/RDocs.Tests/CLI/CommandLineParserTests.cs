@@ -39,6 +39,19 @@ public sealed class CommandLineParserTests
     }
 
     /// <summary>
+    /// Verifies the build command retains its project-file argument.
+    /// </summary>
+    [TestMethod]
+    public void Parse_BuildProject_ReturnsBuildCommand()
+    {
+        var result = _parser.Parse(["build", "docs/build.yaml"]);
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual(CommandKind.Build, result.Command!.Kind);
+        Assert.AreEqual("docs/build.yaml", result.Command.ProjectFilePath);
+    }
+
+    /// <summary>
     /// Verifies that output can be supplied through long, short, or inline options.
     /// </summary>
     [TestMethod]
@@ -67,7 +80,9 @@ public sealed class CommandLineParserTests
     [DataRow("-h", null)]
     [DataRow("help", null)]
     [DataRow("render --help", "render")]
+    [DataRow("build --help", "build")]
     [DataRow("help render", "render")]
+    [DataRow("help build", "build")]
     public void Parse_HelpRoutes_ReturnsHelpCommand(
         string commandLine,
         string? target)
@@ -141,6 +156,12 @@ public sealed class CommandLineParserTests
             "output.md",
             "extra"
         },
+        "Unexpected argument 'extra'.")]
+    [DataRow(
+        new[] { "build" },
+        "Missing required argument '<project-file>'.")]
+    [DataRow(
+        new[] { "build", "project.yaml", "extra" },
         "Unexpected argument 'extra'.")]
     [DataRow(
         new[] { "render", "input.txt", "output.md" },
