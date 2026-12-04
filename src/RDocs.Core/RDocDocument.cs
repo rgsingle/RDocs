@@ -3,6 +3,8 @@ using RDocs.Core.Parsing.Templates;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Threading;
 
 namespace RDocs.Core;
 
@@ -11,37 +13,39 @@ namespace RDocs.Core;
 /// </summary>
 public sealed class RDocDocument
 {
-    private readonly IReadOnlyList<TemplateSection> _templateSections;
+    private static readonly AsyncLocal<Dictionary<string, RDocDocument>?> CurrentDocuments = new();
+    private IReadOnlyList<TemplateSection> _templateSections = Array.Empty<TemplateSection>();
 
     /// <summary>
     /// Gets the file path or logical source name supplied when the document was created.
     /// </summary>
-    public string FilePath { get; }
+    public string FilePath { get; private set; } = string.Empty;
 
     /// <summary>
     /// Gets the unmodified document text.
     /// </summary>
-    public string RawText { get; }
+    public string RawText { get; private set; } = string.Empty;
 
     /// <summary>
     /// Gets the raw YAML header.
     /// </summary>
-    public string Yaml { get; }
+    public string Yaml { get; private set; } = string.Empty;
 
     /// <summary>
     /// Gets the document separator location.
     /// </summary>
-    public SourceLocation SeparatorLocation { get; }
+    public SourceLocation SeparatorLocation { get; private set; }
 
     /// <summary>
     /// Gets the parsed effective data.
     /// </summary>
-    public IReadOnlyDictionary<string, object?> Data { get; private set; }
+    public IReadOnlyDictionary<string, object?> Data { get; private set; } =
+        new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>());
 
     /// <summary>
     /// Gets the raw template section.
     /// </summary>
-    public string Template { get; }
+    public string Template { get; private set; } = string.Empty;
 
     /// <summary>
     /// Gets the lexically parsed template sections in source order.
@@ -51,7 +55,8 @@ public sealed class RDocDocument
     /// <summary>
     /// Gets the ordered direct import references.
     /// </summary>
-    public IReadOnlyList<RDocImport> Imports { get; }
+    public IReadOnlyList<RDocDocument> Imports { get; private set; } =
+        Array.Empty<RDocDocument>();
 
     /// <summary>
     /// Initializes a parsed document from a file path and raw text.
@@ -61,6 +66,49 @@ public sealed class RDocDocument
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         ArgumentNullException.ThrowIfNull(rawText);
 
+        var documents = CurrentDocuments.Value;
+        var ownsContext = documents is null;
+        if (ownsContext)
+        {
+            documents = new Dictionary<string, RDocDocument>(PathComparer);
+            CurrentDocuments.Value = documents;
+        }
+
+        var canonicalPath = GetCanonicalPath(filePath, new SourceLocation(filePath, 0, 1, 1));
+        documents![canonicalPath] = this;
+        try
+        {
+            Initialize(filePath, rawText, canonicalPath, documents);
+        }
+        finally
+        {
+            if (ownsContext)
+                CurrentDocuments.Value = null;
+        }
+    }
+
+    /// <summary>
+    /// Loads and constructs a document graph from a file path.
+    /// </summary>
+    public static RDocDocument Load(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        var location = new SourceLocation(path, 0, 1, 1);
+        var canonicalPath = GetCanonicalPath(path, location);
+        var content = ReadDocument(canonicalPath, path, null);
+        return new RDocDocument(path, content);
+    }
+
+    /// <summary>
+    /// Parses sections and eagerly constructs direct imported documents.
+    /// </summary>
+    private void Initialize(
+        string filePath,
+        string rawText,
+        string canonicalPath,
+        Dictionary<string, RDocDocument> documents)
+    {
         var framed = Split(rawText, filePath);
         FilePath = filePath;
         RawText = rawText;
@@ -72,8 +120,21 @@ public sealed class RDocDocument
             ? new YamlDeserializationResult(new Dictionary<string, object?>(), [])
             : new SimpleYamlDeserializer(Yaml, filePath).Deserialize();
         Data = CreateData(yaml.Data);
-        Imports = new ReadOnlyCollection<RDocImport>(
-            new List<RDocImport>(yaml.Imports));
+        var imports = new List<RDocDocument>();
+        foreach (var import in yaml.Imports)
+        {
+            var importedPath = ResolveImport(canonicalPath, import);
+            if (documents.TryGetValue(importedPath, out var existing))
+            {
+                imports.Add(existing);
+                continue;
+            }
+
+            var content = ReadDocument(importedPath, importedPath, import.Location);
+            imports.Add(new RDocDocument(importedPath, content));
+        }
+
+        Imports = new ReadOnlyCollection<RDocDocument>(imports);
         _templateSections = new TemplateParser().Parse(
             Template,
             filePath,
@@ -82,19 +143,76 @@ public sealed class RDocDocument
     }
 
     /// <summary>
-    /// Applies data merged by an import graph.
-    /// </summary>
-    internal RDocDocument WithData(IReadOnlyDictionary<string, object?> data)
-    {
-        Data = CreateData(data);
-        return this;
-    }
-
-    /// <summary>
     /// Copies parsed data into a read-only mapping.
     /// </summary>
     private static ReadOnlyDictionary<string, object?> CreateData(IReadOnlyDictionary<string, object?> data) =>
         new(new Dictionary<string, object?>(data, StringComparer.Ordinal));
+
+    /// <summary>
+    /// Resolves a relative import path against its containing document.
+    /// </summary>
+    private static string ResolveImport(string importingPath, RDocImport import)
+    {
+        if (Path.IsPathRooted(import.FilePath))
+            throw new DocumentParseException("%IMPORT paths must be relative.", import.Location);
+
+        try
+        {
+            var directory = Path.GetDirectoryName(importingPath) ?? Directory.GetCurrentDirectory();
+            return Path.GetFullPath(Path.Combine(directory, import.FilePath));
+        }
+        catch (Exception exception) when (
+            exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            throw new DocumentParseException(
+                $"Invalid %IMPORT path '{import.FilePath}'.",
+                import.Location,
+                exception);
+        }
+    }
+
+    /// <summary>
+    /// Reads a document while retaining source-located I/O diagnostics.
+    /// </summary>
+    private static string ReadDocument(
+        string canonicalPath,
+        string displayName,
+        SourceLocation? referenceLocation)
+    {
+        try
+        {
+            return File.ReadAllText(canonicalPath);
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or
+            ArgumentException or NotSupportedException)
+        {
+            var location = referenceLocation ?? new SourceLocation(displayName, 0, 1, 1);
+            throw new DocumentParseException(
+                $"Unable to read imported document '{canonicalPath}'.",
+                location,
+                exception);
+        }
+    }
+
+    /// <summary>
+    /// Converts a document path into the graph's canonical identity.
+    /// </summary>
+    private static string GetCanonicalPath(string path, SourceLocation location)
+    {
+        try
+        {
+            return Path.GetFullPath(path);
+        }
+        catch (Exception exception) when (
+            exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            throw new DocumentParseException(
+                $"Invalid document path '{path}'.",
+                location,
+                exception);
+        }
+    }
 
     /// <summary>
     /// Splits raw document text into YAML and template sections.
@@ -146,4 +264,10 @@ public sealed class RDocDocument
             "The document is missing a '---' separator.",
             new SourceLocation(sourceName, content.Length, line, 1));
     }
+
+    /// <summary>
+    /// Gets the comparer appropriate for canonical file-system paths.
+    /// </summary>
+    private static StringComparer PathComparer =>
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 }

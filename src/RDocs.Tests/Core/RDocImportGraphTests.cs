@@ -6,7 +6,7 @@ using System.IO;
 namespace RDocs.Tests.Core;
 
 /// <summary>
-/// Verifies transitive import traversal and data precedence.
+/// Verifies eager RDocDocument import graph construction.
 /// </summary>
 [TestClass]
 public sealed class RDocImportGraphTests
@@ -17,78 +17,118 @@ public sealed class RDocImportGraphTests
     private readonly RDocEngine _engine = new();
 
     /// <summary>
-    /// Verifies ordered, repeated, and transitive imports with local whole-mapping replacement.
+    /// Verifies direct imports are stored as fully parsed child documents.
     /// </summary>
     [TestMethod]
-    public void Load_Imports_AppliesOrderedOverridesAndLocalData()
+    public void Load_Imports_StoresEagerDirectDocuments()
     {
         var document = _engine.Load(Fixture("root.rdoc"));
+
+        Assert.HasCount(2, document.Imports);
+        Assert.IsInstanceOfType<RDocDocument>(document.Imports[0]);
+        Assert.AreEqual("first.rdoc", Path.GetFileName(document.Imports[0].FilePath));
+        Assert.AreEqual($"First template{Environment.NewLine}", document.Imports[0].Template);
+        Assert.AreEqual(1, document.Imports[1].Imports.Count);
+    }
+
+    /// <summary>
+    /// Verifies transitive imports are stored on their direct parent.
+    /// </summary>
+    [TestMethod]
+    public void Load_Imports_StoresTransitiveDocuments()
+    {
+        var document = _engine.Load(Fixture("root.rdoc"));
+        var second = document.Imports[1];
+
+        Assert.HasCount(1, second.Imports);
+        Assert.AreEqual("transitive.rdoc", Path.GetFileName(second.Imports[0].FilePath));
+        Assert.AreEqual(true, second.Imports[0].Data["transitive"]);
+    }
+
+    /// <summary>
+    /// Verifies construction does not merge imported data into the parent.
+    /// </summary>
+    [TestMethod]
+    public void Load_Imports_PreservesEachDocumentsLocalData()
+    {
+        var document = _engine.Load(Fixture("root.rdoc"));
+        var first = document.Imports[0];
+        var second = document.Imports[1];
         var shared = (Dictionary<string, object?>)document.Data["shared"]!;
 
         Assert.AreEqual("local", document.Data["title"]);
-        Assert.AreEqual(1, document.Data["fromFirst"]);
-        Assert.AreEqual(true, document.Data["transitive"]);
+        Assert.IsFalse(document.Data.ContainsKey("fromFirst"));
+        Assert.IsFalse(document.Data.ContainsKey("transitive"));
+        Assert.AreEqual("first", first.Data["title"]);
+        Assert.AreEqual("second", second.Data["title"]);
         Assert.HasCount(1, shared);
         Assert.AreEqual("yes", shared["local"]);
     }
 
     /// <summary>
-    /// Verifies that later imports override earlier imports at root keys.
+    /// Verifies a shared imported document is reused within one graph.
     /// </summary>
     [TestMethod]
-    public void Load_Imports_LaterImportReplacesEarlierMapping()
-    {
-        var document = _engine.Parse("%IMPORT:\n  - first.rdoc\n  - second.rdoc\n---\nRoot", Fixture("root.rdoc"));
-        var shared = (Dictionary<string, object?>)document.Data["shared"]!;
-
-        Assert.AreEqual("second", document.Data["title"]);
-        Assert.HasCount(1, shared);
-        Assert.AreEqual("second", shared["source"]);
-    }
-
-    /// <summary>
-    /// Verifies that a shared diamond dependency is loaded only once.
-    /// </summary>
-    [TestMethod]
-    public void Load_Diamond_LoadsSharedDocumentOnce()
+    public void Load_Diamond_ReusesCanonicalDocumentInstance()
     {
         var document = _engine.Load(Fixture("diamond.rdoc"));
+        var leftShared = document.Imports[0].Imports[0];
+        var rightShared = document.Imports[1].Imports[0];
 
-        Assert.AreEqual("left", document.Data["loadedOnce"]);
-        Assert.AreEqual("right", document.Data["branch"]);
+        Assert.AreSame(leftShared, rightShared);
+        Assert.AreEqual("shared", leftShared.Data["loadedOnce"]);
     }
 
     /// <summary>
-    /// Verifies that import cycles are rejected at the back edge.
+    /// Verifies construction reuses the active node and builds a finite cyclic graph.
     /// </summary>
     [TestMethod]
-    public void Load_Cycle_ThrowsDocumentParseException()
+    public void Load_Cycle_BuildsCycleSafeDocumentGraph()
     {
-        var exception = Assert.ThrowsExactly<DocumentParseException>(() => _engine.Load(Fixture("cycle-a.rdoc")));
+        var document = _engine.Load(Fixture("cycle-a.rdoc"));
+        var child = document.Imports[0];
 
-        Assert.IsNotNull(exception.Location);
-        StringAssert.Contains(exception.Message, "Import cycle detected");
+        Assert.AreSame(document, child.Imports[0]);
+        Assert.HasCount(1, document.Imports);
+        Assert.HasCount(1, child.Imports);
     }
 
     /// <summary>
-    /// Verifies that missing imported documents become source-located parse errors.
+    /// Verifies supplied root content still resolves imports relative to its source name.
+    /// </summary>
+    [TestMethod]
+    public void Parse_Imports_ResolveRelativeToSourceName()
+    {
+        var document = _engine.Parse(
+            "%IMPORT:\n  - first.rdoc\n  - second.rdoc\n---\nRoot",
+            Fixture("root.rdoc"));
+
+        Assert.HasCount(2, document.Imports);
+        Assert.AreEqual("first", document.Imports[0].Data["title"]);
+        Assert.AreEqual("second", document.Imports[1].Data["title"]);
+    }
+
+    /// <summary>
+    /// Verifies missing imported documents become source-located parse errors.
     /// </summary>
     [TestMethod]
     public void Load_MissingImport_ThrowsDocumentParseException()
     {
-        var exception = Assert.ThrowsExactly<DocumentParseException>(() => _engine.Load(Fixture("missing-root.rdoc")));
+        var exception = Assert.ThrowsExactly<DocumentParseException>(
+            () => _engine.Load(Fixture("missing-root.rdoc")));
 
         Assert.IsNotNull(exception.Location);
         StringAssert.Contains(exception.Message, "Unable to read imported document");
     }
 
     /// <summary>
-    /// Verifies that invalid imported documents are fully parsed and rejected.
+    /// Verifies invalid imported documents retain the child source diagnostic.
     /// </summary>
     [TestMethod]
     public void Load_InvalidImport_ThrowsChildDocumentParseException()
     {
-        var exception = Assert.ThrowsExactly<DocumentParseException>(() => _engine.Load(Fixture("invalid-root.rdoc")));
+        var exception = Assert.ThrowsExactly<DocumentParseException>(
+            () => _engine.Load(Fixture("invalid-root.rdoc")));
 
         Assert.IsNotNull(exception.Location);
         StringAssert.Contains(exception.Location.Value.SourceName, "invalid-child.rdoc");
@@ -98,5 +138,6 @@ public sealed class RDocImportGraphTests
     /// <summary>
     /// Gets a copied import fixture path.
     /// </summary>
-    private static string Fixture(string fileName) => Path.Combine(AppContext.BaseDirectory, "Fixtures", "Imports", fileName);
+    private static string Fixture(string fileName) =>
+        Path.Combine(AppContext.BaseDirectory, "Fixtures", "Imports", fileName);
 }

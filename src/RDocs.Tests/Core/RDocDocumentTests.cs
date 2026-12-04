@@ -57,13 +57,23 @@ public sealed class RDocDocumentTests
     [TestMethod]
     public void Constructor_ExtractsImports()
     {
-        var document = new RDocDocument(
-            "example.rdoc",
-            "%IMPORT:\n  - shared.rdoc\n---\nBody");
+        var directory = Path.Combine(Path.GetTempPath(), "RDocs-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "shared.rdoc"), "---\nImported");
+            var document = new RDocDocument(
+                Path.Combine(directory, "example.rdoc"),
+                "%IMPORT:\n  - shared.rdoc\n---\nBody");
 
-        Assert.HasCount(1, document.Imports);
-        Assert.AreEqual("shared.rdoc", document.Imports[0].FilePath);
-        Assert.AreEqual(2, document.Imports[0].Location.Line);
+            Assert.HasCount(1, document.Imports);
+            Assert.AreEqual("shared.rdoc", Path.GetFileName(document.Imports[0].FilePath));
+            Assert.AreEqual(1, document.Imports[0].SeparatorLocation.Line);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     /// <summary>

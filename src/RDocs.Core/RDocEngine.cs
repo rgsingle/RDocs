@@ -1,4 +1,3 @@
-using RDocs.Core.Parsing;
 using System;
 using System.Collections.Generic;
 
@@ -16,7 +15,7 @@ public sealed class RDocEngine : IRDocEngine
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        return new RDocImportGraphLoader().Load(path);
+        return RDocDocument.Load(path);
     }
 
     /// <summary>
@@ -27,7 +26,7 @@ public sealed class RDocEngine : IRDocEngine
         ArgumentNullException.ThrowIfNull(content);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceName);
 
-        return new RDocImportGraphLoader().Parse(content, sourceName);
+        return new RDocDocument(sourceName, content);
     }
 
     /// <summary>

@@ -4,15 +4,21 @@ RDocs parsing is divided into document framing, YAML deserialization, import res
 
 ## Document Pipeline
 
-1. `RDocs.Core.RDocDocument` stores the source path and unmodified text, then locates the first line beginning with `---` in `SeparatorLocation`. Source-located `%IMPORT` declarations are represented separately by `RDocImport`.
+1. `RDocs.Core.RDocDocument` stores the source path and unmodified text, then locates the first line beginning with `---` in `SeparatorLocation`.
 2. Text before the separator is retained as the YAML section. Text after the separator is retained as the Markdown/template section with original line endings.
-3. `SimpleYamlDeserializer` in `RDocs.Core.Parsing.Yaml` parses the supported YAML subset into `YamlDeserializationResult`. The result exposes metadata in `Data` and ordered `%IMPORT` declarations in `Imports`; directives are never added to metadata.
+3. `SimpleYamlDeserializer` in `RDocs.Core.Parsing.Yaml` parses the supported YAML subset into `YamlDeserializationResult`. The result exposes local metadata in `Data` and ordered `%IMPORT` declarations as source-located `RDocImport` values; directives are never added to metadata.
 4. `TemplateParser` in `RDocs.Core.Parsing.Templates` lexically splits the template into an ordered `RDocDocument.TemplateSections` list of `TemplateSection` instances:
    - `RawTemplateSection` for literal text
    - `ExpressionTemplateSection` for `{{ ... }}` content
    - `StatementTemplateSection` for `{% ... %}` content
    - `CommentTemplateSection` for `{# ... #}` content
-5. `RDocImportGraphLoader` resolves `%IMPORT` declarations and overlays YAML data in declaration order.
+5. `RDocDocument` eagerly resolves every `%IMPORT` declaration, reads the referenced file, and stores the resulting child `RDocDocument` in the parent's `Imports` list. Each child retains only its own YAML `Data`; construction does not merge imported values.
+
+## Import Graph
+
+One canonical-path memo is active while a root document is constructed. Parsed and in-progress documents are reused by canonical path, including shared diamond dependencies and back edges. A cycle therefore produces a finite object graph for later renderer validation instead of failing or recursing indefinitely.
+
+Import reads and paths are resolved relative to the containing document. Missing files, invalid paths, and malformed child documents retain the `%IMPORT` declaration location or child document location as the source of their diagnostic. Root file loading is exposed through `RDocDocument.Load`, while `RDocEngine.Parse` supplies raw root content and a logical/file source name.
 
 ## Template Sections
 
@@ -24,4 +30,4 @@ Duplicate `FOR` or `FOREACH` binding names are rejected while lexically validati
 
 ## Deferred Rendering
 
-`RDocEngine.Render` and `RenderPath` deliberately retain the existing unsupported behavior. Template evaluation, control flow, includes, definition calls, output escaping/formatting, and rendering graph validation are outside this parser refactor.
+`RDocEngine.Render` and `RenderPath` deliberately retain the existing unsupported behavior. Template evaluation, control flow, includes, definition calls, data precedence, circular-reference validation, output escaping/formatting, and rendering graph validation are outside this parser refactor.
