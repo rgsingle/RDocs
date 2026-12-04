@@ -23,7 +23,7 @@ public sealed class TemplateParserTests
             10,
             4);
         var second = parser.Parse(
-            "\n{% CALL \"part\" %}",
+            "\n{% INCLUDE \"part\" %}",
             "second.rdoc",
             30,
             8);
@@ -156,22 +156,14 @@ public sealed class TemplateParserTests
             "ENDFOR",
             ((ForeachStatementTemplateSection)loops[2]).ClosingKeyword);
 
-        var definition = new TemplateParser()
-            .Parse("{% DEFINE \"part\" %}body{% ENDDEFINE %}", "keywords-define.rdoc")
-            .OfType<DefineStatementTemplateSection>()
-            .Single();
-        Assert.AreEqual("DEFINE", definition.Keyword);
-        Assert.AreEqual("ENDDEFINE", definition.ClosingKeyword);
-
         var references = new TemplateParser()
             .Parse(
-                "{% INCLUDE \"part.rdoc\" %}{% CALL \"part\" %}",
+                "{% INCLUDE \"part.rdoc\" %}",
                 "keywords-references.rdoc")
-            .OfType<SimpleStatementTemplateSection>()
+            .OfType<IncludeStatementTemplateSection>()
             .ToArray();
-        Assert.HasCount(2, references);
+        Assert.HasCount(1, references);
         Assert.AreEqual("INCLUDE", references[0].Keyword);
-        Assert.AreEqual("CALL", references[1].Keyword);
     }
 
     /// <summary>
@@ -183,7 +175,10 @@ public sealed class TemplateParserTests
         var cases = new[]
         {
             new { Keyword = "WHILE", Column = 6 },
-            new { Keyword = "if", Column = 6 }
+            new { Keyword = "if", Column = 6 },
+            new { Keyword = "DEFINE", Column = 6 },
+            new { Keyword = "ENDDEFINE", Column = 6 },
+            new { Keyword = "CALL", Column = 6 }
         };
 
         foreach (var test in cases)
@@ -351,15 +346,15 @@ public sealed class TemplateParserTests
         Assert.AreEqual(1, forEach.Location.Line);
         Assert.AreEqual(20, forEach.Location.Column);
 
-        var call = new TemplateParser()
+        var include = new TemplateParser()
             .Parse(
-                "{% CALL \"part\" WITH value AS local %}",
-                "call-expression.rdoc")
-            .OfType<SimpleStatementTemplateSection>()
+                "{% INCLUDE \"part\" WITH value AS local %}",
+                "include-expression.rdoc")
+            .OfType<IncludeStatementTemplateSection>()
             .Single();
-        Assert.AreEqual("value", call.ExpressionReferences[0].Expression);
-        Assert.AreEqual(1, call.Location.Line);
-        Assert.AreEqual(21, call.Location.Column);
+        Assert.AreEqual("value", include.ExpressionReferences[0].Expression);
+        Assert.AreEqual(1, include.Location.Line);
+        Assert.AreEqual(24, include.Location.Column);
     }
 
     /// <summary>
@@ -370,16 +365,16 @@ public sealed class TemplateParserTests
     {
         var statement = new TemplateParser()
             .Parse(
-                "{% CALL \"part\" WITH first AS one, second %}",
+                "{% INCLUDE \"part\" WITH first AS one, second %}",
                 "with-locations.rdoc")
             .OfType<StatementTemplateSection>()
             .Single();
 
         Assert.HasCount(2, statement.ExpressionReferences);
         Assert.AreEqual("first", statement.ExpressionReferences[0].Expression);
-        Assert.AreEqual(21, statement.ExpressionReferences[0].Location.Column);
+        Assert.AreEqual(24, statement.ExpressionReferences[0].Location.Column);
         Assert.AreEqual("second", statement.ExpressionReferences[1].Expression);
-        Assert.AreEqual(35, statement.ExpressionReferences[1].Location.Column);
+        Assert.AreEqual(38, statement.ExpressionReferences[1].Location.Column);
     }
 
     /// <summary>
@@ -388,7 +383,7 @@ public sealed class TemplateParserTests
     [TestMethod]
     public void Parse_OrphanedBlockBoundary_ThrowsAtKeyword()
     {
-        var keywords = new[] { "ELSEIF", "ELSE", "ENDIF", "ENDFOR", "ENDDEFINE" };
+        var keywords = new[] { "ELSEIF", "ELSE", "ENDIF", "ENDFOR" };
         foreach (var keyword in keywords)
         {
             var exception = Assert.ThrowsExactly<TemplateParseException>(
@@ -552,7 +547,7 @@ public sealed class TemplateParserTests
     }
 
     /// <summary>
-    /// Verifies all conditional jumps and loop/definition boundaries are linked.
+    /// Verifies all conditional jumps and loop boundaries are linked.
     /// </summary>
     [TestMethod]
     public void Parse_ControlFlow_TargetsAreLinked()
@@ -560,8 +555,7 @@ public sealed class TemplateParserTests
         var sections = new TemplateParser().Parse(
             "{% IF a %}a{% ELSEIF b %}b{% ELSE %}c{% ENDIF %}" +
             "{% FOR i IN count %}x{% ENDFOR %}" +
-            "{% FOREACH item IN items %}y{% ENDFOR %}" +
-            "{% DEFINE \"part\" %}z{% ENDDEFINE %}",
+            "{% FOREACH item IN items %}y{% ENDFOR %}",
             "targets.rdoc");
         var first = (IfStatementTemplateSection)sections[0];
         var second = (IfStatementTemplateSection)sections[3];
@@ -577,8 +571,6 @@ public sealed class TemplateParserTests
         Assert.AreSame(forLoop, ((LoopEndStatementTemplateSection)sections[9]).Opener);
         Assert.AreEqual(13, foreachLoop.EndTarget);
         Assert.AreSame(foreachLoop, ((LoopEndStatementTemplateSection)sections[12]).Opener);
-        var definition = (DefineStatementTemplateSection)sections[13];
-        Assert.AreEqual(15, definition.EndTarget);
         for (var index = 0; index < sections.Count; index++)
             Assert.AreEqual(index, sections[index].Index);
     }
@@ -613,42 +605,36 @@ public sealed class TemplateParserTests
     }
 
     /// <summary>
-    /// Verifies typed loop, definition, and WITH operands are retained.
+    /// Verifies typed loop and INCLUDE WITH operands are retained.
     /// </summary>
     [TestMethod]
     public void Parse_StatementOperands_RetainsBindingsAndMappings()
     {
         var sections = new TemplateParser().Parse(
             "{% FOREACH key, value IN pairs INDEX idx %}{% ENDFOR %}" +
-            "{% DEFINE \"part\" %}{% ENDDEFINE %}{% CALL \"part\" WITH value AS local, other %}",
+            "{% INCLUDE \"part\" WITH value AS local, other %}",
             "operands.rdoc");
         var loop = (ForeachStatementTemplateSection)sections[0];
         CollectionAssert.AreEqual(new[] { "key", "value" }, loop.Bindings.ToArray());
         Assert.AreEqual("pairs", loop.Source.Expression);
         Assert.AreEqual("idx", loop.IndexBinding);
-        var definition = (DefineStatementTemplateSection)sections[2];
-        Assert.AreEqual("part", definition.Name);
-        var call = (SimpleStatementTemplateSection)sections[3];
-        Assert.AreEqual("part", call.Target);
-        Assert.AreEqual("value", call.Mappings[0].Source.Expression);
-        Assert.AreEqual("local", call.Mappings[0].Target);
-        Assert.AreEqual("other", call.Mappings[1].Target);
+        var include = (IncludeStatementTemplateSection)sections[2];
+        Assert.AreEqual("part", include.Target);
+        Assert.AreEqual("value", include.Mappings[0].Source.Expression);
+        Assert.AreEqual("local", include.Mappings[0].Target);
+        Assert.AreEqual("other", include.Mappings[1].Target);
     }
 
     /// <summary>
-    /// Verifies duplicate definition names and WITH targets are parse errors.
+    /// Verifies duplicate WITH targets are parse errors.
     /// </summary>
     [TestMethod]
-    public void Parse_DuplicateDefinitionsAndMappings_ThrowsLocatedError()
+    public void Parse_DuplicateMappings_ThrowsLocatedError()
     {
         var parser = new TemplateParser();
-        var definition = Assert.ThrowsExactly<TemplateParseException>(() => parser.Parse(
-            "{% DEFINE \"x\" %}{% ENDDEFINE %}{% DEFINE \"x\" %}{% ENDDEFINE %}", "definition.rdoc"));
         var mapping = Assert.ThrowsExactly<TemplateParseException>(() => parser.Parse(
-            "{% CALL \"part\" WITH one AS value, two AS value %}", "mapping.rdoc"));
-        StringAssert.Contains(definition.Message, "Duplicate");
+            "{% INCLUDE \"part\" WITH one AS value, two AS value %}", "mapping.rdoc"));
         StringAssert.Contains(mapping.Message, "value");
-        Assert.AreEqual("definition.rdoc", definition.Location?.SourceName);
         Assert.AreEqual("mapping.rdoc", mapping.Location?.SourceName);
     }
 }

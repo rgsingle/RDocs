@@ -5,6 +5,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.IO;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -50,15 +51,29 @@ public sealed class RDocRenderer
     }
 
     /// <summary>
-    /// Renders literals, expressions, conditionals, and loops, omitting comments.
+    /// Renders the document, including referenced documents, while omitting comments.
     /// </summary>
     /// <exception cref="RDocRenderException">
-    /// An expression or control statement cannot be evaluated.
+    /// An expression, control statement, or include cannot be evaluated.
     /// </exception>
-    /// <exception cref="NotImplementedException">
-    /// Rendering reusable template components is not implemented.
-    /// </exception>
-    public string Render()
+    public string Render() => Render(new HashSet<string>(
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal));
+
+    private string Render(HashSet<string> activeIncludes)
+    {
+        var path = Path.GetFullPath(Document.FilePath);
+        activeIncludes.Add(path);
+        try
+        {
+            return RenderDocument(activeIncludes);
+        }
+        finally
+        {
+            activeIncludes.Remove(path);
+        }
+    }
+
+    private string RenderDocument(HashSet<string> activeIncludes)
     {
         var data = new Dictionary<string, object?>(Document.Data, StringComparer.Ordinal);
         foreach (var entry in Overrides)
@@ -112,6 +127,10 @@ public sealed class RDocRenderer
                             throw new InvalidOperationException("Loop section links are inconsistent.");
                         index = loop.MoveNext(data) ? loop.Opener.Index + 1 : FinishLoop(loops, data);
                         break;
+                    case IncludeStatementTemplateSection include:
+                        output.Append(RenderInclude(include, data, activeIncludes));
+                        index++;
+                        break;
                     default:
                         throw new NotImplementedException("Template rendering is not implemented for this section.");
                 }
@@ -124,6 +143,44 @@ public sealed class RDocRenderer
             while (loops.Count > 0)
                 loops.Pop().Dispose();
         }
+    }
+
+    private string RenderInclude(
+        IncludeStatementTemplateSection include,
+        IReadOnlyDictionary<string, object?> data,
+        HashSet<string> activeIncludes)
+    {
+        if (string.IsNullOrWhiteSpace(include.Target) || Path.IsPathRooted(include.Target))
+            throw new RDocRenderException("INCLUDE requires a non-empty relative path.", include.KeywordLocation);
+
+        string path;
+        try
+        {
+            path = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Document.FilePath)!, include.Target));
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            throw new RDocRenderException($"Invalid INCLUDE path '{include.Target}'.", include.KeywordLocation, exception);
+        }
+
+        if (activeIncludes.Contains(path))
+            throw new RDocRenderException($"Circular INCLUDE reference to '{path}'.", include.KeywordLocation);
+
+        var overrides = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var mapping in include.Mappings)
+            overrides.Add(mapping.Target, EvaluateExpression(mapping.Source.Expression, mapping.Source.Location, data));
+
+        RDocDocument document;
+        try
+        {
+            document = new RDocDocument(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new RDocRenderException($"Unable to read included document '{path}'.", include.KeywordLocation, exception);
+        }
+
+        return new RDocRenderer(document, new ReadOnlyDictionary<string, object?>(overrides)).Render(activeIncludes);
     }
 
     private static string? FormatExpression(ExpressionTemplateSection section, IReadOnlyDictionary<string, object?> data)

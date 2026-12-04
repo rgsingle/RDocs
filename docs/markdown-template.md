@@ -2,9 +2,7 @@
 
 The Markdown-formatted template section of an `.rdoc` file supports multiple non-standard template syntax. Along with basic and extended Markdown syntax described [here](https://www.markdownguide.org/cheat-sheet/), the templates support the following:
 
-The library renderer emits literal text and expression results, omits comments,
-and executes conditionals and loops. Reusable components and template reference
-resolution are not implemented. The CLI render command is unavailable.
+The library renderer emits literal text and expression results, omits comments, and executes conditionals, loops, and INCLUDE statements. The CLI render command is unavailable.
 
 - `{{ ... }}` for Expressions to print to the template output
 - `{% ... %}` for Statements
@@ -64,7 +62,7 @@ Statements include various control structures and other template-specific langua
 
 Basic programming control structures are supported to control the overall flow and dynamic inclusion of template elements, including `IF`/`ELSEIF`/`ELSE`/`ENDIF` conditionals and `FOR`/`FOREACH`/`ENDFOR` statements.
 
-Template-specific control structures allow definition and re-use of template components using the `INCLUDE`, `DEFINE`/`ENDDEFINE`, and `CALL` statements. `DEFINE` creates a named component that is invoked by `CALL`. A `CALL` argument must be a string literal matching that definition's name.
+The `INCLUDE` statement reuses another document with optional data mappings.
 
 # Conditionals
 
@@ -112,7 +110,7 @@ Example:
 
 # Reusable Template Components
 
-The intended `INCLUDE` statement renders another `.rdoc` file and optionally accepts `WITH source [AS target]` mappings separated by commas. INCLUDE targets are not currently loaded or validated.
+The `INCLUDE` statement renders another `.rdoc` file, using a non-empty path relative to the containing document. It optionally accepts comma-separated `WITH source [AS target]` mappings. Each source expression is evaluated in the caller's current scope, including loop bindings, and passed as an override to the included document under the target name. Without `AS`, the source must be an identifier and is used as the target name. Included documents otherwise use their own data and imports; caller variables are not implicitly inherited. Mapped values override included data, including with null. Circular INCLUDE references are rejected, while repeated non-circular includes are allowed.
 
 ```
 {% INCLUDE "header.rdoc" WITH title AS documentTitle %}
@@ -120,22 +118,8 @@ Body goes here.
 {% INCLUDE "footer.rdoc" %}
 ```
 
-The `DEFINE` statement declares a named template body through `ENDDEFINE`. The `CALL` statement invokes it with a string literal matching that definition name. It optionally accepts `WITH source [AS target]` mappings separated by commas.
-
-`DEFINE` names are case-sensitive; repeating a name within one document is a parsing error. CALL targets are not currently resolved.
-
-```
-{% DEFINE "greet" %}
-Hello {{ name }}!
-{% ENDDEFINE %}
-
-{% CALL "greet" WITH user["name"] AS name %}
-```
-
 ## Rendering Behavior
 
 Variable names are case-sensitive. A missing variable produces a source-located error. A `null` expression result renders as an empty string. Values are formatted with invariant culture, and expression results are emitted as raw Markdown/HTML without escaping.
 
 Standalone statement/comment lines remove the indentation, delimiter span, trailing line whitespace, and following newline. CRLF is consumed as one newline. At EOF, the delimiter's standalone line is removed without consuming the prior content line's newline. Inline statements preserve surrounding whitespace; inline comments remove only the comment span. Multiline comments remove their complete delimiter span and the following adjacent newline when the opening and closing lines otherwise contain only indentation/trailing spaces. All other literal whitespace and line endings are preserved.
-
-Circular `%IMPORT` detection is not implemented.

@@ -100,13 +100,13 @@ public sealed class RDocYamlDeserializerTests
     public void Deserialize_Directives_AreSeparatedFromData()
     {
         var result = new SimpleYamlDeserializer(
-            "\uFEFFname: RDocs\n%IMPORT:\n  - shared.rdoc\nitems:\n  - parser\n",
+            "\uFEFFname: RDocs\n%CONFIG:\n  - shared.rdoc\nitems:\n  - parser\n",
             "metadata.rdoc").Deserialize();
 
         Assert.HasCount(2, result.Data);
-        Assert.IsFalse(result.Data.ContainsKey("%IMPORT"));
+        Assert.IsFalse(result.Data.ContainsKey("%CONFIG"));
         Assert.HasCount(1, result.Directives);
-        Assert.AreEqual("%IMPORT", result.Directives[0].Name);
+        Assert.AreEqual("%CONFIG", result.Directives[0].Name);
         Assert.AreEqual("shared.rdoc", ((List<object?>)result.Directives[0].Value!)[0]);
         Assert.AreEqual(2, result.Directives[0].Location.Line);
         Assert.AreEqual(3, result.Directives[0].ItemLocations[0].Line);
@@ -152,10 +152,10 @@ public sealed class RDocYamlDeserializerTests
     public void Deserialize_RepeatedDirectives_PreservesEveryOccurrenceInSourceOrder()
     {
         var result = Deserialize(
-            "%OTHER: 42\n%IMPORT:\n  - first.rdoc\n%IMPORT:\n  - second.rdoc\n");
+            "%OTHER: 42\n%CONFIG:\n  - first.rdoc\n%CONFIG:\n  - second.rdoc\n");
 
         CollectionAssert.AreEqual(
-            new[] { "%OTHER", "%IMPORT", "%IMPORT" },
+            new[] { "%OTHER", "%CONFIG", "%CONFIG" },
             result.Directives.Select(item => item.Name).ToArray());
         Assert.AreEqual(42, result.Directives[0].Value);
         Assert.AreEqual("first.rdoc", ((List<object?>)result.Directives[1].Value!)[0]);
@@ -168,16 +168,16 @@ public sealed class RDocYamlDeserializerTests
     }
 
     /// <summary>
-    /// Verifies directive values are parsed without import-specific validation.
+    /// Verifies generic directive values are parsed without application-specific validation.
     /// </summary>
     [TestMethod]
-    [DataRow("%IMPORT: shared.rdoc\n")]
-    [DataRow("%IMPORT:\n  source: shared.rdoc\n")]
-    [DataRow("%IMPORT:\n  - 42\n")]
-    [DataRow("%IMPORT:\n  - \"  \"\n")]
-    [DataRow("%IMPORT:\n")]
-    [DataRow("%IMPORT:\n  - first.rdoc\n%IMPORT:\n")]
-    public void Deserialize_ImportValues_AreNotInterpreted(string yaml)
+    [DataRow("%CONFIG: shared.rdoc\n")]
+    [DataRow("%CONFIG:\n  source: shared.rdoc\n")]
+    [DataRow("%CONFIG:\n  - 42\n")]
+    [DataRow("%CONFIG:\n  - \"  \"\n")]
+    [DataRow("%CONFIG:\n")]
+    [DataRow("%CONFIG:\n  - first.rdoc\n%CONFIG:\n")]
+    public void Deserialize_DirectiveValues_AreNotInterpreted(string yaml)
     {
         Assert.IsNotEmpty(Deserialize(yaml).Directives);
     }

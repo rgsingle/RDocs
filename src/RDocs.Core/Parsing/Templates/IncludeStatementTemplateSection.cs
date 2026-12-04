@@ -5,15 +5,15 @@ using System.Collections.ObjectModel;
 namespace RDocs.Core.Parsing.Templates;
 
 /// <summary>
-/// Represents a literal-reference INCLUDE or CALL statement.
+/// Represents a literal-reference INCLUDE statement.
 /// </summary>
-public sealed class SimpleStatementTemplateSection
+public sealed class IncludeStatementTemplateSection
     : StatementTemplateSection
 {
     /// <summary>
-    /// Initializes and validates one INCLUDE or CALL payload.
+    /// Initializes and validates an INCLUDE payload.
     /// </summary>
-    internal SimpleStatementTemplateSection(TemplateStatementHeader header)
+    internal IncludeStatementTemplateSection(TemplateStatementHeader header)
         : base(header)
     {
         var withIndex =
@@ -33,7 +33,7 @@ public sealed class SimpleStatementTemplateSection
     }
 
     /// <summary>
-    /// Gets the literal included path or definition name.
+    /// Gets the literal included path.
     /// </summary>
     public string Target { get; }
 

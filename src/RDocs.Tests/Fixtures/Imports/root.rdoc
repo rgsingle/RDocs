@@ -1,9 +1,0 @@
-%IMPORT:
-  - first.rdoc
-%IMPORT:
-  - second.rdoc
-title: local
-shared:
-  local: yes
----
-Root template

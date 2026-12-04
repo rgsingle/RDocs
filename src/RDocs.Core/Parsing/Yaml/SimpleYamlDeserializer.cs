@@ -31,6 +31,11 @@ public sealed class SimpleYamlDeserializer
     private readonly List<YamlDirective> _directives;
 
     /// <summary>
+    /// Tracks the first ordinary root mapping key.
+    /// </summary>
+    private SourceLocation? _firstDataLocation;
+
+    /// <summary>
     /// Tracks the current source-line index.
     /// </summary>
     private int _index;
@@ -69,7 +74,7 @@ public sealed class SimpleYamlDeserializer
         if (root.Value is not Dictionary<string, object?> data)
             throw new DocumentParseException("The YAML data section must be a mapping.", root.Location);
 
-        return new YamlDeserializationResult(data, _directives);
+        return new YamlDeserializationResult(data, _directives, _firstDataLocation);
     }
 
     /// <summary>
@@ -199,6 +204,8 @@ public sealed class SimpleYamlDeserializer
 
         if (!data.TryAdd(key, Materialize(value.Value)))
             throw new DocumentParseException($"Duplicate YAML mapping key '{key}'.", keyLocation);
+        if (mappingIndent == 0)
+            _firstDataLocation ??= keyLocation;
 
         return keyLocation;
     }

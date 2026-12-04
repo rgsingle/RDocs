@@ -16,18 +16,14 @@ internal static class TemplateStatementKeywords
         "FOR",
         "FOREACH",
         "ENDFOR",
-        "INCLUDE",
-        "DEFINE",
-        "ENDDEFINE",
-        "CALL"
+        "INCLUDE"
     ];
     private static readonly HashSet<string> BlockBoundaries =
     [
         "ELSEIF",
         "ELSE",
         "ENDIF",
-        "ENDFOR",
-        "ENDDEFINE"
+        "ENDFOR"
     ];
 
     /// <summary>

@@ -183,16 +183,8 @@ public sealed class TemplateParser
             throw frame.Opener.MissingTerminator();
         }
 
-        var definitionNames = new HashSet<string>(StringComparer.Ordinal);
         for (var index = 0; index < sections.Count; index++)
-        {
             sections[index].Index = index;
-            if (sections[index] is DefineStatementTemplateSection definition &&
-                !definitionNames.Add(definition.Name))
-                throw new TemplateParseException(
-                    $"Duplicate local definition '{definition.Name}'.",
-                    definition.KeywordLocation);
-        }
 
         return new ReadOnlyCollection<TemplateSection>(sections);
     }
@@ -240,19 +232,8 @@ public sealed class TemplateParser
                 RequireEmptyPayload(header);
                 CloseLoop(sections, blocks, header);
                 break;
-            case "DEFINE":
-                var definition =
-                    new DefineStatementTemplateSection(header);
-                sections.Add(definition);
-                blocks.Push(new ParserBlockFrame(definition));
-                break;
-            case "ENDDEFINE":
-                RequireEmptyPayload(header);
-                CloseDefinition(blocks, sections.Count, header);
-                break;
             case "INCLUDE":
-            case "CALL":
-                sections.Add(new SimpleStatementTemplateSection(header));
+                sections.Add(new IncludeStatementTemplateSection(header));
                 break;
             default:
                 throw new TemplateParseException(
@@ -353,25 +334,6 @@ public sealed class TemplateParser
             opener));
         opener.ClosingKeywordLocation = header.KeywordLocation;
         opener.EndTarget = sections.Count;
-        blocks.Pop();
-    }
-
-    /// <summary>
-    /// Links a definition's exclusive source range end.
-    /// </summary>
-    private static void CloseDefinition(
-        Stack<ParserBlockFrame> blocks,
-        int endIndex,
-        TemplateStatementHeader header)
-    {
-        var frame = blocks.Count == 0 ? null : blocks.Peek();
-        if (frame?.Opener is not DefineStatementTemplateSection definition)
-            throw UnexpectedBoundary(
-                header,
-                frame?.Opener.ClosingKeyword);
-
-        definition.ClosingKeywordLocation = header.KeywordLocation;
-        definition.EndTarget = endIndex;
         blocks.Pop();
     }
 

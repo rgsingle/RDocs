@@ -389,24 +389,163 @@ public sealed class RDocRendererTests
     private static RDocRenderer CreateRenderer(string template, Dictionary<string, object?>? data = null) =>
         new(CreateDocument(template), new ReadOnlyDictionary<string, object?>(data ?? new Dictionary<string, object?>()));
 
-    /// <summary>
-    /// Verifies unsupported sections fail rather than returning incomplete output.
-    /// </summary>
     [TestMethod]
-    [DataRow("before {% CALL \"name\" %} after")]
-    public void Render_UnsupportedSection_ThrowsNotImplementedException(string template)
+    public void Render_Include_UsesChildDataAndExplicitMappedOverrides()
     {
-        var document = CreateDocument(template);
-        var renderer = new RDocRenderer(
-            document,
-            new ReadOnlyDictionary<string, object?>(
-                new Dictionary<string, object?> { ["title"] = "Override" }));
+        WithTemporaryDirectory(directory =>
+        {
+            File.WriteAllText(Path.Combine(directory, "defaults.rdoc"), "extra: imported\ntitle: imported\n---\nignored");
+            File.WriteAllText(Path.Combine(directory, "child.rdoc"), "%IMPORT:\n  - defaults.rdoc\ntitle: child\nvalue: default\nnil: not-null\n---\n[{{ title }}:{{ value }}:{{ extra }}:{{ nil }}]");
+            var renderer = CreateFileRenderer(directory, "before {% INCLUDE \"child.rdoc\" WITH title AS value, nil %} after",
+                new() { ["title"] = "parent override", ["nil"] = null });
 
-        var exception = Assert.ThrowsExactly<NotImplementedException>(() => renderer.Render());
+            Assert.AreEqual("before [child:parent override:imported:] after", renderer.Render());
+            Assert.AreEqual("before [child:parent override:imported:] after", renderer.Render());
+            Assert.AreEqual("Original", renderer.Document.Data["title"]);
+        });
+    }
 
-        StringAssert.Contains(exception.Message, "not implemented");
-        Assert.AreEqual("Original", document.Data["title"]);
-        Assert.AreEqual("Override", renderer.Overrides["title"]);
+    [TestMethod]
+    public void Render_Include_ResolvesNestedPathsAndLoopBindings()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            Directory.CreateDirectory(Path.Combine(directory, "sub"));
+            File.WriteAllText(Path.Combine(directory, "sub", "child.rdoc"), "---\nC{% INCLUDE \"../leaf.rdoc\" WITH value %}");
+            File.WriteAllText(Path.Combine(directory, "leaf.rdoc"), "---\n{{ value }}");
+            var renderer = CreateFileRenderer(directory, "{% FOR i IN 3 %}{% INCLUDE \"sub/child.rdoc\" WITH i AS value %}{% ENDFOR %}");
+
+            Assert.AreEqual("C0C1C2", renderer.Render());
+        });
+    }
+
+    [TestMethod]
+    public void Render_Include_WithoutMappingsUsesOnlyChildScope()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            File.WriteAllText(Path.Combine(directory, "child.rdoc"), "title: child\n---\n{{ title }}");
+            var renderer = CreateFileRenderer(directory, "{% INCLUDE \"child.rdoc\" %}");
+            Assert.AreEqual("child", renderer.Render());
+
+            File.WriteAllText(Path.Combine(directory, "child.rdoc"), "---\n{{ title }}");
+            var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+            Assert.AreEqual(Path.Combine(directory, "child.rdoc"), exception.Location?.SourceName);
+            StringAssert.Contains(exception.Message, "Unknown identifier 'title'");
+        });
+    }
+
+    [TestMethod]
+    public void Render_Include_MappingExpressionsUseCallerScopeIndependently()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            File.WriteAllText(Path.Combine(directory, "child.rdoc"), "---\n{{ a }}:{{ b }}");
+            var renderer = CreateFileRenderer(directory, "{% INCLUDE \"child.rdoc\" WITH a + 1 AS a, a AS b %}", new() { ["a"] = 4 });
+            Assert.AreEqual("5:4", renderer.Render());
+        });
+    }
+
+    [TestMethod]
+    public void Render_Include_SkippedBranchDoesNotReadFile()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            var renderer = CreateFileRenderer(directory, "{% IF false %}{% INCLUDE \"missing.rdoc\" %}{% ENDIF %}ok");
+            Assert.AreEqual("ok", renderer.Render());
+        });
+    }
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("   ")]
+    public void Render_Include_InvalidPath_ReportsLocation(string target)
+    {
+        var renderer = CreateRenderer("{% INCLUDE \"" + target + "\" %}");
+        var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+        Assert.AreEqual(renderer.Document.TemplateSections[0].Location, exception.Location);
+        StringAssert.Contains(exception.Message, "relative path");
+    }
+
+    [TestMethod]
+    public void Render_Include_AbsolutePath_ReportsLocation()
+    {
+        var path = Path.GetFullPath("child.rdoc").Replace("\\", "/");
+        var renderer = CreateRenderer("{% INCLUDE \"" + path + "\" %}");
+        var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+        Assert.AreEqual(renderer.Document.TemplateSections[0].Location, exception.Location);
+        StringAssert.Contains(exception.Message, "relative path");
+    }
+
+    [TestMethod]
+    public void Render_Include_MissingFile_ReportsCallerAndCause()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            var renderer = CreateFileRenderer(directory, "{% INCLUDE \"missing.rdoc\" %}");
+            var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+            Assert.AreEqual(renderer.Document.TemplateSections[0].Location, exception.Location);
+            Assert.IsInstanceOfType<FileNotFoundException>(exception.InnerException);
+        });
+    }
+
+    [TestMethod]
+    public void Render_Include_InvalidMapping_ReportsCallerExpressionLocation()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            var renderer = CreateFileRenderer(directory, "{% INCLUDE \"child.rdoc\" WITH missing AS value %}");
+            var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+            Assert.AreEqual(renderer.Document.RawText.IndexOf("missing", StringComparison.Ordinal), exception.Location?.Offset);
+            Assert.IsInstanceOfType<ExpressionParseException>(exception.InnerException);
+        });
+    }
+
+    [TestMethod]
+    public void Render_Include_InvalidChild_ReportsChildLocation()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            var child = Path.Combine(directory, "child.rdoc");
+            File.WriteAllText(child, "---\n{% INVALID %}");
+            var renderer = CreateFileRenderer(directory, "{% INCLUDE \"child.rdoc\" %}");
+            var exception = Assert.ThrowsExactly<TemplateParseException>(() => renderer.Render());
+            Assert.AreEqual(child, exception.Location?.SourceName);
+        });
+    }
+
+    [TestMethod]
+    public void Render_Include_CycleIsReportedButRepeatedIncludesAreAllowed()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            var child = Path.Combine(directory, "child.rdoc");
+            File.WriteAllText(child, "---\nx");
+            var renderer = CreateFileRenderer(directory, "{% INCLUDE \"child.rdoc\" %}{% INCLUDE \"child.rdoc\" %}");
+            Assert.AreEqual("xx", renderer.Render());
+            File.WriteAllText(child, "---\n{% INCLUDE \"root.rdoc\" %}");
+            var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+            Assert.AreEqual(child, exception.Location?.SourceName);
+            StringAssert.Contains(exception.Message, "Circular INCLUDE");
+        });
+    }
+
+    private static RDocRenderer CreateFileRenderer(string directory, string template, Dictionary<string, object?>? data = null) =>
+        new(new RDocDocument(Path.Combine(directory, "root.rdoc"), "title: Original\n---\n" + template),
+            new ReadOnlyDictionary<string, object?>(data ?? new Dictionary<string, object?>()));
+
+    private static void WithTemporaryDirectory(Action<string> action)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "RDocs-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            action(directory);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     /// <summary>

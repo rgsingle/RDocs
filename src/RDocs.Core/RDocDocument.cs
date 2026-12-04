@@ -51,12 +51,6 @@ public sealed class RDocDocument
     public IReadOnlyList<TemplateSection> TemplateSections => _templateSections;
 
     /// <summary>
-    /// Gets the ordered direct import references.
-    /// </summary>
-    public IReadOnlyList<RDocDocument> Imports { get; private set; } =
-        Array.Empty<RDocDocument>();
-
-    /// <summary>
     /// Initializes a parsed document from an absolute file path and supplied raw text.
     /// </summary>
     public RDocDocument(string filePath, string rawText)
@@ -78,7 +72,7 @@ public sealed class RDocDocument
     }
 
     /// <summary>
-    /// Parses sections and eagerly constructs direct imported documents.
+    /// Parses the document's data and template sections.
     /// </summary>
     private void Initialize(string filePath, string rawText)
     {
@@ -89,57 +83,7 @@ public sealed class RDocDocument
         Template = framed.Template;
         SeparatorLocation = framed.Location;
 
-        var yaml = string.IsNullOrWhiteSpace(Yaml)
-            ? new YamlDeserializationResult(new Dictionary<string, object?>(), [])
-            : new SimpleYamlDeserializer(Yaml, filePath).Deserialize();
-        var data = new Dictionary<string, object?>(yaml.Data, StringComparer.Ordinal);
-        var declarations = new List<(string Path, SourceLocation Location)>();
-        foreach (var directive in yaml.Directives)
-        {
-            if (!string.Equals(directive.Name, "%IMPORT", StringComparison.Ordinal))
-            {
-                if (!data.TryAdd(directive.Name, directive.Value))
-                    throw new DocumentParseException($"Duplicate YAML mapping key '{directive.Name}'.", directive.Location);
-                continue;
-            }
-
-            if (directive.Value is not List<object?> paths)
-                throw new DocumentParseException("%IMPORT must contain a YAML sequence of relative paths.", directive.ValueLocation);
-
-            if (paths.Count == 0)
-                throw new DocumentParseException("%IMPORT must contain at least one relative path.", directive.Location);
-
-            for (var index = 0; index < paths.Count; index++)
-            {
-                var location = directive.ItemLocations[index];
-                if (paths[index] is not string path || string.IsNullOrWhiteSpace(path))
-                    throw new DocumentParseException("Each %IMPORT entry must be a non-empty string path.", location);
-
-                declarations.Add((path, location));
-            }
-        }
-
-        Data = new ReadOnlyDictionary<string, object?>(data);
-        var imports = new List<RDocDocument>();
-        foreach (var import in declarations)
-        {
-            var importedPath = ResolveImport(filePath, import.Path, import.Location);
-            try
-            {
-                imports.Add(new RDocDocument(importedPath));
-            }
-            catch (Exception exception) when (
-                exception is IOException or UnauthorizedAccessException or
-                ArgumentException or NotSupportedException)
-            {
-                throw new DocumentParseException(
-                    $"Unable to read imported document '{importedPath}'.",
-                    import.Location,
-                    exception);
-            }
-        }
-
-        Imports = new ReadOnlyCollection<RDocDocument>(imports);
+        Data = new ReadOnlyDictionary<string, object?>(LoadData(Yaml, filePath));
         _templateSections = new TemplateParser().Parse(
             Template,
             filePath,
@@ -147,26 +91,73 @@ public sealed class RDocDocument
             framed.TemplateLine);
     }
 
-    /// <summary>
-    /// Resolves a relative import path against its containing document.
-    /// </summary>
-    private static string ResolveImport(string importingPath, string path, SourceLocation location)
+    private static Dictionary<string, object?> LoadData(string yamlText, string filePath)
+    {
+        var yaml = string.IsNullOrWhiteSpace(yamlText)
+            ? new YamlDeserializationResult(new Dictionary<string, object?>(), [])
+            : new SimpleYamlDeserializer(yamlText, filePath).Deserialize();
+        var local = new Dictionary<string, object?>(yaml.Data, StringComparer.Ordinal);
+        var imports = new List<(string Path, SourceLocation Location)>();
+        var firstDataOffset = yaml.FirstDataLocation?.Offset ?? int.MaxValue;
+
+        foreach (var directive in yaml.Directives)
+        {
+            if (!string.Equals(directive.Name, "%IMPORT", StringComparison.Ordinal))
+            {
+                firstDataOffset = Math.Min(firstDataOffset, directive.Location.Offset);
+                if (!local.TryAdd(directive.Name, directive.Value))
+                    throw new DocumentParseException($"Duplicate YAML mapping key '{directive.Name}'.", directive.Location);
+                continue;
+            }
+
+            if (directive.Location.Offset > firstDataOffset)
+                throw new DocumentParseException("%IMPORT directives must precede all YAML data.", directive.Location);
+            if (directive.Value is not List<object?> paths || paths.Count == 0)
+                throw new DocumentParseException("%IMPORT must contain a non-empty sequence of relative paths.", directive.ValueLocation);
+            for (var index = 0; index < paths.Count; index++)
+            {
+                var location = directive.ItemLocations[index];
+                if (paths[index] is not string path || string.IsNullOrWhiteSpace(path))
+                    throw new DocumentParseException("Each %IMPORT entry must be a non-empty string path.", location);
+                imports.Add((path, location));
+            }
+        }
+
+        var data = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var import in imports)
+        {
+            var path = ResolveImport(filePath, import.Path, import.Location);
+            string content;
+            try
+            {
+                content = File.ReadAllText(path);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                throw new DocumentParseException($"Unable to read imported document '{path}'.", import.Location, exception);
+            }
+
+            var importedYaml = Split(content, path).Yaml;
+            foreach (var entry in LoadData(importedYaml, path))
+                data[entry.Key] = entry.Value;
+        }
+
+        foreach (var entry in local)
+            data[entry.Key] = entry.Value;
+        return data;
+    }
+
+    private static string ResolveImport(string filePath, string path, SourceLocation location)
     {
         if (Path.IsPathRooted(path))
             throw new DocumentParseException("%IMPORT paths must be relative.", location);
-
         try
         {
-            var directory = Path.GetDirectoryName(importingPath) ?? Directory.GetCurrentDirectory();
-            return Path.GetFullPath(Path.Combine(directory, path));
+            return Path.GetFullPath(Path.Combine(Path.GetDirectoryName(filePath)!, path));
         }
-        catch (Exception exception) when (
-            exception is ArgumentException or NotSupportedException or PathTooLongException)
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            throw new DocumentParseException(
-                $"Invalid %IMPORT path '{path}'.",
-                location,
-                exception);
+            throw new DocumentParseException($"Invalid %IMPORT path '{path}'.", location, exception);
         }
     }
 
