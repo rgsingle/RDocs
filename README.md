@@ -27,6 +27,9 @@ does not convert Markdown to HTML or escape generated Markdown/HTML. See the
 [complete example](docs/examples/quick-start.rdoc), including its companion
 files, for YAML imports, control flow, and `INCLUDE`. Run that example from the
 repository root with `RDocs.exe render docs/examples/quick-start.rdoc --output quick-start.md`.
+To render the same example as a batch build, run
+`RDocs.exe build docs/examples/build-project.yaml`; outputs go to
+`docs/examples/output/`.
 
 ## Project Structure
 

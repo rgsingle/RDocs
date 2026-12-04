@@ -1,0 +1,4 @@
+outputDirectory: output
+documents:
+  - input: quick-start.rdoc
+    output: quick-start.md

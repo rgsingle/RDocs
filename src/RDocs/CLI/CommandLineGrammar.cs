@@ -33,6 +33,13 @@ public sealed class CommandLineGrammar
                     "-o")
             ]);
 
+        Build = new CommandDefinition(
+            "build",
+            "Render the documents declared in a project file.",
+            "build",
+            [new("project-file", "YAML project file path.", true)],
+            [HelpOption]);
+
         Help = new CommandDefinition(
             "help",
             "Show help for the CLI or one command.",
@@ -45,7 +52,7 @@ public sealed class CommandLineGrammar
             "RDocs command-line application.",
             "RDocs",
             options: [HelpOption],
-            subcommands: [Render, Help]);
+            subcommands: [Render, Build, Help]);
     }
 
     /// <summary>
@@ -57,6 +64,11 @@ public sealed class CommandLineGrammar
     /// Gets the document rendering command.
     /// </summary>
     public CommandDefinition Render { get; }
+
+    /// <summary>
+    /// Gets the batch build command.
+    /// </summary>
+    public CommandDefinition Build { get; }
 
     /// <summary>
     /// Gets the help command.

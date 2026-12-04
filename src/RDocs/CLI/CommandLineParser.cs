@@ -108,10 +108,52 @@ public sealed class CommandLineParser
         command.Name switch
         {
             "render" => ParseRender(args, 1),
+            "build" => ParseBuild(args),
             "help" => ParseHelp(args),
             _ => CommandLineParseResult.Failure(
                 $"Unknown command '{command.Name}'.")
         };
+
+    /// <summary>
+    /// Parses the project-file argument for a batch build.
+    /// </summary>
+    private CommandLineParseResult ParseBuild(IReadOnlyList<string> args)
+    {
+        var options = _optionParser.Parse(_grammar.Build, args, 1);
+        if (!options.IsSuccess)
+        {
+            return CommandLineParseResult.Failure(
+                options.Error!,
+                _grammar.Build.Name);
+        }
+
+        if (options.HelpRequested)
+        {
+            if (options.PositionalArguments.Count > 0 ||
+                options.Values.Count > 1)
+            {
+                return CommandLineParseResult.Failure(
+                    "Help options cannot be combined with other arguments or options.",
+                    _grammar.Build.Name);
+            }
+
+            return CommandLineParseResult.Success(
+                CliCommand.Help(_grammar.Build.Name));
+        }
+
+        var arguments = _argumentParser.Parse(
+            _grammar.Build,
+            options.PositionalArguments);
+        if (!arguments.IsSuccess)
+        {
+            return CommandLineParseResult.Failure(
+                arguments.Error!,
+                _grammar.Build.Name);
+        }
+
+        return CommandLineParseResult.Success(
+            CliCommand.Build(arguments.Values["project-file"]));
+    }
 
     /// <summary>
     /// Parses render command arguments and output options.
