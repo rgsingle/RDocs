@@ -42,7 +42,18 @@ concurrently or after failure. Sections do not retain runtime collaborators.
 
 ## Deferred Rendering
 
-There is no rendering engine. The CLI reports a render request as unavailable
+`RDocRenderer` is the initial public rendering entry point. Its constructor accepts
+an `RDocDocument` and a `ReadOnlyDictionary<string, object?>` of overrides, rejects
+null arguments, retains the document reference, and shallow-copies override entries
+using case-sensitive ordinal keys. Its getter-only `Document` and `Overrides`
+properties expose that configuration; nested override objects remain shared with
+the caller. Overrides will replace same-named document data values (including null)
+and may introduce new keys when rendering is implemented. No data merging occurs
+yet, and document data is not modified.
+
+`string Render()` currently always throws `NotImplementedException`, including for
+empty or literal-only templates. There is no rendering engine.
+The CLI reports a render request as unavailable
 without reading the input or writing output. Expression evaluation,
 CALL/INCLUDE reference resolution, data precedence, and output generation are
 not implemented.
