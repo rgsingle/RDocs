@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
-using System.Threading;
 
 namespace RDocs.Core;
 
@@ -13,7 +12,6 @@ namespace RDocs.Core;
 /// </summary>
 public sealed class RDocDocument
 {
-    private static readonly AsyncLocal<Dictionary<string, RDocDocument>?> CurrentDocuments = new();
     private IReadOnlyList<TemplateSection> _templateSections = Array.Empty<TemplateSection>();
 
     /// <summary>
@@ -62,29 +60,28 @@ public sealed class RDocDocument
     /// Initializes a parsed document from a file path and raw text.
     /// </summary>
     public RDocDocument(string filePath, string rawText)
+        : this(
+            filePath,
+            rawText,
+            new RDocDocumentConstructionContext(PathComparer))
+    {
+    }
+
+    /// <summary>
+    /// Initializes a document in an active graph construction context.
+    /// </summary>
+    private RDocDocument(
+        string filePath,
+        string rawText,
+        RDocDocumentConstructionContext context)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         ArgumentNullException.ThrowIfNull(rawText);
-
-        var documents = CurrentDocuments.Value;
-        var ownsContext = documents is null;
-        if (ownsContext)
-        {
-            documents = new Dictionary<string, RDocDocument>(PathComparer);
-            CurrentDocuments.Value = documents;
-        }
+        ArgumentNullException.ThrowIfNull(context);
 
         var canonicalPath = GetCanonicalPath(filePath, new SourceLocation(filePath, 0, 1, 1));
-        documents![canonicalPath] = this;
-        try
-        {
-            Initialize(filePath, rawText, canonicalPath, documents);
-        }
-        finally
-        {
-            if (ownsContext)
-                CurrentDocuments.Value = null;
-        }
+        context.Documents[canonicalPath] = this;
+        Initialize(filePath, rawText, canonicalPath, context);
     }
 
     /// <summary>
@@ -107,7 +104,7 @@ public sealed class RDocDocument
         string filePath,
         string rawText,
         string canonicalPath,
-        Dictionary<string, RDocDocument> documents)
+        RDocDocumentConstructionContext context)
     {
         var framed = Split(rawText, filePath);
         FilePath = filePath;
@@ -124,14 +121,14 @@ public sealed class RDocDocument
         foreach (var import in yaml.Imports)
         {
             var importedPath = ResolveImport(canonicalPath, import);
-            if (documents.TryGetValue(importedPath, out var existing))
+            if (context.Documents.TryGetValue(importedPath, out var existing))
             {
                 imports.Add(existing);
                 continue;
             }
 
             var content = ReadDocument(importedPath, importedPath, import.Location);
-            imports.Add(new RDocDocument(importedPath, content));
+            imports.Add(new RDocDocument(importedPath, content, context));
         }
 
         Imports = new ReadOnlyCollection<RDocDocument>(imports);

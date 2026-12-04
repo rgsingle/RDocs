@@ -80,6 +80,20 @@ public sealed class RDocImportGraphTests
     }
 
     /// <summary>
+    /// Verifies canonical-path memoization is local to one graph construction.
+    /// </summary>
+    [TestMethod]
+    public void Load_SeparateGraphs_DoNotShareDocumentInstances()
+    {
+        var first = _engine.Load(Fixture("cycle-a.rdoc"));
+        var second = _engine.Load(Fixture("cycle-a.rdoc"));
+
+        Assert.AreNotSame(first, second);
+        Assert.AreSame(first, first.Imports[0].Imports[0]);
+        Assert.AreSame(second, second.Imports[0].Imports[0]);
+    }
+
+    /// <summary>
     /// Verifies construction reuses the active node and builds a finite cyclic graph.
     /// </summary>
     [TestMethod]

@@ -16,7 +16,7 @@ RDocs parsing is divided into document framing, YAML deserialization, import res
 
 ## Import Graph
 
-One canonical-path memo is active while a root document is constructed. Parsed and in-progress documents are reused by canonical path, including shared diamond dependencies and back edges. A cycle therefore produces a finite object graph for later renderer validation instead of failing or recursing indefinitely.
+One local `RDocDocumentConstructionContext` owns the canonical-path memo while a root document is constructed. It is passed through eager child construction rather than stored as document state. Parsed and in-progress documents are reused by canonical path, including shared diamond dependencies and back edges. A cycle therefore produces a finite object graph for later renderer validation instead of failing or recursing indefinitely.
 
 Import reads and paths are resolved relative to the containing document. Missing files, invalid paths, and malformed child documents retain the `%IMPORT` declaration location or child document location as the source of their diagnostic. Root file loading is exposed through `RDocDocument.Load`, while `RDocEngine.Parse` supplies raw root content and a logical/file source name.
 
