@@ -4,6 +4,8 @@ The optional YAML-formatted data section of an `rdoc` file allows users to defin
 
 Duplicate keys within the same document are invalid and produce a parsing exception. Variable and mapping-key names are case-sensitive. Timestamps with an explicit offset are represented as `DateTimeOffset`; timestamps without an offset are represented as `DateTime`. Renderer overrides replace same-named document values.
 
+Top-level YAML keys referenced directly in template expressions must be valid expression identifiers. Use simple C#-style names such as `title` or `document_title`; names with spaces or hyphens, as well as expression keywords and built-in type names, cannot be referenced directly as variables. Keys inside nested mappings may use other names and can be accessed with dictionary indexing, for example `person["display-name"]`.
+
 ## Basic YAML Syntax
 
 Basic YAML syntax is supported, including nested objects:
