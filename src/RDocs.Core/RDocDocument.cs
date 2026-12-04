@@ -60,28 +60,36 @@ public sealed class RDocDocument
     /// Initializes a parsed document from a file path and raw text.
     /// </summary>
     public RDocDocument(string filePath, string rawText)
-        : this(
-            filePath,
-            rawText,
-            new RDocDocumentConstructionContext(PathComparer))
+        : this(filePath, rawText, [])
     {
     }
 
     /// <summary>
-    /// Initializes a document in an active graph construction context.
+    /// Initializes an imported child using the parent's active path chain.
     /// </summary>
-    private RDocDocument(
-        string filePath,
-        string rawText,
-        RDocDocumentConstructionContext context)
+    private RDocDocument(string filePath, string rawText, List<string> activePaths)
+    {
+        Construct(filePath, rawText, activePaths);
+    }
+
+    /// <summary>
+    /// Constructs a document while checking only the current recursive import path.
+    /// </summary>
+    private void Construct(string filePath, string rawText, List<string> activePaths)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         ArgumentNullException.ThrowIfNull(rawText);
-        ArgumentNullException.ThrowIfNull(context);
 
         var canonicalPath = GetCanonicalPath(filePath, new SourceLocation(filePath, 0, 1, 1));
-        context.Documents[canonicalPath] = this;
-        Initialize(filePath, rawText, canonicalPath, context);
+        activePaths.Add(canonicalPath);
+        try
+        {
+            Initialize(filePath, rawText, canonicalPath, activePaths);
+        }
+        finally
+        {
+            activePaths.RemoveAt(activePaths.Count - 1);
+        }
     }
 
     /// <summary>
@@ -104,7 +112,7 @@ public sealed class RDocDocument
         string filePath,
         string rawText,
         string canonicalPath,
-        RDocDocumentConstructionContext context)
+        List<string> activePaths)
     {
         var framed = Split(rawText, filePath);
         FilePath = filePath;
@@ -121,14 +129,18 @@ public sealed class RDocDocument
         foreach (var import in yaml.Imports)
         {
             var importedPath = ResolveImport(canonicalPath, import);
-            if (context.Documents.TryGetValue(importedPath, out var existing))
+            var cycleIndex = activePaths.FindIndex(path => PathComparer.Equals(path, importedPath));
+            if (cycleIndex >= 0)
             {
-                imports.Add(existing);
-                continue;
+                var cycle = activePaths.GetRange(cycleIndex, activePaths.Count - cycleIndex);
+                cycle.Add(importedPath);
+                throw new DocumentParseException(
+                    $"Import cycle detected: {string.Join(" -> ", cycle)}.",
+                    import.Location);
             }
 
             var content = ReadDocument(importedPath, importedPath, import.Location);
-            imports.Add(new RDocDocument(importedPath, content, context));
+            imports.Add(ConstructChild(importedPath, content, activePaths));
         }
 
         Imports = new ReadOnlyCollection<RDocDocument>(imports);
@@ -137,6 +149,17 @@ public sealed class RDocDocument
             filePath,
             framed.TemplateOffset,
             framed.TemplateLine);
+    }
+
+    /// <summary>
+    /// Constructs an imported child with the current active path chain.
+    /// </summary>
+    private static RDocDocument ConstructChild(
+        string filePath,
+        string rawText,
+        List<string> activePaths)
+    {
+        return new RDocDocument(filePath, rawText, activePaths);
     }
 
     /// <summary>

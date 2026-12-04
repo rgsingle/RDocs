@@ -66,45 +66,44 @@ public sealed class RDocImportGraphTests
     }
 
     /// <summary>
-    /// Verifies a shared imported document is reused within one graph.
+    /// Verifies shared imports are parsed as separate child documents.
     /// </summary>
     [TestMethod]
-    public void Load_Diamond_ReusesCanonicalDocumentInstance()
+    public void Load_Diamond_CreatesSeparateDocumentInstances()
     {
         var document = _engine.Load(Fixture("diamond.rdoc"));
         var leftShared = document.Imports[0].Imports[0];
         var rightShared = document.Imports[1].Imports[0];
 
-        Assert.AreSame(leftShared, rightShared);
+        Assert.AreNotSame(leftShared, rightShared);
         Assert.AreEqual("shared", leftShared.Data["loadedOnce"]);
     }
 
     /// <summary>
-    /// Verifies canonical-path memoization is local to one graph construction.
+    /// Verifies separate graph constructions do not share child instances.
     /// </summary>
     [TestMethod]
     public void Load_SeparateGraphs_DoNotShareDocumentInstances()
     {
-        var first = _engine.Load(Fixture("cycle-a.rdoc"));
-        var second = _engine.Load(Fixture("cycle-a.rdoc"));
+        var first = _engine.Load(Fixture("diamond.rdoc"));
+        var second = _engine.Load(Fixture("diamond.rdoc"));
 
         Assert.AreNotSame(first, second);
-        Assert.AreSame(first, first.Imports[0].Imports[0]);
-        Assert.AreSame(second, second.Imports[0].Imports[0]);
+        Assert.AreNotSame(first.Imports[0].Imports[0], second.Imports[0].Imports[0]);
     }
 
     /// <summary>
-    /// Verifies construction reuses the active node and builds a finite cyclic graph.
+    /// Verifies construction rejects a cycle at its back edge.
     /// </summary>
     [TestMethod]
-    public void Load_Cycle_BuildsCycleSafeDocumentGraph()
+    public void Load_Cycle_ThrowsSourceLocatedDocumentParseException()
     {
-        var document = _engine.Load(Fixture("cycle-a.rdoc"));
-        var child = document.Imports[0];
+        var exception = Assert.ThrowsExactly<DocumentParseException>(
+            () => _engine.Load(Fixture("cycle-a.rdoc")));
 
-        Assert.AreSame(document, child.Imports[0]);
-        Assert.HasCount(1, document.Imports);
-        Assert.HasCount(1, child.Imports);
+        Assert.IsNotNull(exception.Location);
+        StringAssert.Contains(exception.Location.Value.SourceName, "cycle-b.rdoc");
+        StringAssert.Contains(exception.Message, "Import cycle detected");
     }
 
     /// <summary>

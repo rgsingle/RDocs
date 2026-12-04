@@ -16,7 +16,7 @@ RDocs parsing is divided into document framing, YAML deserialization, import res
 
 ## Import Graph
 
-One local `RDocDocumentConstructionContext` owns the canonical-path memo while a root document is constructed. It is passed through eager child construction rather than stored as document state. Parsed and in-progress documents are reused by canonical path, including shared diamond dependencies and back edges. A cycle therefore produces a finite object graph for later renderer validation instead of failing or recursing indefinitely.
+Construction carries only the current canonical active-path chain through recursive child loading. Imported files are always parsed as separate `RDocDocument` instances; no graph memo is retained and shared dependencies are not deduplicated. If an import path already appears in the active chain, parsing throws a source-located `DocumentParseException` at the back edge before stack overflow. This parser-level cycle termination prevents infinite recursion; broader graph/cycle validation remains a renderer concern for any future non-import graph processing.
 
 Import reads and paths are resolved relative to the containing document. Missing files, invalid paths, and malformed child documents retain the `%IMPORT` declaration location or child document location as the source of their diagnostic. Root file loading is exposed through `RDocDocument.Load`, while `RDocEngine.Parse` supplies raw root content and a logical/file source name.
 
@@ -30,4 +30,4 @@ Duplicate `FOR` or `FOREACH` binding names are rejected while lexically validati
 
 ## Deferred Rendering
 
-`RDocEngine.Render` and `RenderPath` deliberately retain the existing unsupported behavior. Template evaluation, control flow, includes, definition calls, data precedence, circular-reference validation, output escaping/formatting, and rendering graph validation are outside this parser refactor.
+`RDocEngine.Render` and `RenderPath` deliberately retain the existing unsupported behavior. Template evaluation, control flow, includes, definition calls, data precedence, and output escaping/formatting are outside this parser refactor. The parser rejects import cycles only as a recursion-safety measure; this is separate from any renderer graph validation.
