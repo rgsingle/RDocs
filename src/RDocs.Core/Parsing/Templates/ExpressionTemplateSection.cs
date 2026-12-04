@@ -26,4 +26,19 @@ public sealed class ExpressionTemplateSection : TemplateSection
         Content = content ?? throw new ArgumentNullException(nameof(content));
         Expression = Content.Trim();
     }
+
+    /// <summary>
+    /// Parses one expression delimiter and advances the parser cursor.
+    /// </summary>
+    internal static ExpressionTemplateSection Parse(
+        TemplateParser parser,
+        int delimiterStart)
+    {
+        var (content, significantStart, endOffset) =
+            parser.ReadDelimited(delimiterStart);
+        parser.AdvanceTo(endOffset);
+        return new ExpressionTemplateSection(
+            content,
+            parser.LocationAt(significantStart));
+    }
 }

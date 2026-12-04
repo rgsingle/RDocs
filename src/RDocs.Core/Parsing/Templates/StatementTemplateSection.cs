@@ -5,10 +5,24 @@ using System.Collections.ObjectModel;
 namespace RDocs.Core.Parsing.Templates;
 
 /// <summary>
-/// Represents a statement delimiter's inner text.
+/// Provides common data for a parsed template statement.
 /// </summary>
-public sealed class StatementTemplateSection : TemplateSection
+public abstract class StatementTemplateSection : TemplateSection
 {
+    /// <summary>
+    /// Initializes common statement data from a parsed header.
+    /// </summary>
+    private protected StatementTemplateSection(TemplateStatementHeader header)
+        : base(header.Location)
+    {
+        Content = header.Content;
+        Statement = header.Content.Trim();
+        Keyword = header.Keyword;
+        KeywordLocation = header.KeywordLocation;
+        ExpressionReferences = new ReadOnlyCollection<TemplateExpressionReference>(
+            new List<TemplateExpressionReference>(header.ExpressionReferences));
+    }
+
     /// <summary>
     /// Gets the unmodified text between statement delimiters.
     /// </summary>
@@ -35,21 +49,25 @@ public sealed class StatementTemplateSection : TemplateSection
     public IReadOnlyList<TemplateExpressionReference> ExpressionReferences { get; }
 
     /// <summary>
-    /// Initializes a statement template section.
+    /// Parses a statement and delegates block bodies to the selected subtype.
     /// </summary>
-    public StatementTemplateSection(
-        string content,
-        SourceLocation keywordLocation,
-        SourceLocation location,
-        string keyword,
-        IReadOnlyList<TemplateExpressionReference> expressionReferences)
-        : base(location)
+    internal static StatementTemplateSection Parse(
+        TemplateParser parser,
+        TemplateStatementHeader header)
     {
-        Content = content ?? throw new ArgumentNullException(nameof(content));
-        Statement = Content.Trim();
-        Keyword = keyword;
-        KeywordLocation = keywordLocation;
-        ExpressionReferences = new ReadOnlyCollection<TemplateExpressionReference>(
-            new List<TemplateExpressionReference>(expressionReferences));
+        StatementTemplateSection section = header.Keyword switch
+        {
+            "IF" => new IfStatementTemplateSection(header),
+            "FOR" => new ForStatementTemplateSection(header),
+            "FOREACH" => new ForeachStatementTemplateSection(header),
+            "DEFINE" => new DefineStatementTemplateSection(header),
+            _ => new SimpleStatementTemplateSection(header)
+        };
+
+        parser.AdvanceTo(header.EndOffset);
+        if (section is BlockStatementTemplateSection block)
+            block.ParseBody(parser);
+
+        return section;
     }
 }
