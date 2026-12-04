@@ -41,4 +41,5 @@ public sealed class ExpressionTemplateSection : TemplateSection
             content,
             parser.LocationAt(significantStart));
     }
+
 }

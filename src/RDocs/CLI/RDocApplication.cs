@@ -1,30 +1,25 @@
-using RDocs.Core;
 using System;
-using System.IO;
 
 namespace RDocs.CLI;
 
 /// <summary>
-/// Coordinates argument parsing, engine execution, diagnostics, and exit routing.
+/// Coordinates argument parsing, diagnostics, and exit routing.
 /// </summary>
 public sealed class RDocApplication
 {
     private readonly CommandLineParser _parser;
-    private readonly IRDocEngine _engine;
     private readonly DiagnosticPresenter _diagnostics;
     private readonly IConsole _console;
 
     /// <summary>
-    /// Initializes an application with replaceable command-line and processing dependencies.
+    /// Initializes an application with replaceable command-line and console dependencies.
     /// </summary>
     public RDocApplication(
         CommandLineParser parser,
-        IRDocEngine engine,
         DiagnosticPresenter diagnostics,
         IConsole console)
     {
         _parser = parser ?? throw new ArgumentNullException(nameof(parser));
-        _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
         _console = console ?? throw new ArgumentNullException(nameof(console));
     }
@@ -53,22 +48,7 @@ public sealed class RDocApplication
             return (int)ExitCode.Success;
         }
 
-        try
-        {
-            _ = _engine.RenderPath(command.InputPath!);
-            return (int)ExitCode.Success;
-        }
-        catch (Exception exception) when (IsProcessingException(exception))
-        {
-            _diagnostics.WriteProcessingError(_console, exception.Message);
-            return (int)ExitCode.ProcessingFailure;
-        }
+        _diagnostics.WriteProcessingError(_console, "Template rendering is not implemented.");
+        return (int)ExitCode.ProcessingFailure;
     }
-
-    /// <summary>
-    /// Determines whether an exception represents an expected processing failure.
-    /// </summary>
-    private static bool IsProcessingException(Exception exception) =>
-        exception is RDocException or NotSupportedException or IOException or
-            UnauthorizedAccessException;
 }

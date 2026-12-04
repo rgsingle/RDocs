@@ -37,10 +37,10 @@ public sealed class TemplateParserTests
     }
 
     /// <summary>
-    /// Verifies a failed recursive parse cannot contaminate the next call.
+    /// Verifies a failed parse cannot contaminate the next call.
     /// </summary>
     [TestMethod]
-    public void Parse_ReusedAfterFailure_ResetsRecursiveState()
+    public void Parse_ReusedAfterFailure_UsesFreshState()
     {
         var parser = new TemplateParser();
         Assert.ThrowsExactly<TemplateParseException>(
@@ -94,25 +94,52 @@ public sealed class TemplateParserTests
     }
 
     /// <summary>
+    /// Verifies concurrent failing and successful parses have independent state.
+    /// </summary>
+    [TestMethod]
+    public async Task Parse_ConcurrentFailures_DoNotAffectOtherCalls()
+    {
+        var parser = new TemplateParser();
+        var tasks = Enumerable.Range(0, 20).Select(index => Task.Run(() =>
+        {
+            var source = $"source-{index}.rdoc";
+            if (index % 2 == 0)
+            {
+                var error = Assert.ThrowsExactly<TemplateParseException>(
+                    () => parser.Parse("{% IF true %}", source));
+                Assert.AreEqual(source, error.Location?.SourceName);
+            }
+            else
+            {
+                var section = parser.Parse("{{ value }}", source)
+                    .OfType<ExpressionTemplateSection>().Single();
+                Assert.AreEqual(source, section.Location.SourceName);
+                Assert.AreEqual("value", section.Expression);
+            }
+        }));
+        await Task.WhenAll(tasks);
+    }
+
+    /// <summary>
     /// Verifies every documented keyword is accepted in a valid statement context.
     /// </summary>
     [TestMethod]
     public void Parse_KnownStatementKeywords_AcceptsValidStructures()
     {
-        var conditional = new TemplateParser()
+        var conditionals = new TemplateParser()
             .Parse(
                 "{% IF first %}a{% ELSEIF second %}b{% ELSE %}c{% ENDIF %}",
                 "keywords-if.rdoc")
             .OfType<IfStatementTemplateSection>()
-            .Single();
+            .ToArray();
 
+        Assert.HasCount(2, conditionals);
+        var conditional = conditionals[0];
         Assert.AreEqual("IF", conditional.Keyword);
-        Assert.HasCount(1, conditional.ElseIfBranches);
-        Assert.AreEqual("ELSEIF", conditional.ElseIfBranches[0].Keyword);
-        Assert.IsNotNull(conditional.ElseBranch);
-        Assert.AreEqual("ELSE", conditional.ElseBranch.Keyword);
+        Assert.AreEqual("ELSEIF", conditionals[1].Keyword);
+        Assert.AreEqual(conditionals[1].Index, conditional.FalseTarget);
         Assert.AreEqual("ENDIF", conditional.ClosingKeyword);
-        Assert.IsNotNull(conditional.ClosingKeywordLocation);
+        Assert.AreEqual(1, conditional.ClosingKeywordLocation.Line);
 
         var loops = new TemplateParser()
             .Parse(
@@ -123,10 +150,11 @@ public sealed class TemplateParserTests
         Assert.AreEqual(
             "ENDFOR",
             ((ForStatementTemplateSection)loops[0]).ClosingKeyword);
-        Assert.IsInstanceOfType<ForeachStatementTemplateSection>(loops[1]);
+        Assert.IsInstanceOfType<LoopEndStatementTemplateSection>(loops[1]);
+        Assert.IsInstanceOfType<ForeachStatementTemplateSection>(loops[2]);
         Assert.AreEqual(
             "ENDFOR",
-            ((ForeachStatementTemplateSection)loops[1]).ClosingKeyword);
+            ((ForeachStatementTemplateSection)loops[2]).ClosingKeyword);
 
         var definition = new TemplateParser()
             .Parse("{% DEFINE \"part\" %}body{% ENDDEFINE %}", "keywords-define.rdoc")
@@ -196,10 +224,10 @@ public sealed class TemplateParserTests
     }
 
     /// <summary>
-    /// Verifies outer sections retain order while block content is nested.
+    /// Verifies source order and polymorphic sections in a flat list.
     /// </summary>
     [TestMethod]
-    public void Parse_MixedTemplate_ReturnsNestedPolymorphicSections()
+    public void Parse_MixedTemplate_ReturnsFlatPolymorphicSections()
     {
         var sections = new TemplateParser().Parse(
             "before {{ value }}{% IF show %}yes{% ELSE %}no{% ENDIF %} {# hidden #}after",
@@ -207,57 +235,51 @@ public sealed class TemplateParserTests
             10,
             4);
 
-        Assert.HasCount(6, sections);
+        Assert.HasCount(9, sections);
         Assert.IsInstanceOfType<RawTemplateSection>(sections[0]);
         Assert.IsInstanceOfType<ExpressionTemplateSection>(sections[1]);
         Assert.IsInstanceOfType<IfStatementTemplateSection>(sections[2]);
         Assert.IsInstanceOfType<RawTemplateSection>(sections[3]);
-        Assert.IsInstanceOfType<CommentTemplateSection>(sections[4]);
-        Assert.IsInstanceOfType<RawTemplateSection>(sections[5]);
+        Assert.IsInstanceOfType<CommentTemplateSection>(sections[7]);
+        Assert.IsInstanceOfType<RawTemplateSection>(sections[8]);
 
         var conditional = (IfStatementTemplateSection)sections[2];
         Assert.AreEqual("before ", ((RawTemplateSection)sections[0]).Content);
         Assert.AreEqual("value", ((ExpressionTemplateSection)sections[1]).Expression);
         Assert.AreEqual(" IF show ", conditional.Content);
-        Assert.AreEqual("yes", ((RawTemplateSection)conditional.Body.Single()).Content);
-        Assert.IsNotNull(conditional.ElseBranch);
-        Assert.AreEqual(
-            "no",
-            ((RawTemplateSection)conditional.ElseBranch.Body.Single()).Content);
-        Assert.AreEqual(" hidden ", ((CommentTemplateSection)sections[4]).Content);
-        Assert.AreEqual("after", ((RawTemplateSection)sections[5]).Content);
+        Assert.AreEqual("yes", ((RawTemplateSection)sections[3]).Content);
+        Assert.AreEqual("no", ((RawTemplateSection)sections[5]).Content);
+        Assert.AreEqual(" hidden ", ((CommentTemplateSection)sections[7]).Content);
+        Assert.AreEqual("after", ((RawTemplateSection)sections[8]).Content);
     }
 
     /// <summary>
-    /// Verifies nested block sections retain their own ordered bodies and branches.
+    /// Verifies nested blocks retain ordered sections and linked targets.
     /// </summary>
     [TestMethod]
-    public void Parse_NestedBlocks_RetainsRecursiveBodies()
+    public void Parse_NestedBlocks_ReturnsOneFlatLinkedList()
     {
-        var conditional = new TemplateParser()
+        var sections = new TemplateParser()
             .Parse(
                 "{% IF outer %}a{% FOR item IN items %}b{{ item }}c{% ENDFOR %}d" +
                 "{% ELSE %}e{% ENDIF %}",
-                "nested.rdoc")
-            .OfType<IfStatementTemplateSection>()
-            .Single();
+                "nested.rdoc");
 
-        Assert.HasCount(3, conditional.Body);
-        Assert.AreEqual("a", ((RawTemplateSection)conditional.Body[0]).Content);
-        Assert.IsInstanceOfType<ForStatementTemplateSection>(conditional.Body[1]);
-        Assert.AreEqual("d", ((RawTemplateSection)conditional.Body[2]).Content);
-
-        var loop = (ForStatementTemplateSection)conditional.Body[1];
-        Assert.HasCount(3, loop.Body);
-        Assert.AreEqual("b", ((RawTemplateSection)loop.Body[0]).Content);
+        Assert.HasCount(10, sections);
+        var conditional = (IfStatementTemplateSection)sections[0];
+        Assert.AreEqual("a", ((RawTemplateSection)sections[1]).Content);
+        var loop = (ForStatementTemplateSection)sections[2];
+        Assert.AreEqual(7, loop.EndTarget);
+        Assert.AreEqual("b", ((RawTemplateSection)sections[3]).Content);
         Assert.AreEqual(
             "item",
-            ((ExpressionTemplateSection)loop.Body[1]).Expression);
-        Assert.AreEqual("c", ((RawTemplateSection)loop.Body[2]).Content);
-        Assert.IsNotNull(conditional.ElseBranch);
+            ((ExpressionTemplateSection)sections[4]).Expression);
+        Assert.AreEqual("c", ((RawTemplateSection)sections[5]).Content);
+        Assert.AreEqual("d", ((RawTemplateSection)sections[7]).Content);
         Assert.AreEqual(
             "e",
-            ((RawTemplateSection)conditional.ElseBranch.Body.Single()).Content);
+            ((RawTemplateSection)sections[9]).Content);
+        Assert.AreEqual(9, conditional.FalseTarget);
     }
 
     /// <summary>
@@ -281,8 +303,10 @@ public sealed class TemplateParserTests
         Assert.AreEqual(7, statement.Location.Column);
         Assert.AreEqual(8, statement.Location.Line);
         Assert.AreEqual(20 + 19, statement.Location.Offset);
-        Assert.IsNotNull(
-            ((BlockStatementTemplateSection)statement).ClosingKeywordLocation);
+        Assert.AreEqual(
+            8,
+            ((BlockStatementTemplateSection)statement)
+                .ClosingKeywordLocation.Line);
     }
 
     /// <summary>
@@ -291,20 +315,21 @@ public sealed class TemplateParserTests
     [TestMethod]
     public void Parse_StatementExpressionLocations_PointAtActualExpression()
     {
-        var conditional = new TemplateParser()
+        var conditionals = new TemplateParser()
             .Parse(
                 "{% IF broken + %}{% ELSEIF draft && %}{% ENDIF %}",
                 "if-expression.rdoc")
             .OfType<IfStatementTemplateSection>()
-            .Single();
+            .ToArray();
+        var conditional = conditionals[0];
         Assert.AreEqual("broken +", conditional.ExpressionReferences[0].Expression);
         Assert.AreEqual(1, conditional.Location.Line);
         Assert.AreEqual(7, conditional.Location.Column);
         Assert.AreEqual(
             "draft &&",
-            conditional.ElseIfBranches[0].ExpressionReferences[0].Expression);
-        Assert.AreEqual(1, conditional.ElseIfBranches[0].Location.Line);
-        Assert.AreEqual(28, conditional.ElseIfBranches[0].Location.Column);
+            conditionals[1].ExpressionReferences[0].Expression);
+        Assert.AreEqual(1, conditionals[1].Location.Line);
+        Assert.AreEqual(28, conditionals[1].Location.Column);
 
         var loop = new TemplateParser()
             .Parse(
@@ -441,7 +466,7 @@ public sealed class TemplateParserTests
         Assert.AreEqual(24, exception.Location.Value.Column);
         Assert.AreEqual(63, exception.Location.Value.Offset);
         StringAssert.Contains(exception.Message, "ELSE");
-        StringAssert.Contains(exception.Message, "ENDIF");
+        StringAssert.Contains(exception.Message, "more than one");
     }
 
     /// <summary>
@@ -524,5 +549,106 @@ public sealed class TemplateParserTests
         Assert.AreEqual(7, exception.Location.Value.Line);
         Assert.AreEqual(1, exception.Location.Value.Column);
         Assert.AreEqual(26, exception.Location.Value.Offset);
+    }
+
+    /// <summary>
+    /// Verifies all conditional jumps and loop/definition boundaries are linked.
+    /// </summary>
+    [TestMethod]
+    public void Parse_ControlFlow_TargetsAreLinked()
+    {
+        var sections = new TemplateParser().Parse(
+            "{% IF a %}a{% ELSEIF b %}b{% ELSE %}c{% ENDIF %}" +
+            "{% FOR i IN count %}x{% ENDFOR %}" +
+            "{% FOREACH item IN items %}y{% ENDFOR %}" +
+            "{% DEFINE \"part\" %}z{% ENDDEFINE %}",
+            "targets.rdoc");
+        var first = (IfStatementTemplateSection)sections[0];
+        var second = (IfStatementTemplateSection)sections[3];
+        Assert.AreEqual(3, first.FalseTarget);
+        Assert.AreEqual(6, second.FalseTarget);
+        Assert.AreEqual(7, first.EndTarget);
+        Assert.AreEqual(7, second.EndTarget);
+        Assert.AreEqual(7, ((JumpTemplateSection)sections[2]).Target);
+        Assert.AreEqual(7, ((JumpTemplateSection)sections[5]).Target);
+        var forLoop = (ForStatementTemplateSection)sections[7];
+        var foreachLoop = (ForeachStatementTemplateSection)sections[10];
+        Assert.AreEqual(10, forLoop.EndTarget);
+        Assert.AreSame(forLoop, ((LoopEndStatementTemplateSection)sections[9]).Opener);
+        Assert.AreEqual(13, foreachLoop.EndTarget);
+        Assert.AreSame(foreachLoop, ((LoopEndStatementTemplateSection)sections[12]).Opener);
+        var definition = (DefineStatementTemplateSection)sections[13];
+        Assert.AreEqual(15, definition.EndTarget);
+        for (var index = 0; index < sections.Count; index++)
+            Assert.AreEqual(index, sections[index].Index);
+    }
+
+    /// <summary>
+    /// Verifies deep block nesting is parsed and linked without recursion.
+    /// </summary>
+    [TestMethod]
+    public void Parse_DeepBlocks_UsesIterativeParsing()
+    {
+        const int depth = 2000;
+        var text = string.Concat(Enumerable.Repeat("{% IF true %}", depth)) +
+            "body" + string.Concat(Enumerable.Repeat("{% ENDIF %}", depth));
+        var sections = new TemplateParser().Parse(text, "deep.rdoc");
+        Assert.HasCount(depth + 1, sections);
+        Assert.AreEqual(depth + 1, ((IfStatementTemplateSection)sections[0]).FalseTarget);
+        Assert.AreEqual("body", ((RawTemplateSection)sections[depth]).Content);
+    }
+
+    /// <summary>
+    /// Verifies standalone trimming preserves CRLF and inline literal text.
+    /// </summary>
+    [TestMethod]
+    public void Parse_StandaloneAndInline_PreservesExpectedRawText()
+    {
+        var sections = new TemplateParser().Parse(
+            "before\r\n  {% IF show %}  \r\ninside\r\n  {% ENDIF %}\r\n" +
+            "{# block\r\ncomment #}\r\na {% IF flag %}x{% ENDIF %} b",
+            "whitespace.rdoc");
+        var raw = sections.OfType<RawTemplateSection>().Select(section => section.Content);
+        CollectionAssert.AreEqual(new[] { "before\r\n", "inside\r\n", "a ", "x", " b" }, raw.ToArray());
+    }
+
+    /// <summary>
+    /// Verifies typed loop, definition, and WITH operands are retained.
+    /// </summary>
+    [TestMethod]
+    public void Parse_StatementOperands_RetainsBindingsAndMappings()
+    {
+        var sections = new TemplateParser().Parse(
+            "{% FOREACH key, value IN pairs INDEX idx %}{% ENDFOR %}" +
+            "{% DEFINE \"part\" %}{% ENDDEFINE %}{% CALL \"part\" WITH value AS local, other %}",
+            "operands.rdoc");
+        var loop = (ForeachStatementTemplateSection)sections[0];
+        CollectionAssert.AreEqual(new[] { "key", "value" }, loop.Bindings.ToArray());
+        Assert.AreEqual("pairs", loop.Source.Expression);
+        Assert.AreEqual("idx", loop.IndexBinding);
+        var definition = (DefineStatementTemplateSection)sections[2];
+        Assert.AreEqual("part", definition.Name);
+        var call = (SimpleStatementTemplateSection)sections[3];
+        Assert.AreEqual("part", call.Target);
+        Assert.AreEqual("value", call.Mappings[0].Source.Expression);
+        Assert.AreEqual("local", call.Mappings[0].Target);
+        Assert.AreEqual("other", call.Mappings[1].Target);
+    }
+
+    /// <summary>
+    /// Verifies duplicate definition names and WITH targets are parse errors.
+    /// </summary>
+    [TestMethod]
+    public void Parse_DuplicateDefinitionsAndMappings_ThrowsLocatedError()
+    {
+        var parser = new TemplateParser();
+        var definition = Assert.ThrowsExactly<TemplateParseException>(() => parser.Parse(
+            "{% DEFINE \"x\" %}{% ENDDEFINE %}{% DEFINE \"x\" %}{% ENDDEFINE %}", "definition.rdoc"));
+        var mapping = Assert.ThrowsExactly<TemplateParseException>(() => parser.Parse(
+            "{% CALL \"part\" WITH one AS value, two AS value %}", "mapping.rdoc"));
+        StringAssert.Contains(definition.Message, "Duplicate");
+        StringAssert.Contains(mapping.Message, "value");
+        Assert.AreEqual("definition.rdoc", definition.Location?.SourceName);
+        Assert.AreEqual("mapping.rdoc", mapping.Location?.SourceName);
     }
 }

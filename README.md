@@ -20,7 +20,7 @@ args:
 {{ exe }} {% FOREACH arg IN args %}{{arg}} {% ENDFOR %}
 ```
 
-Can generate:
+Is intended to generate the following once rendering is implemented:
 
 ```console
 RDocs.exe render example.rdoc out.md
@@ -34,10 +34,11 @@ See the [CLI guide](docs/cli.md) for commands, options, diagnostics, and exit co
 docs: Documentation for the project, including provided templates
 src/
   RDocs: Console CLI application
-  RDocs.Core: Library containing template parser
+  RDocs.Core: Library containing flat template parsing
   RDocs.Dynamic: Library containing dynamic expression parser
   RDocs.Tests: MSTest unit test project
 templates: Provided templates for generating a standalone HTML site
 ```
 
-##
+The parser produces a flat, linked template section list. Rendering and circular
+`%IMPORT` detection are not implemented.

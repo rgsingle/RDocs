@@ -1,5 +1,4 @@
 using RDocs.CLI;
-using RDocs.Core;
 
 namespace RDocs;
 
@@ -15,7 +14,6 @@ public static class Program
     {
         var application = new RDocApplication(
             new CommandLineParser(),
-            new RDocEngine(),
             new DiagnosticPresenter(),
             new SystemConsole());
 

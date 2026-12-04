@@ -114,7 +114,7 @@ public sealed class DiagnosticPresenter
     }
 
     /// <summary>
-    /// Writes a loading or rendering failure to standard error.
+    /// Writes a processing failure to standard error.
     /// </summary>
     public void WriteProcessingError(IConsole console, string message)
     {

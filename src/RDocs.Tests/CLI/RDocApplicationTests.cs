@@ -1,47 +1,38 @@
 using RDocs.CLI;
-using RDocs.Core;
-using System;
 
 namespace RDocs.Tests.CLI;
 
 /// <summary>
-/// Verifies application routing, exit codes, and engine-boundary behavior.
+/// Verifies application routing, diagnostics, and exit codes.
 /// </summary>
 [TestClass]
 public sealed class RDocApplicationTests
 {
     /// <summary>
-    /// Verifies that help writes usage to standard output and succeeds.
+    /// Verifies help succeeds and identifies the unavailable render command.
     /// </summary>
     [TestMethod]
     public void Run_Help_ReturnsSuccessAndWritesHelp()
     {
-        var engineCalled = false;
         var console = new MemoryConsole();
-        var application = CreateApplication(
-            console,
-            path =>
-            {
-                engineCalled = true;
-                return string.Empty;
-            });
+        var application = CreateApplication(console);
 
         var exitCode = application.Run(["--help"]);
 
         Assert.AreEqual((int)ExitCode.Success, exitCode);
-        Assert.IsFalse(engineCalled);
         StringAssert.Contains(console.Out.ToString(), "Usage: RDocs");
+        StringAssert.Contains(console.Out.ToString(), "not implemented");
         Assert.AreEqual(string.Empty, console.Error.ToString());
     }
 
     /// <summary>
-    /// Verifies that parser failures use the usage exit and error stream.
+    /// Verifies invalid arguments retain their usage diagnostic.
     /// </summary>
     [TestMethod]
     public void Run_InvalidArguments_ReturnsUsageFailureAndDiagnostic()
     {
         var console = new MemoryConsole();
-        var application = CreateApplication(console, _ => string.Empty);
+        var application = CreateApplication(console);
 
         var exitCode = application.Run(["input.rdoc"]);
 
@@ -56,83 +47,46 @@ public sealed class RDocApplicationTests
     }
 
     /// <summary>
-    /// Verifies that valid commands reach the engine and return success.
+    /// Verifies render fails explicitly without reading input or modifying output.
     /// </summary>
     [TestMethod]
-    public void Run_ValidCommand_ReachesEngineAndReturnsSuccess()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void Run_RenderUnavailable_DoesNotTouchFiles(bool inputExists)
     {
-        string? renderedPath = null;
-        var console = new MemoryConsole();
-        var application = CreateApplication(
-            console,
-            path =>
-            {
-                renderedPath = path;
-                return "rendered";
-            });
+        var directory = Path.Combine(Path.GetTempPath(), $"RDocs-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var input = Path.Combine(directory, "input.rdoc");
+        var output = Path.Combine(directory, "output.md");
+        try
+        {
+            if (inputExists)
+                File.WriteAllText(input, "invalid document");
+            File.WriteAllText(output, "existing");
+            var console = new MemoryConsole();
+            var application = CreateApplication(console);
 
-        var exitCode = application.Run(
-            ["render", "input.rdoc", "--output", "output.md"]);
+            var exitCode = application.Run(["render", input, "--output", output]);
 
-        Assert.AreEqual((int)ExitCode.Success, exitCode);
-        Assert.AreEqual("input.rdoc", renderedPath);
-        Assert.AreEqual(string.Empty, console.Out.ToString());
-        Assert.AreEqual(string.Empty, console.Error.ToString());
+            Assert.AreEqual((int)ExitCode.ProcessingFailure, exitCode);
+            Assert.AreEqual("existing", File.ReadAllText(output));
+            Assert.AreEqual(
+                "Error: Template rendering is not implemented." + Environment.NewLine,
+                console.Error.ToString());
+            Assert.AreEqual(inputExists ? 2 : 1, Directory.GetFiles(directory).Length);
+        }
+        finally
+        {
+            if (File.Exists(input))
+                File.Delete(input);
+            File.Delete(output);
+            Directory.Delete(directory);
+        }
     }
 
     /// <summary>
-    /// Verifies that unsupported rendering becomes a processing diagnostic.
+    /// Creates an application around a captured console.
     /// </summary>
-    [TestMethod]
-    public void Run_UnsupportedRendering_ReturnsProcessingFailure()
-    {
-        var console = new MemoryConsole();
-        var application = CreateApplication(
-            console,
-            _ => throw new NotSupportedException(
-                "Template rendering is not implemented in this phase."));
-
-        var exitCode = application.Run(
-            ["render", "input.rdoc", "--output", "output.md"]);
-
-        Assert.AreEqual((int)ExitCode.ProcessingFailure, exitCode);
-        Assert.AreEqual(
-            "Error: Template rendering is not implemented in this phase." +
-            Environment.NewLine,
-            console.Error.ToString());
-    }
-
-    /// <summary>
-    /// Verifies that source-located engine failures retain their diagnostics.
-    /// </summary>
-    [TestMethod]
-    public void Run_DocumentFailure_ReturnsProcessingFailureWithLocation()
-    {
-        var console = new MemoryConsole();
-        var application = CreateApplication(
-            console,
-            _ => throw new DocumentParseException(
-                "Unable to read document.",
-                new SourceLocation("input.rdoc", 0, 1, 1)));
-
-        var exitCode = application.Run(
-            ["render", "input.rdoc", "--output", "output.md"]);
-
-        Assert.AreEqual((int)ExitCode.ProcessingFailure, exitCode);
-        StringAssert.StartsWith(
-            console.Error.ToString(),
-            "Error: input.rdoc:1:1: Unable to read document.");
-    }
-
-    /// <summary>
-    /// Creates an application around a captured console and engine callback.
-    /// </summary>
-    private static RDocApplication CreateApplication(
-        MemoryConsole console,
-        Func<string, string> renderPath) =>
-        new(
-            new CommandLineParser(),
-            new StubRDocEngine(renderPath),
-            new DiagnosticPresenter(),
-            console);
+    private static RDocApplication CreateApplication(MemoryConsole console) =>
+        new(new CommandLineParser(), new DiagnosticPresenter(), console);
 }

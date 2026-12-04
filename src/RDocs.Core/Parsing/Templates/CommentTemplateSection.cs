@@ -35,4 +35,5 @@ public sealed class CommentTemplateSection : TemplateSection
             content,
             parser.LocationAt(significantStart));
     }
+
 }

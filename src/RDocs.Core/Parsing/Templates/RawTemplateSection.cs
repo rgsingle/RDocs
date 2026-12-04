@@ -20,4 +20,5 @@ public sealed class RawTemplateSection : TemplateSection
     {
         Content = content ?? throw new ArgumentNullException(nameof(content));
     }
+
 }

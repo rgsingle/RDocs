@@ -21,7 +21,8 @@ The original two-path form remains supported for compatibility:
 RDocs.exe example.rdoc out.md
 ```
 
-Successful rendering atomically replaces an existing output file. Output uses UTF-8 without a BOM and preserves generated line breaks exactly.
+Rendering is not implemented. A valid render request reports a processing
+failure without reading the input or writing the requested output.
 
 ## Help
 
@@ -29,10 +30,11 @@ Use `RDocs.exe --help` for root help, `RDocs.exe render --help` for render help,
 
 ## Diagnostics and Exit Codes
 
-Diagnostics use the original source path followed by one-based line and column values. Underlying expression, import, and rendering exceptions are retained as causes where available.
+Invalid arguments produce a usage diagnostic; valid render requests report
+that rendering is unavailable.
 
 | Exit code | Meaning |
 | --- | --- |
 | `0` | The command completed successfully. |
-| `1` | A document, template, or rendering operation failed. |
+| `1` | Rendering is unavailable. |
 | `2` | The command line is invalid. |

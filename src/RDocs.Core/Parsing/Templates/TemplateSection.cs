@@ -1,5 +1,6 @@
 namespace RDocs.Core.Parsing.Templates;
 
+
 /// <summary>
 /// Provides a common source location for a lexically parsed template section.
 /// </summary>
@@ -17,4 +18,10 @@ public abstract class TemplateSection
     {
         Location = location;
     }
+
+    /// <summary>
+    /// Gets the immutable section index assigned by flat parsing.
+    /// </summary>
+    public int Index { get; internal set; } = -1;
+
 }

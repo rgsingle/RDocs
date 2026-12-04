@@ -3,7 +3,7 @@ using System;
 namespace RDocs.Core;
 
 /// <summary>
-/// Base exception for RDocs document, template, and rendering failures. Diagnostics use one-based line and column locations and preserve the original exception as an inner exception when available.
+/// Base exception for RDocs document and template failures. Diagnostics use one-based line and column locations and preserve the original exception as an inner exception when available.
 /// </summary>
 public abstract class RDocException : Exception
 {
@@ -79,50 +79,6 @@ public sealed class TemplateParseException : RDocException
     /// Initializes a new instance of the <see cref="TemplateParseException"/> class or structure.
     /// </summary>
     public TemplateParseException(string message, SourceLocation? location, Exception innerException)
-        : base(message, location, innerException)
-    {
-    }
-}
-
-/// <summary>
-/// Indicates a failure while evaluating or rendering a template.
-/// </summary>
-public sealed class TemplateRenderException : RDocException
-{
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TemplateRenderException"/> class or structure.
-    /// </summary>
-    public TemplateRenderException(string message, SourceLocation? location = null)
-        : base(message, location)
-    {
-    }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TemplateRenderException"/> class or structure.
-    /// </summary>
-    public TemplateRenderException(string message, SourceLocation? location, Exception innerException)
-        : base(message, location, innerException)
-    {
-    }
-}
-
-/// <summary>
-/// Indicates a failure to resolve an imported or included document/component.
-/// </summary>
-public sealed class TemplateReferenceException : RDocException
-{
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TemplateReferenceException"/> class or structure.
-    /// </summary>
-    public TemplateReferenceException(string message, SourceLocation? location = null)
-        : base(message, location)
-    {
-    }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TemplateReferenceException"/> class or structure.
-    /// </summary>
-    public TemplateReferenceException(string message, SourceLocation? location, Exception innerException)
         : base(message, location, innerException)
     {
     }
