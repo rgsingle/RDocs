@@ -26,6 +26,19 @@ public sealed class ExpressionParserTests
         Assert.AreEqual(expected, actual);
     }
 
+    [TestMethod]
+    [DataRow("1.5", typeof(double), 1.5d)]
+    [DataRow("1e2", typeof(double), 100d)]
+    [DataRow("1.5f", typeof(float), 1.5f)]
+    [DataRow("1.5m", typeof(decimal), 1.5d)]
+    public void Parse_RealLiteral_ReturnsExpectedTypeAndValue(string expression, Type expectedType, double expected)
+    {
+        var actual = Evaluate<object>(expression);
+
+        Assert.AreEqual(expectedType, actual.GetType());
+        Assert.AreEqual(expected, Convert.ToDouble(actual));
+    }
+
     /// <summary>
     /// Parses and validates comparison and logical expression returns expected result.
     /// </summary>

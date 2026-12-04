@@ -508,7 +508,7 @@ namespace RDocs.Dynamic
 
             NextToken();
 
-            return NumberParser.ParseRealLiteral(tokenPosition, text, true, text[text.Length - 1]);
+            return NumberParser.ParseRealLiteral(tokenPosition, text, true);
         }
 
         /// <summary>

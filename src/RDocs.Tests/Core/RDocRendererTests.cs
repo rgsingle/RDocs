@@ -1,10 +1,12 @@
 using RDocs.Core;
+using RDocs.Dynamic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 
 namespace RDocs.Tests.Core;
 
 /// <summary>
-/// Verifies renderer configuration ownership and the unavailable rendering entry point.
+/// Verifies renderer configuration ownership and partial template rendering.
 /// </summary>
 [TestClass]
 public sealed class RDocRendererTests
@@ -119,13 +121,280 @@ public sealed class RDocRendererTests
     }
 
     /// <summary>
-    /// Verifies rendering never reports placeholder success or changes document data.
+    /// Verifies literal sections are emitted in order and comments are omitted.
     /// </summary>
     [TestMethod]
-    [DataRow("")]
-    [DataRow("Literal text")]
-    [DataRow("{{ title }}")]
-    public void Render_AlwaysThrowsNotImplementedException(string template)
+    [DataRow("", "")]
+    [DataRow("Literal text", "Literal text")]
+    [DataRow("before {# hidden #} middle {# another #} after", "before  middle  after")]
+    [DataRow("first\r\n{# hidden #}\r\nlast\r\n", "first\r\nlast\r\n")]
+    public void Render_LiteralsAndComments_ReturnsExpectedText(string template, string expected)
+    {
+        var document = CreateDocument(template);
+        var renderer = new RDocRenderer(
+            document,
+            new ReadOnlyDictionary<string, object?>(
+                new Dictionary<string, object?> { ["title"] = "Override" }));
+
+        Assert.AreEqual(expected, renderer.Render());
+        Assert.AreEqual(expected, renderer.Render());
+        Assert.AreEqual("Original", document.Data["title"]);
+        Assert.AreEqual("Override", renderer.Overrides["title"]);
+    }
+
+    [TestMethod]
+    public void Render_Expressions_UsesMergedDataAndPreservesRawOutput()
+    {
+        var document = CreateDocument("{{ title }}|{{ Title }}|{{ extra + 2 }}|{{ nil }}|{{ null }}|{{ \"<b>raw</b>\" }}{# comment #}!");
+        var renderer = new RDocRenderer(document, new ReadOnlyDictionary<string, object?>(
+            new Dictionary<string, object?> { ["title"] = "Changed", ["Title"] = "Distinct", ["extra"] = 40, ["nil"] = null }));
+
+        Assert.AreEqual("Changed|Distinct|42|||<b>raw</b>!", renderer.Render());
+        Assert.AreEqual("Changed|Distinct|42|||<b>raw</b>!", renderer.Render());
+        Assert.AreEqual("Original", document.Data["title"]);
+        Assert.IsFalse(document.Data.ContainsKey("extra"));
+    }
+
+    [TestMethod]
+    public void Render_NullOverride_ReplacesDocumentValue()
+    {
+        var renderer = new RDocRenderer(CreateDocument("[{{ title }}]"),
+            new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?> { ["title"] = null }));
+
+        Assert.AreEqual("[]", renderer.Render());
+    }
+
+    [TestMethod]
+    public void Render_Expressions_ReadDocumentDataAndNestedValues()
+    {
+        var document = new RDocDocument(Path.GetFullPath("renderer.rdoc"),
+            "title: Original\nitems:\n  - First\n---\n{{ title.ToUpper() }}: {{ items[0] }}");
+        var renderer = new RDocRenderer(document, new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
+
+        Assert.AreEqual("ORIGINAL: First", renderer.Render());
+    }
+
+    [TestMethod]
+    public void Render_Expression_FormatsUsingInvariantCulture()
+    {
+        var originalCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+            var renderer = new RDocRenderer(CreateDocument("{{ 1.5 }}|{{ amount }}"),
+                new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?> { ["amount"] = 12.5m }));
+
+            Assert.AreEqual("1.5|12.5", renderer.Render());
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+        }
+    }
+
+    [TestMethod]
+    public void Render_MissingVariable_ReportsExactMultilineLocation()
+    {
+        var document = CreateDocument("prefix {{ 1 +\r\n missing }}");
+        var renderer = new RDocRenderer(document, new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
+
+        var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+
+        StringAssert.Contains(exception.Message, "Unknown identifier 'missing'");
+        Assert.IsInstanceOfType<ExpressionParseException>(exception.InnerException);
+        Assert.AreEqual(new SourceLocation(document.FilePath, document.RawText.IndexOf("missing", StringComparison.Ordinal), 4, 2), exception.Location);
+    }
+
+    [TestMethod]
+    [DataRow("{{ Title }}", "Unknown identifier 'Title'")]
+    [DataRow("{{ 1 + }}", "Expression expected")]
+    public void Render_InvalidExpression_ReportsParseError(string template, string message)
+    {
+        var document = CreateDocument(template);
+        var renderer = new RDocRenderer(document, new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
+
+        var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+
+        StringAssert.Contains(exception.Message, message);
+        Assert.IsInstanceOfType<ExpressionParseException>(exception.InnerException);
+        Assert.AreEqual(document.FilePath, exception.Location?.SourceName);
+    }
+
+    [TestMethod]
+    [DataRow("{{ 2147483647 + 1 }}", typeof(OverflowException))]
+    [DataRow("{{ 1 / 0 }}", typeof(DivideByZeroException))]
+    public void Render_ExpressionRuntimeFailure_ReportsLocation(string template, Type exceptionType)
+    {
+        var document = CreateDocument(template);
+        var renderer = new RDocRenderer(document, new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
+
+        var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+
+        Assert.AreEqual(exceptionType, exception.InnerException?.GetType());
+        Assert.AreEqual(document.TemplateSections[0].Location, exception.Location);
+    }
+
+    [TestMethod]
+    [DataRow(true, true, "A")]
+    [DataRow(false, true, "B")]
+    [DataRow(false, false, "C")]
+    public void Render_Conditional_SelectsOneBranch(bool first, bool second, string expected)
+    {
+        var renderer = CreateRenderer("{% IF first %}A{% ELSEIF second %}B{% ELSE %}C{% ENDIF %}",
+            new() { ["first"] = first, ["second"] = second });
+
+        Assert.AreEqual(expected, renderer.Render());
+    }
+
+    [TestMethod]
+    public void Render_Conditional_SkipsUnreachableExpressionsAndEmptyBranch()
+    {
+        var renderer = CreateRenderer("{% IF true %}ok{% ELSEIF missing %}bad{% ENDIF %}|{% IF false %}{{ missing }}{% ENDIF %}");
+
+        Assert.AreEqual("ok|", renderer.Render());
+    }
+
+    [TestMethod]
+    [DataRow("{% IF 1 %}x{% ENDIF %}", "boolean")]
+    [DataRow("{% FOR x IN -1 %}x{% ENDFOR %}", "non-negative integer")]
+    [DataRow("{% FOR x IN 1.5 %}x{% ENDFOR %}", "non-negative integer")]
+    [DataRow("{% FOR x IN null %}x{% ENDFOR %}", "non-negative integer")]
+    [DataRow("{% FOREACH x IN null %}x{% ENDFOR %}", "enumerable")]
+    [DataRow("{% FOREACH x IN 1 %}x{% ENDFOR %}", "enumerable")]
+    public void Render_InvalidControlOperand_ReportsExpressionLocation(string template, string message)
+    {
+        var renderer = CreateRenderer(template);
+        var section = (RDocs.Core.Parsing.Templates.StatementTemplateSection)renderer.Document.TemplateSections[0];
+
+        var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+
+        StringAssert.Contains(exception.Message, message);
+        Assert.AreEqual(section.ExpressionReferences[0].Location, exception.Location);
+    }
+
+    [TestMethod]
+    public void Render_StatementExpressionError_ReportsTokenLocation()
+    {
+        var renderer = CreateRenderer("{% IF true && missing %}x{% ENDIF %}");
+
+        var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+
+        Assert.IsInstanceOfType<ExpressionParseException>(exception.InnerException);
+        Assert.AreEqual(renderer.Document.RawText.IndexOf("missing", StringComparison.Ordinal), exception.Location?.Offset);
+    }
+
+    [TestMethod]
+    public void Render_For_NestedLoopsRestoreBindingsAndEvaluateBoundsOnce()
+    {
+        var renderer = CreateRenderer("{{ x }}:{% FOR x IN count %}{{ x }}[{% FOR x IN x + 1 %}{{ x }}{% ENDFOR %}]{{ x }};{% ENDFOR %}{{ x }}",
+            new() { ["x"] = "outer", ["count"] = 3 });
+
+        Assert.AreEqual("outer:0[0]0;1[01]1;2[012]2;outer", renderer.Render());
+        Assert.AreEqual("outer:0[0]0;1[01]1;2[012]2;outer", renderer.Render());
+    }
+
+    [TestMethod]
+    [DataRow("0", "")]
+    [DataRow("3L", "012")]
+    [DataRow("3U", "012")]
+    public void Render_For_HandlesBounds(string bound, string expected)
+    {
+        var renderer = CreateRenderer("{% FOR i IN " + bound + " %}{{ i }}{% ENDFOR %}");
+        Assert.AreEqual(expected, renderer.Render());
+    }
+
+    [TestMethod]
+    public void Render_Foreach_HandlesIndexAndRestoresShadowedBindings()
+    {
+        var renderer = CreateRenderer("{% FOREACH item IN items INDEX n %}{{ n }}={{ item }};{% ENDFOR %}{{ item }}:{{ n }}",
+            new() { ["items"] = new[] { "a", "b" }, ["item"] = "original", ["n"] = 99 });
+
+        Assert.AreEqual("0=a;1=b;original:99", renderer.Render());
+    }
+
+    [TestMethod]
+    public void Render_Foreach_DestructuresDictionaryAndTuples()
+    {
+        var renderer = CreateRenderer("{% FOREACH k, v IN map %}{{ k }}={{ v }};{% ENDFOR %}|{% FOREACH a, b, c IN tuples %}{{ a }}{{ b }}{{ c }}{% ENDFOR %}",
+            new() { ["map"] = new Dictionary<string, int> { ["x"] = 7 }, ["tuples"] = new[] { (1, 2, 3) } });
+
+        Assert.AreEqual("x=7;|123", renderer.Render());
+    }
+
+    [TestMethod]
+    public void Render_Foreach_EmptyAndNestedConditional()
+    {
+        var renderer = CreateRenderer("{% FOREACH item IN empty %}{{ missing }}{% ENDFOR %}{% FOREACH item IN items %}{% IF item > 1 %}{{ item }}{% ELSE %}x{% ENDIF %}{% ENDFOR %}",
+            new() { ["empty"] = Array.Empty<int>(), ["items"] = new[] { 1, 2, 3 } });
+
+        Assert.AreEqual("x23", renderer.Render());
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void Render_Foreach_InvalidDestructuring_ReportsLocation(int scenario)
+    {
+        object source = scenario switch { 0 => new[] { 1 }, 1 => new[] { (1, 2, 3) }, _ => new[] { (Key: "x", Value: 1) } };
+        var bindings = scenario == 2 ? "a, b, c" : "a, b";
+        var renderer = CreateRenderer("{% FOREACH " + bindings + " IN source %}x{% ENDFOR %}", new() { ["source"] = source });
+
+        var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+
+        StringAssert.Contains(exception.Message, "FOREACH");
+        Assert.AreEqual(((RDocs.Core.Parsing.Templates.StatementTemplateSection)renderer.Document.TemplateSections[0]).KeywordLocation, exception.Location);
+    }
+
+    [TestMethod]
+    public void Render_Foreach_DisposesEnumeratorOnSuccessAndFailure()
+    {
+        var disposed = 0;
+        IEnumerable<int> Source()
+        {
+            try { yield return 1; }
+            finally { disposed++; }
+        }
+        var data = new Dictionary<string, object?> { ["items"] = Source() };
+        Assert.AreEqual("1", CreateRenderer("{% FOREACH item IN items %}{{ item }}{% ENDFOR %}", data).Render());
+        Assert.ThrowsExactly<RDocRenderException>(() => CreateRenderer("{% FOREACH item IN items %}{{ missing }}{% ENDFOR %}", data).Render());
+        Assert.AreEqual(2, disposed);
+    }
+
+    [TestMethod]
+    public void Render_Foreach_NestedFailureDisposesBothEnumerators()
+    {
+        var disposed = 0;
+        IEnumerable<int> Source()
+        {
+            try { yield return 1; }
+            finally { disposed++; }
+        }
+        var renderer = CreateRenderer("{% FOREACH a IN items %}{% FOREACH b IN items %}{{ missing }}{% ENDFOR %}{% ENDFOR %}",
+            new() { ["items"] = Source() });
+
+        Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+        Assert.AreEqual(2, disposed);
+    }
+
+    [TestMethod]
+    public void Render_LoopBinding_DoesNotLeak()
+    {
+        var renderer = CreateRenderer("{% FOR i IN 1 %}{{ i }}{% ENDFOR %}{{ i }}");
+
+        var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+        StringAssert.Contains(exception.Message, "Unknown identifier 'i'");
+    }
+
+    private static RDocRenderer CreateRenderer(string template, Dictionary<string, object?>? data = null) =>
+        new(CreateDocument(template), new ReadOnlyDictionary<string, object?>(data ?? new Dictionary<string, object?>()));
+
+    /// <summary>
+    /// Verifies unsupported sections fail rather than returning incomplete output.
+    /// </summary>
+    [TestMethod]
+    [DataRow("before {% CALL \"name\" %} after")]
+    public void Render_UnsupportedSection_ThrowsNotImplementedException(string template)
     {
         var document = CreateDocument(template);
         var renderer = new RDocRenderer(

@@ -1,7 +1,7 @@
 # RDocs Parser Architecture
 
 RDocs currently parses document framing, YAML, imports, and template syntax.
-Rendering is not implemented.
+The library renderer supports expressions, conditionals, and loops; reusable components remain unimplemented.
 
 ## Document Pipeline
 
@@ -47,13 +47,15 @@ an `RDocDocument` and a `ReadOnlyDictionary<string, object?>` of overrides, reje
 null arguments, retains the document reference, and shallow-copies override entries
 using case-sensitive ordinal keys. Its getter-only `Document` and `Overrides`
 properties expose that configuration; nested override objects remain shared with
-the caller. Overrides will replace same-named document data values (including null)
-and may introduce new keys when rendering is implemented. No data merging occurs
-yet, and document data is not modified.
+the caller. `Render()` copies document data and applies overrides, replacing
+same-named values (including null) and adding new keys without modifying document data.
 
-`string Render()` currently always throws `NotImplementedException`, including for
-empty or literal-only templates. There is no rendering engine.
-The CLI reports a render request as unavailable
-without reading the input or writing output. Expression evaluation,
-CALL/INCLUDE reference resolution, data precedence, and output generation are
-not implemented.
+`string Render()` traverses template sections in order, preserving literal text,
+omitting comments, and evaluating expressions against the merged data. Results are
+formatted with invariant culture, with null emitted as empty text. Expression failures
+are reported as source-located `RDocRenderException` instances. Conditionals and loops
+follow the linked section targets. Loop bindings shadow outer values until the loop
+ends, and enumerators are disposed. Empty templates return an empty string. Reusable
+component statements throw `NotImplementedException` rather than returning incomplete
+output. The CLI still reports a render request as unavailable without reading the input
+or writing output. CALL/INCLUDE reference resolution is not implemented.

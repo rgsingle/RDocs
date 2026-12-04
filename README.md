@@ -40,5 +40,6 @@ src/
 templates: Provided templates for generating a standalone HTML site
 ```
 
-The parser produces a flat, linked template section list. Rendering and circular
-`%IMPORT` detection are not implemented.
+The parser produces a flat, linked template section list. The library renderer
+supports expressions, conditionals, and loops. Reusable components, the CLI render
+command, and circular `%IMPORT` detection are not implemented.

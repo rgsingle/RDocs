@@ -83,3 +83,25 @@ public sealed class TemplateParseException : RDocException
     {
     }
 }
+
+/// <summary>
+/// Indicates an error while rendering a template.
+/// </summary>
+public sealed class RDocRenderException : RDocException
+{
+    /// <summary>
+    /// Initializes a render error with its source location.
+    /// </summary>
+    public RDocRenderException(string message, SourceLocation? location)
+        : base(message, location)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a render error with its source location and underlying exception.
+    /// </summary>
+    public RDocRenderException(string message, SourceLocation? location, Exception innerException)
+        : base(message, location, innerException)
+    {
+    }
+}

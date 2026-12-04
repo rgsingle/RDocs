@@ -2,9 +2,9 @@
 
 The Markdown-formatted template section of an `.rdoc` file supports multiple non-standard template syntax. Along with basic and extended Markdown syntax described [here](https://www.markdownguide.org/cheat-sheet/), the templates support the following:
 
-The template language below describes intended rendering behavior. The current
-implementation parses template structure and operands, but does not evaluate
-expressions, resolve template references, or render output.
+The library renderer emits literal text and expression results, omits comments,
+and executes conditionals and loops. Reusable components and template reference
+resolution are not implemented. The CLI render command is unavailable.
 
 - `{{ ... }}` for Expressions to print to the template output
 - `{% ... %}` for Statements
@@ -99,6 +99,8 @@ With `stepCount` set to 3, produces the following Markdown:
 
 The `FOREACH` statement repeats the body for every element in a C# `IEnumerable` value. It allows an optional `INDEX` variable assignment after the variable list to access the zero-based iteration index. A single variable receives the complete element; for dictionary iteration, that is a `KeyValuePair`. Multiple comma-separated variable names destructure `KeyValuePair` or `System.ValueTuple` elements in member order. A mismatch between variable count and tuple/member count produces a source-located error.
 
+Loop bounds and sources are evaluated once on entry. Loop bindings shadow existing variables within the body and are restored on exit, including when loops are nested. Enumerators are disposed when the loop completes or rendering fails.
+
 Example:
 ```
 {% FOREACH chapter IN chapters INDEX chapterNumber %}- {{ chapterNumber + 1 }}. {{ chapter["title"] }}
@@ -136,5 +138,4 @@ Variable names are case-sensitive. A missing variable produces a source-located 
 
 Standalone statement/comment lines remove the indentation, delimiter span, trailing line whitespace, and following newline. CRLF is consumed as one newline. At EOF, the delimiter's standalone line is removed without consuming the prior content line's newline. Inline statements preserve surrounding whitespace; inline comments remove only the comment span. Multiline comments remove their complete delimiter span and the following adjacent newline when the opening and closing lines otherwise contain only indentation/trailing spaces. All other literal whitespace and line endings are preserved.
 
-These output rules are intended behavior, not currently implemented. Circular
-`%IMPORT` detection is also unimplemented.
+Circular `%IMPORT` detection is not implemented.
