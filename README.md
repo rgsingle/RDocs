@@ -4,40 +4,42 @@
 
 <img src="assets/icon.png" alt="RDocs project icon" width="96">
 
-## Overview
+## Quick Start
 
-A simple `.rdoc` file such as:
+Create `example.rdoc`:
 
 ```RDoc
-exe: "RDocs.exe"
-args:
-- "render"
-- "example.rdoc"
-- "out.md"
+title: "Project Notes"
 ---
-# Command-Line
+# {{ title }}
 
-{{ exe }} {% FOREACH arg IN args %}{{arg}} {% ENDFOR %}
+Write your notes here.
 ```
 
-Renders to the following output:
+Render it to a Markdown file:
 
 ```console
-RDocs.exe render example.rdoc out.md
+RDocs.exe render example.rdoc --output example.md
 ```
 
-See the [CLI guide](docs/cli.md) for commands, options, diagnostics, and exit codes.
+The CLI writes the template result as raw UTF-8 (without a byte-order mark); it
+does not convert Markdown to HTML or escape generated Markdown/HTML. See the
+[complete example](docs/examples/quick-start.rdoc), including its companion
+files, for YAML imports, control flow, and `INCLUDE`. Run that example from the
+repository root with `RDocs.exe render docs/examples/quick-start.rdoc --output quick-start.md`.
 
 ## Project Structure
 
 ```
-docs: Documentation for the project, including provided templates
+assets: Project images
+docs: Documentation and runnable examples
 src/
   RDocs: Console CLI application
   RDocs.Core: Library containing flat template parsing
   RDocs.Dynamic: Library containing dynamic expression parser
   RDocs.Tests: MSTest unit test project
-templates: Provided templates for generating a standalone HTML site
 ```
 
-The parser produces a flat, linked template section list. The library renderer supports expressions, conditionals, loops, and INCLUDE statements; the CLI render command loads an `.rdoc` file and writes the rendered output without overwriting an existing destination.
+This checkout does not include a `templates/` directory or a standalone HTML
+site template bundle. See the [CLI guide](docs/cli.md) for invocation forms,
+output behavior, diagnostics, and exit codes.

@@ -1,0 +1,3 @@
+tagline: "Simple source. Structured documents."
+---
+This template text is not included by %IMPORT.

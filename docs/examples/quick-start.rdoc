@@ -1,0 +1,16 @@
+%IMPORT:
+  - shared/defaults.rdoc
+title: "Project Notes"
+published: true
+stepCount: 3
+---
+# {{ title }}
+
+{{ tagline }}
+
+{% IF published %}Status: published.{% ELSE %}Status: draft.{% ENDIF %}
+
+{% FOR step IN stepCount %}- Step {{ step + 1 }}
+{% ENDFOR %}
+
+{% INCLUDE "shared/footer.rdoc" WITH title AS documentTitle %}

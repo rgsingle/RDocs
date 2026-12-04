@@ -27,6 +27,10 @@ never overwritten. Rendering completes before output is written, and output is
 published only after the temporary file has been fully written; input, parse,
 render, and output failures return a processing failure.
 
+The rendered template is written as-is: Markdown stays Markdown, HTML stays
+HTML, and expression values are not escaped. The CLI does not convert Markdown
+into HTML or generate a standalone site.
+
 ## Help
 
 Use `RDocs.exe --help` for root help, `RDocs.exe render --help` for render help, or `RDocs.exe help render` for the equivalent help subcommand.
@@ -42,3 +46,9 @@ reported as a failure and is left unchanged.
 | `0` | The command completed successfully. |
 | `1` | Input loading, parsing, rendering, or output writing failed. |
 | `2` | The command line is invalid. |
+
+## Known Limitations
+
+YAML `%IMPORT` cycles are not detected; recursive imports can exhaust the
+process stack. Counted `FOR` loops have no maximum iteration limit. Keep import
+graphs acyclic and loop bounds appropriate for the work being rendered.

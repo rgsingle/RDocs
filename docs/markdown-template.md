@@ -110,7 +110,7 @@ Example:
 
 # Reusable Template Components
 
-The `INCLUDE` statement renders another `.rdoc` file, using a non-empty path relative to the containing document. It optionally accepts comma-separated `WITH source [AS target]` mappings. Each source expression is evaluated in the caller's current scope, including loop bindings, and passed as an override to the included document under the target name. Without `AS`, the source must be an identifier and is used as the target name. Included documents otherwise use their own data and imports; caller variables are not implicitly inherited. Mapped values override included data, including with null. Circular INCLUDE references are rejected, while repeated non-circular includes are allowed.
+The `INCLUDE` statement renders another `.rdoc` file, using a non-empty path relative to the containing document. It optionally accepts comma-separated `WITH source [AS target]` mappings. Each source expression is evaluated in the caller's current scope, including loop bindings, and passed as an override to the included document under the target name. Without `AS`, the source must be an identifier and is used as the target name. Included documents otherwise use their own data and imports; caller variables are not implicitly inherited. Mapped values override included data, including with null. Circular INCLUDE references are rejected, while repeated non-circular includes are allowed. Unlike YAML `%IMPORT`, `INCLUDE` renders the target template into the current output; `%IMPORT` only merges YAML data and does not render the imported template.
 
 ```
 {% INCLUDE "header.rdoc" WITH title AS documentTitle %}
