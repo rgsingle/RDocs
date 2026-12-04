@@ -1,0 +1,79 @@
+using System;
+using System.Linq;
+
+namespace RDocs.CLI;
+
+/// <summary>
+/// Defines the supported RDocs command and subcommand hierarchy.
+/// </summary>
+public sealed class CommandLineGrammar
+{
+    private static readonly CommandOptionDefinition HelpOption =
+        new("--help", "Show command help.", false, "-h");
+
+    /// <summary>
+    /// Initializes the root command hierarchy.
+    /// </summary>
+    public CommandLineGrammar()
+    {
+        Render = new CommandDefinition(
+            "render",
+            "Render an RDoc document to an output path.",
+            "render",
+            [
+                new("input", "Input .rdoc document path.", true),
+                new("output", "Output path.", false)
+            ],
+            [
+                HelpOption,
+                new(
+                    "--output",
+                    "Write generated output to this path instead of the positional output argument.",
+                    true,
+                    "-o")
+            ]);
+
+        Help = new CommandDefinition(
+            "help",
+            "Show help for the CLI or one command.",
+            "help",
+            [new("command", "Command to describe.", false)],
+            [HelpOption]);
+
+        Root = new CommandDefinition(
+            "rdocs",
+            "RDocs command-line application.",
+            "RDocs",
+            options: [HelpOption],
+            subcommands: [Render, Help]);
+    }
+
+    /// <summary>
+    /// Gets the root command.
+    /// </summary>
+    public CommandDefinition Root { get; }
+
+    /// <summary>
+    /// Gets the document rendering command.
+    /// </summary>
+    public CommandDefinition Render { get; }
+
+    /// <summary>
+    /// Gets the help command.
+    /// </summary>
+    public CommandDefinition Help { get; }
+
+    /// <summary>
+    /// Finds a command directly beneath the root.
+    /// </summary>
+    public CommandDefinition? FindRootCommand(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return Root;
+        }
+
+        return Root.Subcommands.FirstOrDefault(command =>
+            string.Equals(command.Name, name, StringComparison.OrdinalIgnoreCase));
+    }
+}

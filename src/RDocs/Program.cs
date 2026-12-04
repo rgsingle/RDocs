@@ -1,15 +1,24 @@
-﻿using System;
+using RDocs.CLI;
+using RDocs.Core;
 
-namespace RDocs
+namespace RDocs;
+
+/// <summary>
+/// Provides the process entry point and default application wiring.
+/// </summary>
+public static class Program
 {
-    internal class Program
+    /// <summary>
+    /// Runs the command-line application and returns its process exit code.
+    /// </summary>
+    public static int Main(string[] args)
     {
-        /// <summary>
-        /// Runs the command-line application.
-        /// </summary>
-        static void Main(string[] args)
-        {
-            Console.WriteLine("Hello, World!");
-        }
+        var application = new RDocApplication(
+            new CommandLineParser(),
+            new RDocEngine(),
+            new DiagnosticPresenter(),
+            new SystemConsole());
+
+        return application.Run(args);
     }
 }
