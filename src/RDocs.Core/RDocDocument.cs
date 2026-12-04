@@ -92,11 +92,38 @@ public sealed class RDocDocument
         var yaml = string.IsNullOrWhiteSpace(Yaml)
             ? new YamlDeserializationResult(new Dictionary<string, object?>(), [])
             : new SimpleYamlDeserializer(Yaml, filePath).Deserialize();
-        Data = yaml.Data;
-        var imports = new List<RDocDocument>();
-        foreach (var import in yaml.Imports)
+        var data = new Dictionary<string, object?>(yaml.Data, StringComparer.Ordinal);
+        var declarations = new List<(string Path, SourceLocation Location)>();
+        foreach (var directive in yaml.Directives)
         {
-            var importedPath = ResolveImport(filePath, import);
+            if (!string.Equals(directive.Name, "%IMPORT", StringComparison.Ordinal))
+            {
+                if (!data.TryAdd(directive.Name, directive.Value))
+                    throw new DocumentParseException($"Duplicate YAML mapping key '{directive.Name}'.", directive.Location);
+                continue;
+            }
+
+            if (directive.Value is not List<object?> paths)
+                throw new DocumentParseException("%IMPORT must contain a YAML sequence of relative paths.", directive.ValueLocation);
+
+            if (paths.Count == 0)
+                throw new DocumentParseException("%IMPORT must contain at least one relative path.", directive.Location);
+
+            for (var index = 0; index < paths.Count; index++)
+            {
+                var location = directive.ItemLocations[index];
+                if (paths[index] is not string path || string.IsNullOrWhiteSpace(path))
+                    throw new DocumentParseException("Each %IMPORT entry must be a non-empty string path.", location);
+
+                declarations.Add((path, location));
+            }
+        }
+
+        Data = new ReadOnlyDictionary<string, object?>(data);
+        var imports = new List<RDocDocument>();
+        foreach (var import in declarations)
+        {
+            var importedPath = ResolveImport(filePath, import.Path, import.Location);
             try
             {
                 imports.Add(new RDocDocument(importedPath));
@@ -123,22 +150,22 @@ public sealed class RDocDocument
     /// <summary>
     /// Resolves a relative import path against its containing document.
     /// </summary>
-    private static string ResolveImport(string importingPath, RDocImport import)
+    private static string ResolveImport(string importingPath, string path, SourceLocation location)
     {
-        if (Path.IsPathRooted(import.FilePath))
-            throw new DocumentParseException("%IMPORT paths must be relative.", import.Location);
+        if (Path.IsPathRooted(path))
+            throw new DocumentParseException("%IMPORT paths must be relative.", location);
 
         try
         {
             var directory = Path.GetDirectoryName(importingPath) ?? Directory.GetCurrentDirectory();
-            return Path.GetFullPath(Path.Combine(directory, import.FilePath));
+            return Path.GetFullPath(Path.Combine(directory, path));
         }
         catch (Exception exception) when (
             exception is ArgumentException or NotSupportedException or PathTooLongException)
         {
             throw new DocumentParseException(
-                $"Invalid %IMPORT path '{import.FilePath}'.",
-                import.Location,
+                $"Invalid %IMPORT path '{path}'.",
+                location,
                 exception);
         }
     }

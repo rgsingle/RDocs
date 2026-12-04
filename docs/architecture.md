@@ -6,9 +6,11 @@ Rendering is not implemented.
 ## Document Pipeline
 
 `RDocDocument` separates YAML from Markdown/template text and preserves their
-original line endings. `SimpleYamlDeserializer` parses local data and ordered,
-source-located `%IMPORT` declarations. Imports are eagerly loaded as separate
-child documents relative to the declaring file; their data is not merged.
+original line endings. `SimpleYamlDeserializer` returns local data and ordered,
+source-located generic root directives without interpreting their values.
+`RDocDocument` validates `%IMPORT` directives and eagerly loads separate child
+documents relative to the declaring file; their data is not merged and
+`%IMPORT` is excluded from runtime data.
 `RDocDocument` accepts absolute paths, either loading from disk or parsing
 supplied source text. Import path, read, and document failures retain the
 declaration or child document source location. Direct path-constructor callers

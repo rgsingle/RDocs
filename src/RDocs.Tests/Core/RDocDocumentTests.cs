@@ -67,6 +67,7 @@ public sealed class RDocDocumentTests
                 "%IMPORT:\n  - shared.rdoc\n---\nBody");
 
             Assert.HasCount(1, document.Imports);
+            Assert.IsFalse(document.Data.ContainsKey("%IMPORT"));
             Assert.AreEqual("shared.rdoc", Path.GetFileName(document.Imports[0].FilePath));
             Assert.AreEqual(1, document.Imports[0].SeparatorLocation.Line);
         }
@@ -221,6 +222,59 @@ public sealed class RDocDocumentTests
             Assert.AreNotSame(document.Imports[0], document.Imports[1]);
             Assert.AreEqual(document.Imports[0].FilePath, document.Imports[1].FilePath);
         });
+    }
+
+    /// <summary>
+    /// Verifies import value validation belongs to document construction and retains source locations.
+    /// </summary>
+    [TestMethod]
+    [DataRow("%IMPORT: shared.rdoc\n", 1, 10)]
+    [DataRow("%IMPORT:\n  source: shared.rdoc\n", 2, 3)]
+    [DataRow("%IMPORT:\n  - 42\n", 2, 5)]
+    [DataRow("%IMPORT:\n  - \"  \"\n", 2, 5)]
+    [DataRow("%IMPORT:\n", 1, 10)]
+    [DataRow("%IMPORT:\n  - first.rdoc\n%IMPORT:\n", 3, 10)]
+    public void Constructor_InvalidImportValue_ThrowsLocatedParseException(string yaml, int line, int column)
+    {
+        var exception = Assert.ThrowsExactly<DocumentParseException>(
+            () => new RDocDocument(AbsolutePath("root.rdoc"), yaml + "---\nBody"));
+
+        Assert.AreEqual(line, exception.Location?.Line);
+        Assert.AreEqual(column, exception.Location?.Column);
+    }
+
+    /// <summary>
+    /// Verifies later invalid entries are diagnosed before imports are loaded, with original offsets.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_InvalidLaterImport_PreservesLocationAndValidatesBeforeLoading()
+    {
+        const string yaml = "\uFEFF%IMPORT:\r\n  - missing.rdoc\r\n  - 42\r\n";
+        var path = AbsolutePath("root.rdoc");
+        var exception = Assert.ThrowsExactly<DocumentParseException>(
+            () => new RDocDocument(path, yaml + "---\r\nBody"));
+
+        Assert.AreEqual(path, exception.Location?.SourceName);
+        Assert.AreEqual(3, exception.Location?.Line);
+        Assert.AreEqual(5, exception.Location?.Column);
+        Assert.AreEqual(yaml.IndexOf("42", StringComparison.Ordinal), exception.Location?.Offset);
+        StringAssert.Contains(exception.Message, "non-empty string");
+    }
+
+    /// <summary>
+    /// Verifies unrelated directives retain their prior data and duplicate-key behavior.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_OtherDirective_RemainsDataAndRejectsDuplicates()
+    {
+        var path = AbsolutePath("root.rdoc");
+        var document = new RDocDocument(path, "%OTHER: value\n---\nBody");
+        var exception = Assert.ThrowsExactly<DocumentParseException>(
+            () => new RDocDocument(path, "%OTHER: first\n%OTHER: second\n---\nBody"));
+
+        Assert.AreEqual("value", document.Data["%OTHER"]);
+        Assert.AreEqual(2, exception.Location?.Line);
+        StringAssert.Contains(exception.Message, "Duplicate YAML mapping key");
     }
 
     /// <summary>

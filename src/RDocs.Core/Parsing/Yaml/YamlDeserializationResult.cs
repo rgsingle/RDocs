@@ -4,7 +4,7 @@ using System.Collections.ObjectModel;
 namespace RDocs.Core.Parsing.Yaml;
 
 /// <summary>
-/// Represents metadata and include directives parsed from a YAML section.
+/// Represents data and generic directives parsed from a YAML section.
 /// </summary>
 public sealed class YamlDeserializationResult
 {
@@ -14,20 +14,20 @@ public sealed class YamlDeserializationResult
     public IReadOnlyDictionary<string, object?> Data { get; }
 
     /// <summary>
-    /// Gets the ordered import declarations.
+    /// Gets the ordered root directive declarations.
     /// </summary>
-    public IReadOnlyList<RDocImport> Imports { get; }
+    public IReadOnlyList<YamlDirective> Directives { get; }
 
     /// <summary>
     /// Initializes a parsed YAML document.
     /// </summary>
     public YamlDeserializationResult(
         IReadOnlyDictionary<string, object?> data,
-        IReadOnlyList<RDocImport> imports)
+        IReadOnlyList<YamlDirective> directives)
     {
         Data = new ReadOnlyDictionary<string, object?>(
             new Dictionary<string, object?>(data, System.StringComparer.Ordinal));
-        Imports = new ReadOnlyCollection<RDocImport>(
-            new List<RDocImport>(imports));
+        Directives = new ReadOnlyCollection<YamlDirective>(
+            new List<YamlDirective>(directives));
     }
 }
