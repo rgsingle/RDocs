@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using RDocs.Core.Documents;
 
 namespace RDocs.Core.Parsing;
 
@@ -119,19 +118,19 @@ internal sealed class RDocImportGraphLoader
     /// <summary>
     /// Resolves and validates a relative import path.
     /// </summary>
-    private static string ResolveImport(string importingPath, RDocSource import)
+    private static string ResolveImport(string importingPath, RDocDocument import)
     {
-        if (Path.IsPathRooted(import.Path))
+        if (Path.IsPathRooted(import.FilePath))
             throw new DocumentParseException("%IMPORT paths must be relative.", import.Location);
 
         try
         {
             var directory = Path.GetDirectoryName(importingPath) ?? Directory.GetCurrentDirectory();
-            return Path.GetFullPath(Path.Combine(directory, import.Path));
+            return Path.GetFullPath(Path.Combine(directory, import.FilePath));
         }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            throw new DocumentParseException($"Invalid %IMPORT path '{import.Path}'.", import.Location, exception);
+            throw new DocumentParseException($"Invalid %IMPORT path '{import.FilePath}'.", import.Location, exception);
         }
     }
 

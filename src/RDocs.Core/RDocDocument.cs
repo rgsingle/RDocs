@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 
-namespace RDocs.Core.Documents;
+namespace RDocs.Core;
 
 /// <summary>
 /// Represents an immutable parsed RDocs document ready for pre-render processing.
@@ -29,9 +29,9 @@ public sealed class RDocDocument
     public string Yaml { get; }
 
     /// <summary>
-    /// Gets the raw framed source.
+    /// Gets the document separator location.
     /// </summary>
-    public RDocSource Source { get; }
+    public SourceLocation Location { get; }
 
     /// <summary>
     /// Gets the source name.
@@ -56,25 +56,17 @@ public sealed class RDocDocument
     /// <summary>
     /// Gets the ordered direct import references.
     /// </summary>
-    public IReadOnlyList<RDocSource> Imports { get; }
+    public IReadOnlyList<RDocDocument> Imports { get; }
 
     /// <summary>
     /// Gets the parsed include directives separately from YAML metadata.
     /// </summary>
-    public IReadOnlyList<RDocSource> IncludeDirectives => Imports;
+    public IReadOnlyList<RDocDocument> IncludeDirectives => Imports;
 
     /// <summary>
     /// Initializes a parsed document from a file path and raw text.
     /// </summary>
     public RDocDocument(string filePath, string rawText)
-        : this(filePath, rawText, null)
-    {
-    }
-
-    /// <summary>
-    /// Initializes and optionally preserves a compatibility source object.
-    /// </summary>
-    private RDocDocument(string filePath, string rawText, RDocSource? source)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         ArgumentNullException.ThrowIfNull(rawText);
@@ -84,13 +76,14 @@ public sealed class RDocDocument
         RawText = rawText;
         Yaml = framed.Yaml;
         Template = framed.Template;
-        Source = source ?? new RDocSource(rawText, filePath);
+        Location = framed.Location;
 
         var yaml = string.IsNullOrWhiteSpace(Yaml)
             ? new YamlDeserializationResult(new Dictionary<string, object?>(), [])
             : new SimpleYamlDeserializer(Yaml, filePath).Deserialize();
         Data = CreateData(yaml.Data);
-        Imports = new ReadOnlyCollection<RDocSource>(new List<RDocSource>(yaml.IncludeDirectives));
+        Imports = new ReadOnlyCollection<RDocDocument>(
+            new List<RDocDocument>(yaml.IncludeDirectives));
         _sections = new TemplateParser().Parse(
             Template,
             filePath,
@@ -99,14 +92,20 @@ public sealed class RDocDocument
     }
 
     /// <summary>
-    /// Initializes a parsed document from a compatibility source object.
+    /// Initializes a source-located include reference.
     /// </summary>
-    public RDocDocument(RDocSource source)
-        : this(
-            source?.Path ?? throw new ArgumentNullException(nameof(source)),
-            source.Content,
-            source)
+    private RDocDocument(string filePath, SourceLocation location)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+
+        FilePath = filePath;
+        RawText = string.Empty;
+        Yaml = string.Empty;
+        Template = string.Empty;
+        Location = location;
+        Data = CreateData(new Dictionary<string, object?>());
+        Imports = new ReadOnlyCollection<RDocDocument>([]);
+        _sections = new ReadOnlyCollection<TemplateSection>([]);
     }
 
     /// <summary>
@@ -117,7 +116,7 @@ public sealed class RDocDocument
         FilePath = document.FilePath;
         RawText = document.RawText;
         Yaml = document.Yaml;
-        Source = document.Source;
+        Location = document.Location;
         Template = document.Template;
         _sections = document.Sections;
         Data = CreateData(data);
@@ -131,6 +130,12 @@ public sealed class RDocDocument
         new(this, data);
 
     /// <summary>
+    /// Creates a document-shaped include reference without parsing document content.
+    /// </summary>
+    internal static RDocDocument CreateIncludeReference(string filePath, SourceLocation location) =>
+        new(filePath, location);
+
+    /// <summary>
     /// Copies parsed data into a read-only mapping.
     /// </summary>
     private static ReadOnlyDictionary<string, object?> CreateData(IReadOnlyDictionary<string, object?> data) =>
@@ -139,7 +144,12 @@ public sealed class RDocDocument
     /// <summary>
     /// Splits raw document text into YAML and template sections.
     /// </summary>
-    private static (string Yaml, string Template, int TemplateOffset, int TemplateLine) Split(
+    private static (
+        string Yaml,
+        string Template,
+        int TemplateOffset,
+        int TemplateLine,
+        SourceLocation Location) Split(
         string content,
         string sourceName)
     {
@@ -169,7 +179,12 @@ public sealed class RDocDocument
                     yaml = string.Empty;
                 }
 
-                return (yaml, template, templateOffset, line + (newline < 0 ? 0 : 1));
+                return (
+                    yaml,
+                    template,
+                    templateOffset,
+                    line + (newline < 0 ? 0 : 1),
+                    location);
             }
 
             if (newline < 0)
@@ -183,5 +198,4 @@ public sealed class RDocDocument
             "The document is missing a '---' separator.",
             new SourceLocation(sourceName, content.Length, line, 1));
     }
-
 }

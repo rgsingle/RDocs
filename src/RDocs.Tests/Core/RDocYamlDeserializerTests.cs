@@ -110,7 +110,7 @@ public sealed class RDocYamlDeserializerTests
         Assert.HasCount(2, result.Data);
         Assert.IsFalse(result.Data.ContainsKey("%IMPORT"));
         Assert.HasCount(1, result.IncludeDirectives);
-        Assert.AreEqual("shared.rdoc", result.IncludeDirectives[0].Path);
+        Assert.AreEqual("shared.rdoc", result.IncludeDirectives[0].FilePath);
         Assert.AreEqual(3, result.IncludeDirectives[0].Location.Line);
         Assert.AreEqual("parser", ((List<object?>)result.Data["items"]!)[0]);
     }

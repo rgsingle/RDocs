@@ -1,5 +1,4 @@
 using RDocs.Core;
-using RDocs.Core.Documents;
 using System;
 using System.Collections.Generic;
 
@@ -35,7 +34,7 @@ public sealed class RDocEngineContractTests
     [TestMethod]
     public void Render_ThrowsExplicitNotSupportedException()
     {
-        var document = new RDocDocument(new RDocSource("---\nBody", "example.rdoc"));
+        var document = new RDocDocument("example.rdoc", "---\nBody");
 
         var exception = Assert.ThrowsExactly<NotSupportedException>(() => _engine.Render(document));
 

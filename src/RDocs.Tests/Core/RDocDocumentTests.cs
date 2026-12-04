@@ -1,5 +1,4 @@
 using RDocs.Core;
-using RDocs.Core.Documents;
 
 namespace RDocs.Tests.Core;
 
@@ -40,16 +39,16 @@ public sealed class RDocDocumentTests
     }
 
     /// <summary>
-    /// Verifies that the parsed document retains its raw source object.
+    /// Verifies that the parsed document retains its path and raw text.
     /// </summary>
     [TestMethod]
-    public void Constructor_ExposesSource()
+    public void Constructor_ExposesPathAndRawText()
     {
-        var source = new RDocSource("title: RDocs\n---\nBody", "example.rdoc");
-        var document = new RDocDocument(source);
+        var raw = "title: RDocs\n---\nBody";
+        var document = new RDocDocument("example.rdoc", raw);
 
-        Assert.AreSame(source, document.Source);
-        Assert.AreEqual(source.Content, document.Source.Content);
+        Assert.AreEqual(raw, document.RawText);
+        Assert.AreEqual("example.rdoc", document.FilePath);
     }
 
     /// <summary>
@@ -58,11 +57,12 @@ public sealed class RDocDocumentTests
     [TestMethod]
     public void Constructor_ExtractsImports()
     {
-        var source = new RDocSource("%IMPORT:\n  - shared.rdoc\n---\nBody", "example.rdoc");
-        var document = new RDocDocument(source);
+        var document = new RDocDocument(
+            "example.rdoc",
+            "%IMPORT:\n  - shared.rdoc\n---\nBody");
 
         Assert.HasCount(1, document.Imports);
-        Assert.AreEqual("shared.rdoc", document.Imports[0].Path);
+        Assert.AreEqual("shared.rdoc", document.Imports[0].FilePath);
         Assert.AreEqual(2, document.Imports[0].Location.Line);
     }
 
@@ -119,7 +119,8 @@ public sealed class RDocDocumentTests
     /// </summary>
     private static RDocDocument CreateDocument()
     {
-        var source = new RDocSource("title: RDocs\n---\n# {{ title }}", "example.rdoc");
-        return new RDocDocument(source);
+        return new RDocDocument(
+            "example.rdoc",
+            "title: RDocs\n---\n# {{ title }}");
     }
 }

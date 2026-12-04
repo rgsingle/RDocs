@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
-using RDocs.Core.Documents;
-
 namespace RDocs.Core.Parsing.Yaml;
 
 /// <summary>
@@ -29,7 +27,7 @@ public sealed class SimpleYamlDeserializer
     /// <summary>
     /// Stores the ordered import directives.
     /// </summary>
-    private readonly List<RDocSource> _imports;
+    private readonly List<RDocDocument> _imports;
 
     /// <summary>
     /// Tracks the current source-line index.
@@ -47,7 +45,7 @@ public sealed class SimpleYamlDeserializer
         _sourceName = sourceName;
         _hasBom = content.StartsWith('\uFEFF');
         _lines = CreateLines(content);
-        _imports = new List<RDocSource>();
+        _imports = new List<RDocDocument>();
     }
 
     /// <summary>
@@ -376,7 +374,7 @@ public sealed class SimpleYamlDeserializer
             if (Materialize(item.Value) is not string path || string.IsNullOrWhiteSpace(path))
                 throw new DocumentParseException("Each %IMPORT entry must be a non-empty string path.", item.Location);
 
-            _imports.Add(new RDocSource(path, item.Location));
+            _imports.Add(RDocDocument.CreateIncludeReference(path, item.Location));
         }
 
         if (_imports.Count == 0)

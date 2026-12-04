@@ -4,7 +4,7 @@ RDocs parsing is divided into document framing, YAML deserialization, import res
 
 ## Document Pipeline
 
-1. `RDocs.Core.Documents.RDocDocument` stores the source path and unmodified text, then locates the first line beginning with `---`.
+1. `RDocs.Core.RDocDocument` stores the source path and unmodified text, then locates the first line beginning with `---`. It also represents source-located include references, so source/document ownership is not split across multiple classes.
 2. Text before the separator is retained as the YAML section. Text after the separator is retained as the Markdown/template section with original line endings.
 3. `SimpleYamlDeserializer` in `RDocs.Core.Parsing.Yaml` parses the supported YAML subset into `YamlDeserializationResult`. The result exposes metadata in `Data` and ordered `%IMPORT` declarations in `IncludeDirectives`; directives are never added to metadata.
 4. `TemplateParser` in `RDocs.Core.Parsing.Templates` lexically splits the template into an ordered list of `TemplateSection` instances:
