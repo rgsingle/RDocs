@@ -15,7 +15,7 @@ public sealed class RDocDocument
     private IReadOnlyList<TemplateSection> _templateSections = Array.Empty<TemplateSection>();
 
     /// <summary>
-    /// Gets the file path or logical source name supplied when the document was created.
+    /// Gets the absolute file path supplied when the document was created.
     /// </summary>
     public string FilePath { get; private set; } = string.Empty;
 
@@ -60,36 +60,18 @@ public sealed class RDocDocument
     /// Initializes a parsed document from a file path and raw text.
     /// </summary>
     public RDocDocument(string filePath, string rawText)
-        : this(filePath, rawText, [])
-    {
-    }
-
-    /// <summary>
-    /// Initializes an imported child using the parent's active path chain.
-    /// </summary>
-    private RDocDocument(string filePath, string rawText, List<string> activePaths)
-    {
-        Construct(filePath, rawText, activePaths);
-    }
-
-    /// <summary>
-    /// Constructs a document while checking only the current recursive import path.
-    /// </summary>
-    private void Construct(string filePath, string rawText, List<string> activePaths)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         ArgumentNullException.ThrowIfNull(rawText);
 
-        var canonicalPath = GetCanonicalPath(filePath, new SourceLocation(filePath, 0, 1, 1));
-        activePaths.Add(canonicalPath);
-        try
+        if (!Path.IsPathFullyQualified(filePath))
         {
-            Initialize(filePath, rawText, canonicalPath, activePaths);
+            throw new DocumentParseException(
+                "RDocDocument file paths must be absolute.",
+                new SourceLocation(filePath, 0, 1, 1));
         }
-        finally
-        {
-            activePaths.RemoveAt(activePaths.Count - 1);
-        }
+
+        Initialize(filePath, rawText);
     }
 
     /// <summary>
@@ -102,17 +84,13 @@ public sealed class RDocDocument
         var location = new SourceLocation(path, 0, 1, 1);
         var canonicalPath = GetCanonicalPath(path, location);
         var content = ReadDocument(canonicalPath, path, null);
-        return new RDocDocument(path, content);
+        return new RDocDocument(canonicalPath, content);
     }
 
     /// <summary>
     /// Parses sections and eagerly constructs direct imported documents.
     /// </summary>
-    private void Initialize(
-        string filePath,
-        string rawText,
-        string canonicalPath,
-        List<string> activePaths)
+    private void Initialize(string filePath, string rawText)
     {
         var framed = Split(rawText, filePath);
         FilePath = filePath;
@@ -128,19 +106,9 @@ public sealed class RDocDocument
         var imports = new List<RDocDocument>();
         foreach (var import in yaml.Imports)
         {
-            var importedPath = ResolveImport(canonicalPath, import);
-            var cycleIndex = activePaths.FindIndex(path => PathComparer.Equals(path, importedPath));
-            if (cycleIndex >= 0)
-            {
-                var cycle = activePaths.GetRange(cycleIndex, activePaths.Count - cycleIndex);
-                cycle.Add(importedPath);
-                throw new DocumentParseException(
-                    $"Import cycle detected: {string.Join(" -> ", cycle)}.",
-                    import.Location);
-            }
-
+            var importedPath = ResolveImport(filePath, import);
             var content = ReadDocument(importedPath, importedPath, import.Location);
-            imports.Add(ConstructChild(importedPath, content, activePaths));
+            imports.Add(new RDocDocument(importedPath, content));
         }
 
         Imports = new ReadOnlyCollection<RDocDocument>(imports);
@@ -149,17 +117,6 @@ public sealed class RDocDocument
             filePath,
             framed.TemplateOffset,
             framed.TemplateLine);
-    }
-
-    /// <summary>
-    /// Constructs an imported child with the current active path chain.
-    /// </summary>
-    private static RDocDocument ConstructChild(
-        string filePath,
-        string rawText,
-        List<string> activePaths)
-    {
-        return new RDocDocument(filePath, rawText, activePaths);
     }
 
     /// <summary>
@@ -284,10 +241,4 @@ public sealed class RDocDocument
             "The document is missing a '---' separator.",
             new SourceLocation(sourceName, content.Length, line, 1));
     }
-
-    /// <summary>
-    /// Gets the comparer appropriate for canonical file-system paths.
-    /// </summary>
-    private static StringComparer PathComparer =>
-        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 }

@@ -13,7 +13,7 @@ public sealed class RDocDocumentTests
     {
         var document = CreateDocument();
 
-        Assert.AreEqual("example.rdoc", document.FilePath);
+        Assert.AreEqual(AbsolutePath("example.rdoc"), document.FilePath);
     }
 
     /// <summary>
@@ -45,10 +45,10 @@ public sealed class RDocDocumentTests
     public void Constructor_ExposesPathAndRawText()
     {
         var raw = "title: RDocs\n---\nBody";
-        var document = new RDocDocument("example.rdoc", raw);
+        var document = new RDocDocument(AbsolutePath("example.rdoc"), raw);
 
         Assert.AreEqual(raw, document.RawText);
-        Assert.AreEqual("example.rdoc", document.FilePath);
+        Assert.AreEqual(AbsolutePath("example.rdoc"), document.FilePath);
     }
 
     /// <summary>
@@ -112,17 +112,17 @@ public sealed class RDocDocumentTests
     }
 
     /// <summary>
-    /// Verifies active-path cycle detection reports the import back edge.
+    /// Verifies that construction rejects relative file paths.
     /// </summary>
     [TestMethod]
-    public void Constructor_ImportCycle_ThrowsLocatedParseException()
+    public void Constructor_RelativeFilePath_ThrowsLocatedParseException()
     {
         var exception = Assert.ThrowsExactly<DocumentParseException>(
-            () => RDocDocument.Load(Fixture("cycle-a.rdoc")));
+            () => new RDocDocument("relative/example.rdoc", "---\nBody"));
 
         Assert.IsNotNull(exception.Location);
-        StringAssert.Contains(exception.Location.Value.SourceName, "cycle-b.rdoc");
-        StringAssert.Contains(exception.Message, "Import cycle detected");
+        Assert.AreEqual("relative/example.rdoc", exception.Location.Value.SourceName);
+        StringAssert.Contains(exception.Message, "must be absolute");
     }
 
     /// <summary>
@@ -131,7 +131,7 @@ public sealed class RDocDocumentTests
     [TestMethod]
     public void Constructor_StoresPathRawTextAndSplitSections()
     {
-        const string path = "docs/example.rdoc";
+        var path = AbsolutePath("docs/example.rdoc");
         const string raw = "title: Example\r\n---\r\n# {{ title }}\r\n";
 
         var document = new RDocDocument(path, raw);
@@ -148,7 +148,9 @@ public sealed class RDocDocumentTests
     [TestMethod]
     public void Constructor_BomAndCrLf_PreservesTemplateAndLocations()
     {
-        var document = new RDocDocument("bom.rdoc", "\uFEFFtitle: Example\r\n---\r\n{{ title }}");
+        var document = new RDocDocument(
+            AbsolutePath("bom.rdoc"),
+            "\uFEFFtitle: Example\r\n---\r\n{{ title }}");
 
         Assert.AreEqual("Example", document.Data["title"]);
         Assert.AreEqual("{{ title }}", document.Template);
@@ -167,7 +169,7 @@ public sealed class RDocDocumentTests
     [DataRow("---\r\n")]
     public void Constructor_EmptyBody_ProducesNoSections(string raw)
     {
-        var document = new RDocDocument("empty.rdoc", raw);
+        var document = new RDocDocument(AbsolutePath("empty.rdoc"), raw);
 
         Assert.IsEmpty(document.Template);
         Assert.IsEmpty(document.TemplateSections);
@@ -179,7 +181,7 @@ public sealed class RDocDocumentTests
     private static RDocDocument CreateDocument()
     {
         return new RDocDocument(
-            "example.rdoc",
+            AbsolutePath("example.rdoc"),
             "title: RDocs\n---\n# {{ title }}");
     }
 
@@ -188,4 +190,10 @@ public sealed class RDocDocumentTests
     /// </summary>
     private static string Fixture(string fileName) =>
         Path.Combine(AppContext.BaseDirectory, "Fixtures", "Imports", fileName);
+
+    /// <summary>
+    /// Creates an absolute path without requiring the target to exist.
+    /// </summary>
+    private static string AbsolutePath(string path) =>
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, path));
 }

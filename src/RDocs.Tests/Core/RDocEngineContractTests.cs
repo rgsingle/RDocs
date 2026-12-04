@@ -23,7 +23,7 @@ public sealed class RDocEngineContractTests
     {
         var document = _engine.Parse("value: 7\n---\n{{ value }}", "logical/example.rdoc");
 
-        Assert.AreEqual("logical/example.rdoc", document.FilePath);
+        Assert.AreEqual(Path.GetFullPath("logical/example.rdoc"), document.FilePath);
         Assert.AreEqual(7, document.Data["value"]);
         Assert.AreEqual("{{ value }}", document.Template);
     }
@@ -34,7 +34,7 @@ public sealed class RDocEngineContractTests
     [TestMethod]
     public void Render_ThrowsExplicitNotSupportedException()
     {
-        var document = new RDocDocument("example.rdoc", "---\nBody");
+        var document = new RDocDocument(Path.GetFullPath("example.rdoc"), "---\nBody");
 
         var exception = Assert.ThrowsExactly<NotSupportedException>(() => _engine.Render(document));
 

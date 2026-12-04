@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 
 namespace RDocs.Core;
 
@@ -26,7 +27,19 @@ public sealed class RDocEngine : IRDocEngine
         ArgumentNullException.ThrowIfNull(content);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceName);
 
-        return new RDocDocument(sourceName, content);
+        var location = new SourceLocation(sourceName, 0, 1, 1);
+        try
+        {
+            return new RDocDocument(Path.GetFullPath(sourceName), content);
+        }
+        catch (Exception exception) when (
+            exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            throw new DocumentParseException(
+                $"Invalid document path '{sourceName}'.",
+                location,
+                exception);
+        }
     }
 
     /// <summary>
