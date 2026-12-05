@@ -15,31 +15,7 @@ namespace RDocs.Tests.CLI
         [TestInitialize]
         public void SetUp()
         {
-            Directory.CreateDirectory(Path.Combine(_root, "content", "static", "nested"));
-            Directory.CreateDirectory(Path.Combine(_root, "templates"));
-            Directory.CreateDirectory(Path.Combine(_root, "manifests"));
-            File.WriteAllText(Path.Combine(_root, "templates", "page.html"), "<title>{{title}}</title><main>{{body}}</main>");
-            File.WriteAllText(Path.Combine(_root, "templates", "alternate.html"), "<title>{{title}}</title><article>{{body}}</article>");
-            File.WriteAllText(Path.Combine(_root, "templates", "heading.html"), "<h{{level}}{{idAttribute}}>{{children}}</h{{level}}>");
-            File.WriteAllText(Path.Combine(_root, "templates", "paragraph.html"), "<p>{{children}}</p>");
-            File.WriteAllText(Path.Combine(_root, "templates", "text.html"), "{{text}}");
-            File.WriteAllText(Path.Combine(_root, "templates", "link.html"), "<a{{destinationAttribute}}>{{children}}</a>");
-            File.WriteAllText(Path.Combine(_root, "content", "one.rdoc"), "name: \"Ada & Co\"\n---\n# {{ name }}\n\n{% INCLUDE \"child.rdoc\" %}\n\n[bad](javascript:alert)");
-            File.WriteAllText(Path.Combine(_root, "content", "child.rdoc"), "---\nIncluded");
-            File.WriteAllText(Path.Combine(_root, "content", "two.rdoc"), "---\n# Second");
-            File.WriteAllBytes(Path.Combine(_root, "content", "static", "nested", "image.bin"), [0, 1, 255, 42]);
-            File.WriteAllText(Manifest,
-                """
-                pages:
-                  - source: one.rdoc
-                    destination: guide/index.html
-                  - source: two.rdoc
-                    destination: about.html
-                    template: alternate.html
-                assets:
-                  source: static
-                  destination: assets
-                """);
+            CopyDirectory(Path.Combine(AppContext.BaseDirectory, "Fixtures", "SiteGeneration"), _root);
         }
 
         /// <summary>Removes the independent fixture.</summary>
@@ -302,6 +278,16 @@ namespace RDocs.Tests.CLI
         /// <summary>Builds a CLI application with a replaceable console.</summary>
         private static RDocApplication CreateApplication(MemoryConsole console) =>
             new(new CommandLineParser(), new DiagnosticPresenter(new CommandLineGrammar()), console);
+
+        /// <summary>Copies the checked-in fixture tree into an isolated test directory.</summary>
+        private static void CopyDirectory(string source, string destination)
+        {
+            Directory.CreateDirectory(destination);
+            foreach (string file in Directory.GetFiles(source))
+                File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
+            foreach (string child in Directory.GetDirectories(source))
+                CopyDirectory(child, Path.Combine(destination, Path.GetFileName(child)));
+        }
 
         /// <summary>Creates a junction on Windows or a symbolic link on other platforms.</summary>
         private static void CreateDirectoryLink(string link, string target)
