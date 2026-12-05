@@ -16,7 +16,8 @@ internal static class TemplateStatementKeywords
         "FOR",
         "FOREACH",
         "ENDFOR",
-        "INCLUDE"
+        "INCLUDE",
+        "TOC"
     ];
     private static readonly HashSet<string> BlockBoundaries =
     [

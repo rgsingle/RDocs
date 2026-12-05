@@ -1,0 +1,5 @@
+contents:
+  - label: Parent entry
+    anchor: parent
+---
+{% INCLUDE "child.rdoc" WITH contents AS local %}

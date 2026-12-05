@@ -1,4 +1,5 @@
 using RDocs.Core.Parsing.Templates;
+using RDocs.Core.Parsing.Markdown;
 using RDocs.Dynamic;
 using System;
 using System.Collections;
@@ -57,15 +58,15 @@ public sealed class RDocRenderer
     /// An expression, control statement, or include cannot be evaluated.
     /// </exception>
     public string Render() => Render(new HashSet<string>(
-        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal));
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal), string.Empty);
 
-    private string Render(HashSet<string> activeIncludes)
+    private string Render(HashSet<string> activeIncludes, string prefix)
     {
         var path = Path.GetFullPath(Document.FilePath);
         activeIncludes.Add(path);
         try
         {
-            return RenderDocument(activeIncludes);
+            return RenderDocument(activeIncludes, prefix);
         }
         finally
         {
@@ -73,7 +74,7 @@ public sealed class RDocRenderer
         }
     }
 
-    private string RenderDocument(HashSet<string> activeIncludes)
+    private string RenderDocument(HashSet<string> activeIncludes, string prefix)
     {
         var data = new Dictionary<string, object?>(Document.Data, StringComparer.Ordinal);
         foreach (var entry in Overrides)
@@ -128,7 +129,11 @@ public sealed class RDocRenderer
                         index = loop.MoveNext(data) ? loop.Opener.Index + 1 : FinishLoop(loops, data);
                         break;
                     case IncludeStatementTemplateSection include:
-                        output.Append(RenderInclude(include, data, activeIncludes));
+                        output.Append(RenderInclude(include, data, activeIncludes, prefix + output));
+                        index++;
+                        break;
+                    case TocStatementTemplateSection toc:
+                        AppendToc(output, prefix, toc, data);
                         index++;
                         break;
                     default:
@@ -148,7 +153,8 @@ public sealed class RDocRenderer
     private string RenderInclude(
         IncludeStatementTemplateSection include,
         IReadOnlyDictionary<string, object?> data,
-        HashSet<string> activeIncludes)
+        HashSet<string> activeIncludes,
+        string prefix)
     {
         if (string.IsNullOrWhiteSpace(include.Target) || Path.IsPathRooted(include.Target))
             throw new RDocRenderException("INCLUDE requires a non-empty relative path.", include.KeywordLocation);
@@ -180,8 +186,71 @@ public sealed class RDocRenderer
             throw new RDocRenderException($"Unable to read included document '{path}'.", include.KeywordLocation, exception);
         }
 
-        return new RDocRenderer(document, new ReadOnlyDictionary<string, object?>(overrides)).Render(activeIncludes);
+        return new RDocRenderer(document, new ReadOnlyDictionary<string, object?>(overrides)).Render(activeIncludes, prefix);
     }
+
+    /// <summary>Validates and emits an explicit contents list as a standalone Markdown block.</summary>
+    private static void AppendToc(StringBuilder output, string prefix, TocStatementTemplateSection toc, IReadOnlyDictionary<string, object?> data)
+    {
+        var value = EvaluateExpression(toc.Entries.Expression, toc.Entries.Location, data);
+        if (value is not IList entries)
+            throw new RDocRenderException("TOC expression must evaluate to a list.", toc.Entries.Location);
+
+        var list = new StringBuilder();
+        foreach (var item in entries)
+        {
+            if (item is not IReadOnlyDictionary<string, object?> entry ||
+                !entry.TryGetValue("label", out var labelValue) || labelValue is not string label ||
+                string.IsNullOrWhiteSpace(label) || ContainsControl(label) ||
+                !entry.TryGetValue("anchor", out var anchorValue) || anchorValue is not string anchor ||
+                string.IsNullOrEmpty(anchor) || !IsHeadingId(anchor))
+                throw new RDocRenderException("TOC entries require a nonempty single-line label and an anchor containing only ASCII letters, digits, '_' or '-'.", toc.Entries.Location);
+
+            list.Append("- [");
+            foreach (char character in label)
+            {
+                if (IsMarkdownPunctuation(character)) list.Append('\\');
+                list.Append(character);
+            }
+            list.Append("](#").Append(anchor).Append(")\n");
+        }
+
+        string before = prefix + output;
+        if (MarkdownParser.EndsInsideFence(before) ||
+            (toc.Indentation > 0 && MarkdownParser.EndsInsideList(before, toc.Indentation)))
+            throw new RDocRenderException("TOC must be a top-level Markdown block, not inside a code fence or list.", toc.KeywordLocation);
+
+        if (list.Length == 0) return;
+        if (before.Length > 0)
+        {
+            if (before[^1] != '\n') output.Append('\n');
+            if (!before.EndsWith("\n\n", StringComparison.Ordinal) &&
+                !before.EndsWith("\n\r\n", StringComparison.Ordinal))
+                output.Append('\n');
+        }
+        output.Append(list).Append('\n');
+    }
+
+    /// <summary>Checks for control characters that would break a Markdown list item.</summary>
+    private static bool ContainsControl(string value)
+    {
+        foreach (char character in value)
+            if (char.IsControl(character)) return true;
+        return false;
+    }
+
+    /// <summary>Checks the syntax accepted by explicit Markdown heading IDs.</summary>
+    private static bool IsHeadingId(string value)
+    {
+        foreach (char character in value)
+            if (!(character is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '-'))
+                return false;
+        return true;
+    }
+
+    /// <summary>Identifies punctuation escaped by the Markdown inline parser.</summary>
+    private static bool IsMarkdownPunctuation(char character) =>
+        character is >= '!' and <= '/' or >= ':' and <= '@' or >= '[' and <= '`' or >= '{' and <= '~';
 
     private static string? FormatExpression(ExpressionTemplateSection section, IReadOnlyDictionary<string, object?> data)
     {

@@ -1,0 +1,13 @@
+contents:
+  - label: Introduction
+    anchor: introduction
+  - label: "Install [safely] & <now>"
+    anchor: installation
+---
+Before
+  {% TOC contents %}
+After
+
+## Introduction {#introduction}
+
+## Installation {#installation}

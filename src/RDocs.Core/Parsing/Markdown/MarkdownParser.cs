@@ -14,6 +14,7 @@ namespace RDocs.Core.Parsing.Markdown
     {
         private readonly string _source;
         private readonly List<int> _lineStarts = new() { 0 };
+        private bool _openFenceAtEnd;
         private static readonly Regex _heading = new(@"^ {0,3}(#{1,6})[ \t]+(.*)$", RegexOptions.CultureInvariant);
         private static readonly Regex _headingId = new(@"[ \t]+\{#([A-Za-z0-9_-]+)\}[ \t]*$", RegexOptions.CultureInvariant);
         private static readonly Regex _fence = new(@"^ {0,3}(`{3,}|~{3,})(.*)$", RegexOptions.CultureInvariant);
@@ -70,6 +71,31 @@ namespace RDocs.Core.Parsing.Markdown
             return new MarkdownDocument(source, parser.ParseBlocks(parser.Lines, 0));
         }
 
+        /// <summary>Checks whether the rendered prefix ends inside a Markdown code fence.</summary>
+        internal static bool EndsInsideFence(string source)
+        {
+            var parser = new MarkdownParser(source);
+            parser.ParseBlocks(parser.Lines, 0);
+            return parser._openFenceAtEnd;
+        }
+
+        /// <summary>Checks whether an indented next line would continue the final list.</summary>
+        internal static bool EndsInsideList(string source, int indentation)
+        {
+            var parser = new MarkdownParser(source);
+            var blocks = parser.ParseBlocks(parser.Lines, 0);
+            if (blocks.Count == 0 || blocks[^1].Kind is not (MarkdownKind.OrderedList or MarkdownKind.UnorderedList))
+                return false;
+            string trailing = source[(blocks[^1].Span.Start + blocks[^1].Span.Length)..];
+            if (trailing.Count(character => character == '\n') > 1)
+                return false;
+            MarkdownNode item = blocks[^1].Children[^1];
+            int end = source.IndexOf('\n', item.Span.Start);
+            string line = source[item.Span.Start..(end < 0 ? source.Length : end)].TrimEnd('\r');
+            Match marker = _listMarker.Match(line);
+            return marker.Success && indentation >= marker.Groups[4].Index;
+        }
+
         /// <summary>
         /// Parses consecutive blocks, recursively parsing quoted and list content.
         /// </summary>
@@ -98,6 +124,8 @@ namespace RDocs.Core.Parsing.Markdown
                         int newline = codeLine.End + (codeLine.End < _source.Length && _source[codeLine.End] == '\r' ? 1 : 0);
                         if (newline < _source.Length && _source[newline] == '\n') content.Append('\n');
                     }
+                    if (depth == 0 && i == lines.Count && lines[^1].End == Lines[^1].End)
+                        _openFenceAtEnd = true;
                     int end = i < lines.Count ? lines[i++].End : lines[^1].End;
                     result.Add(Node(MarkdownKind.FencedCode, line.Start, end,
                         value: content.ToString(), info: info));

@@ -1,0 +1,5 @@
+contents:
+  - label: Child default
+    anchor: child
+---
+{% TOC local %}

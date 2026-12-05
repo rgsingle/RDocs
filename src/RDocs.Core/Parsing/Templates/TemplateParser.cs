@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using RDocs.Core.Parsing.Markdown;
 
 namespace RDocs.Core.Parsing.Templates;
 
@@ -173,7 +174,15 @@ public sealed class TemplateParser
             }
 
             var header = TemplateStatementHeader.Parse(this, delimiterStart);
-            ProcessStatement(sections, blocks, header);
+            if (header.Keyword == "TOC" && trim is null)
+                throw new TemplateParseException(
+                    "TOC must be a standalone statement.",
+                    header.KeywordLocation);
+            int indentation = 0;
+            if (trim is not null)
+                while (trim.Value.Start + indentation < delimiterStart && _template[trim.Value.Start + indentation] == ' ')
+                    indentation++;
+            ProcessStatement(sections, blocks, header, indentation);
             _cursor = trim?.End ?? endOffset;
         }
 
@@ -195,7 +204,8 @@ public sealed class TemplateParser
     private void ProcessStatement(
         List<TemplateSection> sections,
         Stack<ParserBlockFrame> blocks,
-        TemplateStatementHeader header)
+        TemplateStatementHeader header,
+        int indentation)
     {
         switch (header.Keyword)
         {
@@ -234,6 +244,9 @@ public sealed class TemplateParser
                 break;
             case "INCLUDE":
                 sections.Add(new IncludeStatementTemplateSection(header));
+                break;
+            case "TOC":
+                sections.Add(new TocStatementTemplateSection(header, indentation));
                 break;
             default:
                 throw new TemplateParseException(
@@ -428,17 +441,47 @@ public sealed class TemplateParser
     private int FindNextDelimiter(int start)
     {
         var result = -1;
+        var comment = _template.IndexOf("{#", start, StringComparison.Ordinal);
+        while (comment >= 0 && IsHeadingId(comment))
+            comment = _template.IndexOf("{#", comment + 2, StringComparison.Ordinal);
         foreach (var candidate in new[]
                  {
                      _template.IndexOf("{{", start, StringComparison.Ordinal),
                      _template.IndexOf("{%", start, StringComparison.Ordinal),
-                     _template.IndexOf("{#", start, StringComparison.Ordinal)
+                     comment
                  })
         {
             if (candidate >= 0 && (result < 0 || candidate < result))
                 result = candidate;
         }
         return result;
+    }
+
+    /// <summary>Distinguishes a literal trailing heading ID from a template comment.</summary>
+    private bool IsHeadingId(int start)
+    {
+        int end = start + 2;
+        while (end < _template.Length && _template[end] is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '-')
+            end++;
+        if (end == start + 2 || end >= _template.Length || _template[end] != '}')
+            return false;
+        int lineStart = start == 0 ? 0 : _template.LastIndexOf('\n', start - 1) + 1;
+        int lineEnd = _template.IndexOf('\n', end);
+        if (lineEnd < 0) lineEnd = _template.Length;
+        string line = _template[lineStart..lineEnd].TrimEnd('\r');
+        string id = _template[(start + 2)..end];
+        return HasHeadingId(new MarkdownParser().Parse(line).Blocks, id);
+    }
+
+    /// <summary>Finds an explicitly identified heading in a parsed Markdown line.</summary>
+    private static bool HasHeadingId(IEnumerable<MarkdownNode> nodes, string id)
+    {
+        foreach (var node in nodes)
+        {
+            if (node.Kind == MarkdownKind.Heading && node.Info == id) return true;
+            if (HasHeadingId(node.Children, id)) return true;
+        }
+        return false;
     }
 
     /// <summary>

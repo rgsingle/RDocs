@@ -1,0 +1,14 @@
+sourceDirectory: content
+templateDirectory: templates
+outputDirectory: output
+data:
+  contents:
+    - label: Project entry
+      anchor: project
+documents:
+  - input: contents.rdoc
+    output: contents.html
+  - input: contents.rdoc
+    output: contents.md
+  - input: include.rdoc
+    output: include.md

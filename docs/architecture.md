@@ -63,6 +63,11 @@ parse has independent state and the parser can be reused concurrently.
 There is no Markdown parsing package, and Markdown parsing is separate from RDoc
 template evaluation. Both CLI commands use it when an output is HTML.
 
+The RDoc template statement `{% TOC expression %}` evaluates an explicit
+list of label/anchor mappings into Markdown links before this Markdown parsing
+stage. It does not discover headings or generate IDs. See
+`docs/markdown-template.md` for placement and validation rules.
+
 This is a **subset, not CommonMark or full Markdown Guide compliance**:
 
 - ATX headings require a space after one to six `#` characters. A trailing

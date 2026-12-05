@@ -144,7 +144,7 @@ internal sealed class TemplateStatementHeader
         var bodyStart = significantStart + keyword.Length;
         var body = content.Trim()[keyword.Length..];
 
-        if (keyword is "IF" or "ELSEIF")
+        if (keyword is "IF" or "ELSEIF" or "TOC")
         {
             AddReference(parser, references, body, bodyStart, 0);
             return references;

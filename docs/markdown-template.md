@@ -9,6 +9,8 @@ The library renderer emits literal text and expression results, omits comments, 
 - `{# ... #}` for Comments not included in the template output
 
 Template syntax remains active inside Markdown code blocks. Delimiters are not escapable as literal template text; use an expression whose result is the desired delimiter text, such as `{{ "{{" }}`, when it must appear in the output. Unterminated delimiters produce parsing exceptions.
+The trailing explicit heading-ID syntax `{#id}` on a Markdown heading is literal
+Markdown rather than a template comment; actual comments still use `{# ... #}`.
 
 ## Expressions
 
@@ -63,6 +65,40 @@ Statements include various control structures and other template-specific langua
 Basic programming control structures are supported to control the overall flow and dynamic inclusion of template elements, including `IF`/`ELSEIF`/`ELSE`/`ENDIF` conditionals and `FOR`/`FOREACH`/`ENDFOR` statements.
 
 The `INCLUDE` statement reuses another document with optional data mappings.
+
+The `TOC` statement renders a user-supplied list of links as a Markdown block.
+
+# Table of Contents
+
+`{% TOC expression %}` evaluates one expression in the current data scope. It
+must produce a list whose items are mappings with nonempty string `label` and
+`anchor` entries. Labels must not contain control characters. Anchors use only
+ASCII letters, digits, underscores, and hyphens, without a leading `#`, matching
+the explicit heading-ID syntax. Extra mapping entries are ignored. Users choose
+the order and ensure the anchors match their headings; RDocs does not discover
+headings or validate link targets. An empty list produces no output.
+The YAML subset does not parse flow-style `[]` as a list; an empty list can be
+supplied through the renderer's data overrides.
+
+```rdoc
+contents:
+  - label: Introduction
+    anchor: introduction
+  - label: Installation
+    anchor: installation
+---
+{% TOC contents %}
+
+## Introduction {#introduction}
+## Installation {#installation}
+```
+
+The statement must occupy its own line; indentation whitespace is allowed.
+It is a top-level Markdown block and cannot be placed inside a code fence or an
+indented list. Nonempty output is separated from adjacent text by blank lines.
+Raw output receives Markdown list links. HTML output renders those links and
+headings with the existing component templates, which must be present when
+needed. Invalid operands and entries produce source-located errors.
 
 # Conditionals
 
