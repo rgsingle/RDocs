@@ -44,6 +44,7 @@ namespace RDocs.Core.SiteGenerator
                 CheckPath(directory);
                 if (File.Exists(directory))
                     throw new IOException($"Asset directory '{directory}' conflicts with an existing file.");
+                CheckParents(directory);
             }
             foreach (var file in files)
                 ValidateDestination(file.Destination, destinations);
@@ -105,12 +106,18 @@ namespace RDocs.Core.SiteGenerator
             }
             if (Directory.Exists(path))
                 throw new IOException($"Output path '{path}' is an existing directory.");
+            CheckParents(path);
+            destinations.Add(path);
+        }
+
+        /// <summary>Rejects files blocking a destination's parent directories.</summary>
+        private static void CheckParents(string path)
+        {
             for (string? parent = Path.GetDirectoryName(path); parent is not null; parent = Path.GetDirectoryName(parent))
             {
                 if (File.Exists(parent))
                     throw new IOException($"Output parent '{parent}' is an existing file.");
             }
-            destinations.Add(path);
         }
 
         /// <summary>Checks equality and separator-aware containment using platform path casing.</summary>
