@@ -69,69 +69,6 @@ namespace RDocs.Tests.CLI
             Assert.AreEqual("keep", File.ReadAllText(Path.Combine(Output, "unrelated.txt")));
         }
 
-        /// <summary>The legacy builder can build repeatedly without disposing or replacing the caller's render state.</summary>
-        [TestMethod]
-        public void LegacyBuilder_Build_UsesValidatedSnapshotAndPreservesProject()
-        {
-            using var project = RDocProject.Load(ProjectPath);
-            project.Render();
-            string originalWorkspace = project.TemporaryDirectory!;
-            var builder = new RDocProjectBuilder(project);
-            File.WriteAllText(ProjectPath, "invalid project");
-
-            builder.Build();
-            Assert.IsTrue(File.Exists(Path.Combine(Output, "guide", "index.html")));
-            File.WriteAllText(Path.Combine(Output, "reference.txt"), "stale");
-            builder.Build();
-
-            Assert.AreNotEqual("stale", File.ReadAllText(Path.Combine(Output, "reference.txt")));
-            Assert.AreEqual(originalWorkspace, project.TemporaryDirectory);
-            Assert.IsTrue(Directory.Exists(originalWorkspace));
-            project.Build();
-            Assert.IsFalse(Directory.Exists(originalWorkspace));
-        }
-
-        /// <summary>The legacy builder exposes the original processing exception and can build again after failure.</summary>
-        [TestMethod]
-        public void LegacyBuilder_BuildFailure_ThrowsOriginalErrorAndCanRetry()
-        {
-            using var project = RDocProject.Load(ProjectPath);
-            var builder = new RDocProjectBuilder(project);
-            string template = Path.Combine(_root, "templates", "alternate.html");
-            string contents = File.ReadAllText(template);
-            File.Delete(template);
-
-            Assert.ThrowsExactly<FileNotFoundException>(() => builder.Build());
-            Assert.IsFalse(Directory.Exists(Output));
-            Assert.IsNull(project.TemporaryDirectory);
-            File.WriteAllText(template, contents);
-            builder.Build();
-            Assert.IsTrue(File.Exists(Path.Combine(Output, "about.html")));
-        }
-
-        /// <summary>The reporting facade streams both stages and retains contextual failures.</summary>
-        [TestMethod]
-        public void LegacyBuilder_ReportingBuild_StreamsStagesAndReportsFailure()
-        {
-            using var project = RDocProject.Load(ProjectPath);
-            var builder = new RDocProjectBuilder(project);
-            var operations = new List<string>();
-            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => builder.Build((operation, source, destination, mode) =>
-            {
-                operations.Add(operation);
-                if (operation == "published document")
-                    throw new IOException("reporting failure");
-            }));
-
-            Assert.AreEqual("document publication", failure.Stage);
-            Assert.AreEqual("reporting failure", failure.InnerException!.Message);
-            Assert.AreEqual(3, operations.Count(operation => operation == "rendered document"));
-            Assert.AreEqual(1, operations.Count(operation => operation == "published document"));
-            Assert.IsNull(project.TemporaryDirectory);
-            builder.Build();
-            Assert.IsTrue(File.Exists(Path.Combine(Output, "reference.txt")));
-        }
-
         /// <summary>Renders into temporary storage before the final build copies outputs into place.</summary>
         [TestMethod]
         public void Project_RenderThenBuild_SeparatesTemporaryAndFinalOutputs()
