@@ -9,8 +9,9 @@ original line endings. `SimpleYamlDeserializer` returns local data and ordered,
 source-located generic root directives without interpreting their values.
 `RDocDocument` resolves ordered `%IMPORT` directives before local data, recursively
 merging imported YAML data without parsing imported templates. Later imports override
-earlier ones and local data wins; merging is shallow. Circular imports are not detected;
-users must avoid them or recursive loading can exhaust the process stack. Other
+earlier ones and local data wins; merging is shallow. Circular imports are rejected
+with a source-located diagnostic at the import that closes the cycle. Shared and
+repeated non-circular imports are allowed. Other
 directives are retained as data. It accepts absolute paths, either loading from disk or
 parsing supplied source text. Direct path-constructor callers observe underlying file I/O exceptions.
 
@@ -46,8 +47,7 @@ same-named values (including null) and adding new keys without modifying documen
 
 `string Render()` traverses template sections in order, preserving literal text, omitting comments, and evaluating expressions against the merged data. Results are formatted with invariant culture, with null emitted as empty text. Expression failures are reported as source-located `RDocRenderException` instances. Conditionals and loops follow the linked section targets. Loop bindings shadow outer values until the loop ends, and enumerators are disposed. Empty templates return an empty string. INCLUDE resolves paths relative to the containing document and renders the child using its own data and explicitly mapped overrides; circular INCLUDE references are rejected. The CLI's single-file `render` command writes output without replacing an existing destination. The `build` command applies project overrides and selects raw output or Markdown-to-HTML rendering from each declared output extension; it replaces declared destinations and may leave completed outputs in place after a failure.
 
-YAML `%IMPORT` cycles are not detected, and recursive loading can exhaust the
-process stack. Counted `FOR` loops have no maximum iteration limit.
+Counted `FOR` loops have no maximum iteration limit.
 
 ## Markdown Parsing
 
