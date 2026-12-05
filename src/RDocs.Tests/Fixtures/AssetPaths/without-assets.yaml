@@ -1,0 +1,9 @@
+sourceDirectory: content
+templateDirectory: templates
+outputDirectory: no-assets-output
+documents:
+  - input: sample.rdoc
+    output: nested/index.html
+  - input: sample.rdoc
+    output: custom.html
+    template: custom.html

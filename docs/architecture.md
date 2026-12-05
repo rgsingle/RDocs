@@ -125,7 +125,11 @@ string page = new MarkdownRenderer(document, templateDirectory).Render();
 node renderer into a complete HTML page. The example default shell is
 `src/RDocs.Core/Rendering/HTML/Templates/page.html`; it is a page template,
 not a node component. It supplies the HTML doctype, `lang="en"`, UTF-8 charset,
-viewport, title, and body. An
+viewport, title, main content, and a link to `{{assetBasePath}}rdocs.css`. An
+assets-enabled project computes the relative URL prefix for each output page,
+encoding directory names as URL segments. Standalone rendering and projects
+without assets use an empty prefix. Rendering never copies CSS implicitly; it
+must be in the declared asset source or deployed separately. An
 explicit constructor title (including an empty string) takes precedence;
 otherwise the first heading in document order is flattened to plain text and
 trimmed. With no heading or an empty first heading, the title is `Untitled`.
@@ -134,8 +138,9 @@ No heading IDs, footnotes, or emoji are resolved by the page renderer.
 The required template directory and optional `pageTemplateFilename` select a
 trusted UTF-8 page file, defaulting to `page.html`. The filename must be a
 single `.html` filename, not a path. Each `Render()` reads and validates the
-selected file. Its only placeholders are `{{title}}`
-(escaped text) and `{{body}}` (rendered node HTML), both required. Placeholder
+selected file. Required placeholders are `{{title}}`
+(escaped text) and `{{body}}` (rendered node HTML); optional
+`{{assetBasePath}}` is escaped scalar text. Placeholder
 syntax and single-pass substitution follow the component rules below. A custom
 shell is responsible for providing its own complete document structure.
 

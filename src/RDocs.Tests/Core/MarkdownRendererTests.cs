@@ -17,8 +17,10 @@ namespace RDocs.Tests.Core
             string html = new MarkdownRenderer(document, _templates).Render();
             Assert.AreEqual("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n" +
                 "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
-                "<title>Hello &amp; world</title>\n</head>\n<body><blockquote><h2><strong>Hello</strong> &amp; <code>world</code></h2></blockquote>" +
-                "<p><a>link</a></p></body>\n</html>\n", html.Replace("\r\n", "\n"));
+                "<title>Hello &amp; world</title>\n<link rel=\"stylesheet\" href=\"rdocs.css\">\n</head>\n" +
+                "<body><main class=\"rdoc-content\"><blockquote><h2><strong>Hello</strong> &amp; <code>world</code></h2></blockquote>" +
+                "<p><a>link</a></p></main></body>\n</html>\n", html.Replace("\r\n", "\n"));
+            Assert.IsTrue(File.Exists(Path.Combine(_templates, "rdocs.css")), "The linked stylesheet must be delivered with the templates.");
         }
 
         /// <summary>Checks explicit title escaping, empty explicit titles, and no-heading fallback.</summary>
@@ -52,6 +54,17 @@ namespace RDocs.Tests.Core
                 Assert.AreEqual("<title>&lt;title&gt;</title><article><p><strong>{{title}}</strong></p></article>", renderer.Render());
             }
             finally { Directory.Delete(directory, true); }
+        }
+
+        /// <summary>Escapes the optional asset prefix without reinterpreting substituted content.</summary>
+        [TestMethod]
+        public void Render_AssetBasePath_IsEscapedAndSubstitutedOnce()
+        {
+            var document = new MarkdownParser().Parse("# Example");
+            string html = new MarkdownRenderer(document, _templates, assetBasePath: "a&\"<{{title}}/").Render();
+            StringAssert.Contains(html, "href=\"a&amp;&quot;&lt;{{title}}/rdocs.css\"");
+            Assert.ThrowsExactly<ArgumentNullException>(() =>
+                new MarkdownRenderer(document, _templates, assetBasePath: null!));
         }
 
         /// <summary>Checks absent and malformed selected page templates fail at render time.</summary>
@@ -103,7 +116,7 @@ namespace RDocs.Tests.Core
             for (int i = 0; i < results.Length; i++)
             {
                 StringAssert.Contains(results[i], $"<title>Page {i}</title>");
-                StringAssert.Contains(results[i], $"<body><h1>Page {i}</h1><p>Body {i}</p></body>");
+                StringAssert.Contains(results[i], $"<body><main class=\"rdoc-content\"><h1>Page {i}</h1><p>Body {i}</p></main></body>");
                 Assert.AreEqual(results[i], pages[i].Render());
             }
         }

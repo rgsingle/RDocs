@@ -31,6 +31,12 @@ output:
 RDocs.exe render example.rdoc --output out.html --templates path\to\templates
 ```
 
+The supplied `page.html` links `rdocs.css` beside a standalone generated page.
+Copy `rdocs.css` from the template directory to that destination; `render` does
+not copy it automatically. A project with declared assets instead calculates a
+relative URL prefix to the asset destination; custom page templates can use the
+optional `{{assetBasePath}}` placeholder or omit the stylesheet link.
+
 Other output extensions receive the rendered RDoc text as raw UTF-8 without a
 byte-order mark; Markdown, HTML, and expression values are not escaped or
 converted in this mode. A single `render` never overwrites an existing output

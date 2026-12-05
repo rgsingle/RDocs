@@ -13,7 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\RDocs.Core\Rendering\HTML\Templates\*.html">
+    <Content Include="..\RDocs.Core\Rendering\HTML\Templates\*.html;..\RDocs.Core\Rendering\HTML\Templates\*.css">
       <Link>templates\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>

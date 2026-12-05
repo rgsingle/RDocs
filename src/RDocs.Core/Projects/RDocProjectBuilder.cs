@@ -55,7 +55,10 @@ namespace RDocs.Core.Projects
             foreach (var document in _project.Documents)
             {
                 ProjectPaths.CheckPath(document.InputPath);
-                string rendered = RDocOutputRenderer.Render(document.InputPath, document.OutputPath, _project.Data, _project.TemplateDirectory, document.Template);
+                string assetBasePath = document.Template is not null && _project.Assets is not null
+                    ? GetAssetBasePath(Path.GetDirectoryName(document.OutputPath)!, _project.Assets.DestinationDirectory)
+                    : string.Empty;
+                string rendered = RDocOutputRenderer.Render(document.InputPath, document.OutputPath, _project.Data, _project.TemplateDirectory, document.Template, assetBasePath);
                 Publish(document.OutputPath, stream =>
                 {
                     using var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, true);
@@ -76,6 +79,20 @@ namespace RDocs.Core.Projects
                     input.CopyTo(stream);
                 });
             }
+        }
+
+        /// <summary>Builds a relative URL prefix to the declared asset destination.</summary>
+        internal static string GetAssetBasePath(string pageDirectory, string assetDirectory)
+        {
+            string relative = Path.GetRelativePath(pageDirectory, assetDirectory);
+            if (relative == ".")
+                return string.Empty;
+            relative = relative.Replace(Path.DirectorySeparatorChar, '/').Replace(Path.AltDirectorySeparatorChar, '/');
+            string[] segments = relative.Split('/');
+            for (int i = 0; i < segments.Length; i++)
+                if (segments[i] != "." && segments[i] != "..")
+                    segments[i] = Uri.EscapeDataString(segments[i]);
+            return string.Join("/", segments) + "/";
         }
 
         /// <summary>Enumerates asset files and directories without following links.</summary>

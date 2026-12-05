@@ -1,0 +1,4 @@
+---
+# Asset paths
+
+The stylesheet is copied by the project.

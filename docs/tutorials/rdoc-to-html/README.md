@@ -268,9 +268,11 @@ itself in your browser, not the `.rdoc` or Markdown file.
 ![Generated HTML page with Workshop plan heading, bold six participants, three sessions, eighteen total places, and a bulleted checklist](screenshots/project-build-html.png)
 
 *Step 4: the actual generated `output\workshop.html` opened in a browser. The
-provided `page.html` is an unstyled HTML shell: the browser supplies default
-fonts, margins, and list styling. No stylesheet, navigation, or preview
-reconstruction was added.*
+page was captured before the default shell gained its `rdocs.css` link. This
+tutorial does not copy the stylesheet, so the browser still supplies default
+fonts, margins, and list styling. To enable the current styling, copy
+`rdocs.css` from the supplied template folder beside `workshop.html`. No
+navigation or preview reconstruction was added.*
 
 Final folder structure, including every supplied canonical template:
 
