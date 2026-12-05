@@ -76,6 +76,7 @@ public sealed class RDocDocument
     /// </summary>
     private void Initialize(string filePath, string rawText)
     {
+        ValidateImports(filePath, rawText);
         var framed = Split(rawText, filePath);
         FilePath = filePath;
         RawText = rawText;
@@ -91,7 +92,45 @@ public sealed class RDocDocument
             framed.TemplateLine);
     }
 
-    private static Dictionary<string, object?> LoadData(string yamlText, string filePath)
+    /// <summary>
+    /// Checks the import graph without loading data or parsing templates.
+    /// </summary>
+    private static void ValidateImports(string filePath, string rawText)
+    {
+        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var active = new HashSet<string>(comparer);
+        var stack = new Stack<(string Path, List<(string Path, SourceLocation Location)> Imports, int Index)>();
+        var rootPath = Path.GetFullPath(filePath);
+        var rootImports = ParseData(Split(rawText, filePath).Yaml, filePath).Imports;
+        active.Add(rootPath);
+        stack.Push((rootPath, rootImports, 0));
+
+        while (stack.Count > 0)
+        {
+            var frame = stack.Pop();
+            if (frame.Index == frame.Imports.Count)
+            {
+                active.Remove(frame.Path);
+                continue;
+            }
+
+            var import = frame.Imports[frame.Index];
+            stack.Push((frame.Path, frame.Imports, frame.Index + 1));
+            var path = ResolveImport(frame.Path, import.Path, import.Location);
+            if (active.Contains(path))
+                throw new DocumentParseException($"Circular %IMPORT reference to '{path}'.", import.Location);
+
+            var content = ReadImport(path, import.Location);
+            var imports = ParseData(Split(content, path).Yaml, path).Imports;
+            active.Add(path);
+            stack.Push((path, imports, 0));
+        }
+    }
+
+    /// <summary>
+    /// Parses local data and ordered import directives without loading dependencies.
+    /// </summary>
+    private static (Dictionary<string, object?> Local, List<(string Path, SourceLocation Location)> Imports) ParseData(string yamlText, string filePath)
     {
         var yaml = string.IsNullOrWhiteSpace(yamlText)
             ? new YamlDeserializationResult(new Dictionary<string, object?>(), [])
@@ -123,20 +162,20 @@ public sealed class RDocDocument
             }
         }
 
+        return (local, imports);
+    }
+
+    /// <summary>
+    /// Loads imported data in order before applying local values.
+    /// </summary>
+    private static Dictionary<string, object?> LoadData(string yamlText, string filePath)
+    {
+        var (local, imports) = ParseData(yamlText, filePath);
         var data = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var import in imports)
         {
             var path = ResolveImport(filePath, import.Path, import.Location);
-            string content;
-            try
-            {
-                content = File.ReadAllText(path);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                throw new DocumentParseException($"Unable to read imported document '{path}'.", import.Location, exception);
-            }
-
+            var content = ReadImport(path, import.Location);
             var importedYaml = Split(content, path).Yaml;
             foreach (var entry in LoadData(importedYaml, path))
                 data[entry.Key] = entry.Value;
@@ -147,6 +186,24 @@ public sealed class RDocDocument
         return data;
     }
 
+    /// <summary>
+    /// Reads an import and locates file access failures at its declaration.
+    /// </summary>
+    private static string ReadImport(string path, SourceLocation location)
+    {
+        try
+        {
+            return File.ReadAllText(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new DocumentParseException($"Unable to read imported document '{path}'.", location, exception);
+        }
+    }
+
+    /// <summary>
+    /// Resolves an import relative to its declaring document.
+    /// </summary>
     private static string ResolveImport(string filePath, string path, SourceLocation location)
     {
         if (Path.IsPathRooted(path))

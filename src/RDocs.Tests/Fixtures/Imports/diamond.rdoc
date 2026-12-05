@@ -1,0 +1,7 @@
+%IMPORT:
+  - left.rdoc
+  - right.rdoc
+  - left.rdoc
+local: yes
+---
+{{ value }}
