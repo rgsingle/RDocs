@@ -30,11 +30,13 @@ repository root with `RDocs.exe render docs/examples/quick-start.rdoc --output q
 The checked-in [mixed-output project](docs/examples/project.yaml) combines
 Markdown, HTML, and copied assets in one build. From the repository root, run:
 
-```console
+```powershell
+Copy-Item src\RDocs.Core\Rendering\HTML\Templates\rdocs.css docs\examples\site-content\static\rdocs.css
 dotnet run --project src\RDocs -- build docs\examples\project.yaml
 ```
 
-The project writes to `docs/examples/output/`. See the [CLI guide](docs/cli.md)
+The copy stages the canonical template stylesheet for the example. The project
+writes to `docs/examples/output/`. See the [CLI guide](docs/cli.md)
 and [project configuration guide](docs/project-configuration.md) for output
 selection, project paths, overwrite behavior, and safety limitations.
 

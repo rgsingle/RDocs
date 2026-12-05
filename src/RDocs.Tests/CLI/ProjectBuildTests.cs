@@ -252,6 +252,8 @@ namespace RDocs.Tests.CLI
             CopyDirectory(Path.Combine(AppContext.BaseDirectory, "examples"), exampleRoot);
             CopyDirectory(Path.Combine(AppContext.BaseDirectory, "templates"),
                 Path.Combine(workspaceRoot, "src", "RDocs.Core", "Rendering", "HTML", "Templates"));
+            string canonicalCss = Path.Combine(workspaceRoot, "src", "RDocs.Core", "Rendering", "HTML", "Templates", "rdocs.css");
+            File.Copy(canonicalCss, Path.Combine(exampleRoot, "site-content", "static", "rdocs.css"), true);
             string projectPath = Path.Combine(exampleRoot, "project.yaml");
 
             string cliAssembly = typeof(RDocs.CLI.RDocApplication).Assembly.Location;
@@ -282,6 +284,10 @@ namespace RDocs.Tests.CLI
             CollectionAssert.AreEqual(
                 File.ReadAllBytes(Path.Combine(exampleRoot, "site-content", "static", "notice.txt")),
                 File.ReadAllBytes(Path.Combine(exampleRoot, "output", "assets", "notice.txt")));
+            CollectionAssert.AreEqual(File.ReadAllBytes(canonicalCss),
+                File.ReadAllBytes(Path.Combine(exampleRoot, "output", "assets", "rdocs.css")));
+            StringAssert.Contains(index, "href=\"assets/rdocs.css\"");
+            StringAssert.Contains(about, "href=\"../assets/rdocs.css\"");
         }
 
         /// <summary>Builds fixture pages through the public CLI and resolves encoded stylesheet URLs.</summary>

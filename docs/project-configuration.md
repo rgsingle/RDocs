@@ -90,13 +90,17 @@ and HTML documents, project data including an authored sidebar list, a selected
 page template, and copied assets.
 From the repository root, build and run it with:
 
-```console
+```powershell
+Copy-Item src\RDocs.Core\Rendering\HTML\Templates\rdocs.css docs\examples\site-content\static\rdocs.css
 dotnet run --project src\RDocs -- build docs\examples\project.yaml
 ```
 
+The copy stages the canonical stylesheet as an example asset; repeat it after
+changing the template CSS. It is not a separate maintained stylesheet.
 The example keeps its `site-content`, canonical template, and `output` roots separate,
-so the source and output trees do not overlap. It writes `index.md`, `index.html`, `about/index.html`, and
-`assets/notice.txt` beneath `docs/examples/output/`. All documents are evaluated
+so the source and output trees do not overlap. It writes `index.md`, `index.html`,
+`about/index.html`, `assets/rdocs.css`, and `assets/notice.txt` beneath
+`docs/examples/output/`. All documents are evaluated
 as RDoc before extension-based output rendering; a failed evaluation is never
 used as raw Markdown. HTML content is escaped and URLs follow the renderer's
 default safety policy. Templates are trusted HTML.
