@@ -10,4 +10,4 @@ After
 
 ## Introduction {#introduction}
 
-## Installation {#installation}
+## Install [safely] & <now> {#installation}

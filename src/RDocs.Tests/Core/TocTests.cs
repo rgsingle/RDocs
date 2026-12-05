@@ -72,7 +72,7 @@ namespace RDocs.Tests.Core
             string page = File.ReadAllText(html).Replace("\r", "").Replace("\n", "");
             StringAssert.Contains(page, "<p>Before</p><ul><li><p><a href=\"#introduction\">Introduction</a></p></li>");
             StringAssert.Contains(page, "<a href=\"#installation\">Install [safely] &amp; &lt;now&gt;</a>");
-            StringAssert.Contains(page, "<p>After</p><h2 id=\"introduction\">Introduction</h2><h2 id=\"installation\">Installation</h2>");
+            StringAssert.Contains(page, "<p>After</p><h2 id=\"introduction\">Introduction</h2><h2 id=\"installation\">Install [safely] &amp; &lt;now&gt;</h2>");
         }
 
         /// <summary>Checks project overrides flow into the list and mapped include scope.</summary>
