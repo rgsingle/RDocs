@@ -22,7 +22,7 @@ namespace RDocs.Core.Projects
         {
         }
 
-        /// <summary>Creates a builder with replaceable publication operations for testing.</summary>
+        /// <summary>Creates a builder with replaceable publication operations for tests.</summary>
         internal RDocProjectBuilder(RDocProject project, Action<string, string> move, Action<string> delete)
         {
             _project = project ?? throw new ArgumentNullException(nameof(project));
@@ -34,31 +34,55 @@ namespace RDocs.Core.Projects
         /// <remarks>Workspace paths are trusted and must not be changed concurrently during a build. A later failure leaves earlier outputs in place.</remarks>
         public void Build()
         {
-            var report = BuildWithReport();
-            if (report.Error is not null)
-                ExceptionDispatchInfo.Capture(report.Error).Throw();
-        }
-
-        /// <summary>Builds once and returns completed work and any expected processing failure.</summary>
-        /// <returns>A report containing the original failure, if any.</returns>
-        public RDocProjectBuildReport BuildWithReport()
-        {
-            var report = new RDocProjectBuildReport(_project);
             try
             {
-                SetContext(report, "preflight", _project.ProjectPath, _project.OutputDirectory);
+                BuildCore(null);
+            }
+            catch (RDocProjectBuildException exception)
+            {
+                ExceptionDispatchInfo.Capture(exception.InnerException!).Throw();
+            }
+        }
+
+        /// <summary>Builds the project and reports each completed operation immediately.</summary>
+        /// <param name="writeOutput">Receives the operation kind, source, destination, and optional output mode.</param>
+        public void Build(Action<string, string, string, string?> writeOutput)
+        {
+            ArgumentNullException.ThrowIfNull(writeOutput);
+            BuildCore(writeOutput);
+        }
+
+        /// <summary>Runs a build once, wrapping expected processing failures with their current stage and paths.</summary>
+        private void BuildCore(Action<string, string, string, string?>? writeOutput)
+        {
+            string stage = "preflight";
+            string? source = _project.ProjectPath;
+            string? destination = _project.OutputDirectory;
+            Exception? cleanupError = null;
+            string? temporaryPath = null;
+            try
+            {
                 ProjectPaths.CheckPath(_project.ProjectPath);
                 ProjectPaths.CheckPath(_project.SourceDirectory);
                 ProjectPaths.CheckPath(_project.OutputDirectory);
+                var files = new List<(string Source, string Destination)>();
+                var directories = new List<(string Source, string Destination)>();
                 if (_project.Assets is not null)
                 {
-                    CollectAssets(_project.Assets.SourceDirectory, _project.Assets.DestinationDirectory, report);
-                    report.AssetEnumerationComplete = true;
+                    stage = "asset enumeration";
+                    CollectAssets(_project.Assets.SourceDirectory, _project.Assets.DestinationDirectory, files, directories, (itemSource, itemDestination) =>
+                    {
+                        source = itemSource;
+                        destination = itemDestination;
+                    });
                 }
+
                 var destinations = new HashSet<string>(ProjectPaths.Comparer);
                 foreach (var document in _project.Documents)
                 {
-                    SetContext(report, "preflight", document.InputPath, document.OutputPath);
+                    stage = "preflight";
+                    source = document.InputPath;
+                    destination = document.OutputPath;
                     ProjectPaths.CheckPath(document.InputPath);
                     if (!File.Exists(document.InputPath))
                         throw new FileNotFoundException($"Input file '{document.InputPath}' does not exist.", document.InputPath);
@@ -69,64 +93,76 @@ namespace RDocs.Core.Projects
                     }
                     ValidateDestination(document.OutputPath, destinations);
                 }
-                foreach (var directory in report.AssetDirectories)
+                foreach (var directory in directories)
                 {
-                    SetContext(report, "preflight", directory.Source, directory.Destination);
+                    stage = "preflight";
+                    source = directory.Source;
+                    destination = directory.Destination;
                     ProjectPaths.CheckPath(directory.Destination);
                     if (File.Exists(directory.Destination))
                         throw new IOException($"Asset directory '{directory.Destination}' conflicts with an existing file.");
                     ProjectPaths.CheckParents(directory.Destination);
                 }
-                foreach (var file in report.AssetFiles)
+                foreach (var file in files)
                 {
-                    SetContext(report, "preflight", file.Source, file.Destination);
+                    stage = "preflight";
+                    source = file.Source;
+                    destination = file.Destination;
                     ValidateDestination(file.Destination, destinations);
                 }
 
-                for (int i = 0; i < _project.Documents.Count; i++)
+                foreach (var document in _project.Documents)
                 {
-                    var document = _project.Documents[i];
-                    var item = report.Documents[i];
-                    item.Attempted = true;
-                    SetContext(report, "document render", item.Source, item.Destination);
+                    stage = "document render";
+                    source = document.InputPath;
+                    destination = document.OutputPath;
                     ProjectPaths.CheckPath(document.InputPath);
                     string assetBasePath = document.Template is not null && _project.Assets is not null
                         ? GetAssetBasePath(Path.GetDirectoryName(document.OutputPath)!, _project.Assets.DestinationDirectory)
                         : string.Empty;
                     string rendered = RDocOutputRenderer.Render(document.InputPath, document.OutputPath, _project.Data, _project.TemplateDirectory, document.Template, assetBasePath);
-                    SetContext(report, "document publication", item.Source, item.Destination);
+                    stage = "document publication";
                     Publish(document.OutputPath, stream =>
                     {
                         using var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, true);
                         writer.Write(rendered);
-                    }, report, item);
+                    }, ref cleanupError, ref temporaryPath, () =>
+                        writeOutput?.Invoke("published document", document.InputPath, document.OutputPath, document.Template is null ? "raw" : "HTML"));
                 }
-                foreach (var directory in report.AssetDirectories)
+                foreach (var directory in directories)
                 {
-                    directory.Attempted = true;
-                    SetContext(report, "asset directory preparation", directory.Source, directory.Destination);
+                    stage = "asset directory preparation";
+                    source = directory.Source;
+                    destination = directory.Destination;
                     ProjectPaths.CheckPath(directory.Destination);
                     Directory.CreateDirectory(directory.Destination);
-                    directory.Completed = true;
+                    writeOutput?.Invoke("prepared asset directory", directory.Source, directory.Destination, null);
                 }
-                foreach (var file in report.AssetFiles)
+                foreach (var file in files)
                 {
-                    file.Attempted = true;
-                    SetContext(report, "asset copy/publication", file.Source, file.Destination);
+                    stage = "asset copy/publication";
+                    source = file.Source;
+                    destination = file.Destination;
                     ProjectPaths.CheckPath(file.Source);
                     Publish(file.Destination, stream =>
                     {
                         using var input = File.OpenRead(file.Source);
                         input.CopyTo(stream);
-                    }, report, file);
+                    }, ref cleanupError, ref temporaryPath, () =>
+                        writeOutput?.Invoke("copied asset", file.Source, file.Destination, null));
                 }
-                SetContext(report, null, null, null);
             }
-            catch (Exception exception) when (exception is IOException or InvalidDataException or RDocException or UnauthorizedAccessException or ArgumentException or NotSupportedException or SecurityException or FormatException)
+            catch (Exception exception) when (IsProcessingException(exception))
             {
-                report.Error = exception;
+                if (exception.Data["RDocs.TemporaryPath"] is string path)
+                    temporaryPath = path;
+                if (exception.Data["RDocs.CleanupError"] is Exception cleanup)
+                    cleanupError = cleanup;
+                string? failureStage = exception.Data["RDocs.FailureStage"] as string ?? stage;
+                string? failureSource = exception.Data["RDocs.FailureSource"] as string ?? source;
+                string? failureDestination = exception.Data["RDocs.FailureDestination"] as string ?? destination;
+                throw new RDocProjectBuildException(failureStage, failureSource, failureDestination, exception, cleanupError, temporaryPath);
             }
-            return report;
         }
 
         /// <summary>Builds a relative URL prefix to the declared asset destination.</summary>
@@ -144,31 +180,28 @@ namespace RDocs.Core.Projects
         }
 
         /// <summary>Enumerates asset files and directories without following links.</summary>
-        private static void CollectAssets(string source, string destination, RDocProjectBuildReport report)
+        private static void CollectAssets(string source, string destination, List<(string Source, string Destination)> files, List<(string Source, string Destination)> directories, Action<string, string> setContext)
         {
-            SetContext(report, "asset enumeration", source, destination);
+            setContext(source, destination);
             ProjectPaths.CheckPath(source);
-            report.AddAssetDirectory(source, destination);
+            directories.Add((source, destination));
             foreach (string entry in Directory.EnumerateFileSystemEntries(source))
             {
                 string target = Path.Combine(destination, Path.GetFileName(entry));
-                SetContext(report, "asset enumeration", entry, target);
+                setContext(entry, target);
                 ProjectPaths.CheckPath(entry);
                 if ((File.GetAttributes(entry) & FileAttributes.Directory) != 0)
-                    CollectAssets(entry, target, report);
+                    CollectAssets(entry, target, files, directories, setContext);
                 else
-                    report.AddAssetFile(entry, target);
-                SetContext(report, "asset enumeration", source, destination);
+                    files.Add((entry, target));
+                setContext(source, destination);
             }
         }
 
-        /// <summary>Records the currently executing stage and paths.</summary>
-        private static void SetContext(RDocProjectBuildReport report, string? stage, string? source, string? destination)
-        {
-            report.FailureStage = stage;
-            report.FailureSource = source;
-            report.FailureDestination = destination;
-        }
+        /// <summary>Determines whether an exception is a supported project processing failure.</summary>
+        private static bool IsProcessingException(Exception exception) =>
+            exception is IOException or InvalidDataException or RDocException or UnauthorizedAccessException or
+                ArgumentException or NotSupportedException or SecurityException or FormatException;
 
         /// <summary>Rejects conflicting destinations and blocked or linked paths.</summary>
         private void ValidateDestination(string path, HashSet<string> destinations)
@@ -186,7 +219,7 @@ namespace RDocs.Core.Projects
         }
 
         /// <summary>Stages and replaces one file beside its destination.</summary>
-        private void Publish(string destination, Action<Stream> write, RDocProjectBuildReport report, RDocProjectBuildItem item)
+        private void Publish(string destination, Action<Stream> write, ref Exception? cleanupError, ref string? temporaryPath, Action onPublished)
         {
             ProjectPaths.CheckPath(destination);
             string directory = Path.GetDirectoryName(destination)!;
@@ -204,7 +237,7 @@ namespace RDocs.Core.Projects
                 }
                 ProjectPaths.CheckPath(destination);
                 _move(temporary, destination);
-                item.Completed = true;
+                onPublished();
             }
             catch (Exception exception)
             {
@@ -219,17 +252,19 @@ namespace RDocs.Core.Projects
                     {
                         _delete(temporary);
                     }
-                    catch (Exception cleanupException)
+                    catch (Exception exception)
                     {
-                        report.TemporaryPath = temporary;
-                        report.CleanupError = cleanupException;
+                        cleanupError = exception;
+                        temporaryPath = temporary;
                         if (primary is null)
                         {
-                            SetContext(report, "temporary output cleanup", item.Source, item.Destination);
+                            exception.Data["RDocs.FailureStage"] = "temporary output cleanup";
+                            exception.Data["RDocs.FailureSource"] = destination;
+                            exception.Data["RDocs.FailureDestination"] = destination;
                             throw;
                         }
                         primary.Data["RDocs.TemporaryPath"] = temporary;
-                        primary.Data["RDocs.CleanupError"] = cleanupException;
+                        primary.Data["RDocs.CleanupError"] = exception;
                     }
                 }
             }

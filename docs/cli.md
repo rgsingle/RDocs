@@ -91,19 +91,20 @@ Outputs are produced as the build proceeds; a failure can leave already
 completed outputs in place. See the [project configuration guide](project-configuration.md)
 for path restrictions and the complete HTML template requirements.
 
-A successful build writes a summary to standard output: the resolved project
-and output paths, published documents with their selected `HTML` or `raw`
-mode, and counts of copied asset files. Assets are copied as bytes regardless of
-their extension. `published` and `copied` do not indicate whether a destination
-previously existed.
+A build writes its resolved project and output roots to standard output, then
+prints each document after publication with its selected `HTML` or `raw` mode.
+It prints each asset file after it is copied as bytes, regardless of extension,
+and each asset directory after it is prepared. `published` and `copied` do not
+indicate whether a destination previously existed. An empty asset tree still
+reports its prepared directory.
 
-On failure, the diagnostic and known results go to standard error. The report
-identifies the failing stage and paths where known, lists completed and known
-unattempted work, and identifies unknown asset totals when enumeration did not
-finish. Completed files were published during this invocation; pre-existing
-files are not counted. Earlier outputs and directories can remain, and a failed
-destination's state may be unknown. If staging cleanup fails, the diagnostic
-also identifies the temporary path and says it may remain.
+On failure, the diagnostic goes to standard error and identifies the failed
+stage and paths where known. Successful operations already printed to standard
+output remain completed; the failed operation is not reported as successful,
+and the diagnostic says remaining work was not attempted. Earlier outputs and
+directories can remain, and a failed destination's state may be unknown. If
+staging cleanup fails, the diagnostic also identifies the temporary path and
+says it may remain.
 
 ## Help
 
@@ -116,7 +117,7 @@ is equivalent.
 Invalid arguments produce a usage diagnostic. Input, parsing, rendering, and
 output failures produce a processing diagnostic. A single `render` rejects an
 existing destination; `build` replaces destinations declared in the project.
-Help and successful build summaries use stdout; errors use stderr. Successful
+Help and build operation messages use stdout; errors use stderr. Successful
 single-document renders remain quiet.
 
 | Exit code | Meaning |

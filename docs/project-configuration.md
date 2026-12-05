@@ -87,20 +87,21 @@ later error can leave earlier outputs in place; rerunning replaces those
 destinations again. Remove stale outputs manually if declarations have been
 removed.
 
-The build summary identifies resolved paths, document modes, and copied asset
-file counts. A failure reports the stage, completed and known unattempted work, and
-any staging cleanup error; incomplete asset enumeration leaves asset totals
-unknown. These results describe this invocation, not the contents of the
-entire output tree. See the [CLI guide](cli.md#diagnostics-and-exit-codes)
-for streams and exit codes.
+The build writes its resolved roots first, then reports each document after
+publication and each asset file or directory as its operation completes. On a
+later failure, earlier success messages remain visible and the error on stderr
+identifies the failing stage and paths; remaining operations are not attempted.
+These messages describe this invocation, not the entire output tree. See the
+[CLI guide](cli.md#diagnostics-and-exit-codes) for streams and exit codes.
 
 Core callers can retain `RDocProjectBuilder.Build()`, which throws the original
-processing error. `BuildWithReport()` executes the same build once and returns
-the results and any expected processing error; unexpected exceptions still
-propagate. If publication and staging cleanup both fail, the reporting API
-exposes both errors and the temporary path. The legacy API throws the original
-error with cleanup details in its `Data` entries `RDocs.CleanupError` and
-`RDocs.TemporaryPath`, rather than masking the original error with cleanup.
+processing error. The reporting overload accepts a callback and invokes it
+immediately after each document, asset-file, or asset-directory operation
+succeeds. If publication
+and staging cleanup both fail, the original error and cleanup error and
+temporary path are all available from the contextual build exception. The
+legacy API still throws the original error with cleanup details in its `Data`
+entries `RDocs.CleanupError` and `RDocs.TemporaryPath`, rather than masking it.
 
 ## Flat templates
 
