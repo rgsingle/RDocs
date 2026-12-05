@@ -42,9 +42,9 @@ component template is also read directly from that directory. The canonical
 HTML templates are in `src/RDocs.Core/Rendering/HTML/Templates`; the
 application build and publish outputs include them in a `templates` directory
 beside the application. This checkout has no root `templates/` directory.
-For portability, the checked-in example bundles the canonical page and
-component templates it uses in `docs/examples/templates`; its directory
-settings are all relative to the project file.
+The checked-in example points to that canonical template directory using a
+path relative to its project file. When copying the example elsewhere, retain
+that relative layout or update `templateDirectory` to the canonical files.
 The project file uses the same YAML subset as [document data](yaml-data.md);
 unknown keys, directives, and invalid declarations are errors.
 
@@ -65,7 +65,7 @@ From the repository root, build and run it with:
 dotnet run --project src\RDocs -- build docs\examples\project.yaml
 ```
 
-The example keeps its `site-content`, `templates`, and `output` roots separate,
+The example keeps its `site-content`, canonical template, and `output` roots separate,
 so the source and output trees do not overlap. It writes `index.md`, `index.html`, `about/index.html`, and
 `assets/notice.txt` beneath `docs/examples/output/`. All documents are evaluated
 as RDoc before extension-based output rendering; a failed evaluation is never

@@ -35,7 +35,7 @@ dotnet run --project src\RDocs -- build docs\examples\project.yaml
 ```
 
 The project writes to `docs/examples/output/`. See the [CLI guide](docs/cli.md)
-and [project configuration guide](docs/site-configuration.md) for output
+and [project configuration guide](docs/project-configuration.md) for output
 selection, project paths, overwrite behavior, and safety limitations.
 
 ## Project Structure

@@ -82,7 +82,7 @@ Omit `data` to apply no overrides. The project uses the same YAML subset as
 Build creates the output directory if needed and replaces files at declared
 document and asset destinations. It does not remove unrelated output files.
 Outputs are produced as the build proceeds; a failure can leave already
-completed outputs in place. See the [project configuration guide](site-configuration.md)
+completed outputs in place. See the [project configuration guide](project-configuration.md)
 for path restrictions and the complete HTML template requirements.
 
 ## Help

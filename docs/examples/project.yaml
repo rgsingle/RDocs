@@ -1,5 +1,5 @@
 sourceDirectory: site-content
-templateDirectory: templates
+templateDirectory: ../../src/RDocs.Core/Rendering/HTML/Templates
 outputDirectory: output
 data:
   subtitle: "Built with one project file."

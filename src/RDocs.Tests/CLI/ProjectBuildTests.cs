@@ -6,7 +6,7 @@ namespace RDocs.Tests.CLI
 {
     /// <summary>Exercises consolidated project builds using the public core and CLI surfaces.</summary>
     [TestClass]
-    public sealed class SiteCommandTests
+    public sealed class ProjectBuildTests
     {
         private readonly string _root = Path.Combine(Path.GetTempPath(), "rdocs-project-build-" + Guid.NewGuid().ToString("N"));
 
@@ -151,6 +151,55 @@ namespace RDocs.Tests.CLI
             Assert.IsFalse(File.Exists(Path.Combine(Output, "blocked", "nested.md")));
         }
 
+        /// <summary>Preflights blocked ancestors even when the asset directory is empty.</summary>
+        [TestMethod]
+        public void Build_EmptyAssetDestinationBlockedByFile_PublishesNothing()
+        {
+            Directory.CreateDirectory(Path.Combine(_root, "content", "empty"));
+            Directory.CreateDirectory(Output);
+            File.WriteAllText(Path.Combine(Output, "blocked"), "preserve");
+            File.WriteAllText(ProjectPath,
+                """
+                sourceDirectory: content
+                outputDirectory: output
+                documents:
+                  - input: one.rdoc
+                    output: index.md
+                assets:
+                  source: empty
+                  destination: blocked/assets
+                """);
+
+            Assert.ThrowsExactly<IOException>(() => Build());
+
+            Assert.AreEqual("preserve", File.ReadAllText(Path.Combine(Output, "blocked")));
+            Assert.IsFalse(File.Exists(Path.Combine(Output, "index.md")));
+        }
+
+        /// <summary>Rejects a document destination that would overwrite the project file.</summary>
+        [TestMethod]
+        public void Build_ProjectFileIsDestination_PreservesProjectAndPublishesNothing()
+        {
+            Directory.CreateDirectory(Output);
+            string projectPath = Path.Combine(Output, "project.yaml");
+            const string yaml = """
+                sourceDirectory: ../content
+                outputDirectory: .
+                documents:
+                  - input: one.rdoc
+                    output: first.md
+                  - input: two.rdoc
+                    output: project.yaml
+                """;
+            File.WriteAllText(projectPath, yaml);
+
+            var project = RDocProject.Load(projectPath);
+            Assert.ThrowsExactly<IOException>(() => new RDocProjectBuilder(project).Build());
+
+            Assert.AreEqual(yaml, File.ReadAllText(projectPath));
+            Assert.IsFalse(File.Exists(Path.Combine(Output, "first.md")));
+        }
+
         /// <summary>Rejects a linked asset directory before publishing any document.</summary>
         [TestMethod]
         public void Build_LinkedAssetDirectory_IsRejectedBeforePublication()
@@ -198,8 +247,11 @@ namespace RDocs.Tests.CLI
         [TestMethod]
         public void Build_DocumentedExample_PublicCliBuildsCopiedExample()
         {
-            string exampleRoot = Path.Combine(_root, "example");
+            string workspaceRoot = Path.Combine(_root, "example-workspace");
+            string exampleRoot = Path.Combine(workspaceRoot, "docs", "examples");
             CopyDirectory(Path.Combine(AppContext.BaseDirectory, "examples"), exampleRoot);
+            CopyDirectory(Path.Combine(AppContext.BaseDirectory, "templates"),
+                Path.Combine(workspaceRoot, "src", "RDocs.Core", "Rendering", "HTML", "Templates"));
             string projectPath = Path.Combine(exampleRoot, "project.yaml");
 
             string cliAssembly = typeof(RDocs.CLI.RDocApplication).Assembly.Location;

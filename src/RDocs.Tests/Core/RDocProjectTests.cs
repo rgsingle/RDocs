@@ -4,7 +4,7 @@ namespace RDocs.Tests.Core
 {
     /// <summary>Exercises project configuration loading and path validation.</summary>
     [TestClass]
-    public sealed class SiteConfigurationTests
+    public sealed class RDocProjectTests
     {
         private readonly string _directory = Path.Combine(Path.GetTempPath(), "rdocs-project-" + Guid.NewGuid().ToString("N"));
 
@@ -12,11 +12,7 @@ namespace RDocs.Tests.Core
         [TestInitialize]
         public void SetUp()
         {
-            Directory.CreateDirectory(Path.Combine(_directory, "content"));
-            Directory.CreateDirectory(Path.Combine(_directory, "content", "static"));
-            Directory.CreateDirectory(Path.Combine(_directory, "templates"));
-            File.WriteAllText(Path.Combine(_directory, "content", "one.rdoc"), "---\n# One");
-            File.WriteAllText(Path.Combine(_directory, "templates", "page.html"), "<main>{{body}}</main>");
+            CopyDirectory(Path.Combine(AppContext.BaseDirectory, "Fixtures", "SiteGeneration"), _directory);
         }
 
         /// <summary>Removes the independent project fixture.</summary>
@@ -78,8 +74,8 @@ namespace RDocs.Tests.Core
             File.Move(projectPath, movedPath);
             Directory.CreateDirectory(Path.Combine(projectDirectory, "content"));
             Directory.CreateDirectory(Path.Combine(projectDirectory, "templates"));
-            File.WriteAllText(Path.Combine(projectDirectory, "content", "one.rdoc"), "---\n# One");
-            File.WriteAllText(Path.Combine(projectDirectory, "templates", "page.html"), "<main>{{body}}</main>");
+            File.Copy(Path.Combine(_directory, "content", "one.rdoc"), Path.Combine(projectDirectory, "content", "one.rdoc"));
+            File.Copy(Path.Combine(_directory, "templates", "page.html"), Path.Combine(projectDirectory, "templates", "page.html"));
 
             RDocProject project = RDocProject.Load(movedPath);
 
@@ -151,6 +147,16 @@ namespace RDocs.Tests.Core
             projectPath = WriteProject(
                 "sourceDirectory: content\ntemplateDirectory: templates\noutputDirectory: templates/rendered\ndocuments:\n  - input: one.rdoc\n    output: one.md\n");
             Assert.ThrowsExactly<InvalidDataException>(() => RDocProject.Load(projectPath));
+        }
+
+        /// <summary>Copies fixture files into an isolated directory.</summary>
+        private static void CopyDirectory(string source, string destination)
+        {
+            Directory.CreateDirectory(destination);
+            foreach (string file in Directory.GetFiles(source))
+                File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
+            foreach (string child in Directory.GetDirectories(source))
+                CopyDirectory(child, Path.Combine(destination, Path.GetFileName(child)));
         }
 
         /// <summary>Writes project content beside its independent source roots.</summary>

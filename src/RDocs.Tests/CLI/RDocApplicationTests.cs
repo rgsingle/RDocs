@@ -102,7 +102,7 @@ public sealed class RDocApplicationTests
             string output = Path.Combine(directory, filename);
             string templates = Path.Combine(directory, "templates");
             CopyDirectory(Path.Combine(AppContext.BaseDirectory, "Fixtures", "SiteGeneration", "templates"), templates);
-            File.WriteAllText(input, "---\n# Hello");
+            File.Copy(Path.Combine(directory, "content", "two.rdoc"), input);
             var console = new MemoryConsole();
             var arguments = html
                 ? new[] { "render", input, output, "--templates", templates }
@@ -111,9 +111,12 @@ public sealed class RDocApplicationTests
             Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run(arguments), console.Error.ToString());
             string content = File.ReadAllText(output);
             if (html)
-                StringAssert.Contains(content, "<h1>Hello</h1>");
+                StringAssert.Contains(content, "<h1>Second</h1>");
             else
-                Assert.AreEqual("# Hello", content);
+            {
+                string source = File.ReadAllText(input);
+                Assert.AreEqual(source[(source.IndexOf('\n') + 1)..], content);
+            }
         }
         finally
         {
@@ -132,7 +135,7 @@ public sealed class RDocApplicationTests
         {
             string input = Path.Combine(directory, "input.rdoc");
             string output = Path.Combine(directory, "result.html");
-            File.WriteAllText(input, "---\n# Hello");
+            File.Copy(Path.Combine(directory, "content", "two.rdoc"), input);
             var console = new MemoryConsole();
 
             Assert.AreEqual((int)ExitCode.ProcessingFailure,
@@ -157,13 +160,14 @@ public sealed class RDocApplicationTests
         {
             string input = Path.Combine(directory, "input.rdoc");
             string output = Path.Combine(directory, "result.md");
-            File.WriteAllText(input, "---\n# Hello");
+            File.Copy(Path.Combine(directory, "content", "two.rdoc"), input);
             var console = new MemoryConsole();
 
             Assert.AreEqual((int)ExitCode.Success,
                 CreateApplication(console).Run(["render", input, output, "--templates", Path.Combine(directory, "missing")]),
                 console.Error.ToString());
-            Assert.AreEqual("# Hello", File.ReadAllText(output));
+            string source = File.ReadAllText(input);
+            Assert.AreEqual(source[(source.IndexOf('\n') + 1)..], File.ReadAllText(output));
         }
         finally
         {
@@ -184,7 +188,7 @@ public sealed class RDocApplicationTests
             string output = Path.Combine(directory, "result.html");
             string templates = Path.Combine(directory, "templates");
             CopyDirectory(Path.Combine(AppContext.BaseDirectory, "Fixtures", "SiteGeneration", "templates"), templates);
-            File.WriteAllText(input, "---\n# Hello");
+            File.Copy(Path.Combine(directory, "content", "two.rdoc"), input);
             File.WriteAllText(output, "previous");
             var console = new MemoryConsole();
 
@@ -373,16 +377,14 @@ public sealed class RDocApplicationTests
         var outputDirectory = Path.Combine(directory, "rendered");
         try
         {
-            File.WriteAllText(Path.Combine(directory, "content", "one.rdoc"), "name: One\n---\n# {{ name }}");
-            File.WriteAllText(Path.Combine(directory, "content", "two.rdoc"), "---\nPlain text");
             File.WriteAllText(Path.Combine(directory, "project.yaml"),
                 """
                 sourceDirectory: content
                 outputDirectory: rendered
                 documents:
-                  - input: one.rdoc
-                    output: one.md
                   - input: two.rdoc
+                    output: one.md
+                  - input: raw.rdoc
                     output: two.txt
                 """);
             var console = new MemoryConsole();
@@ -391,8 +393,10 @@ public sealed class RDocApplicationTests
                 ["build", Path.Combine(directory, "project.yaml")]);
 
             Assert.AreEqual((int)ExitCode.Success, exitCode, console.Error.ToString());
-            Assert.AreEqual("# One", File.ReadAllText(Path.Combine(outputDirectory, "one.md")));
-            Assert.AreEqual("Plain text", File.ReadAllText(Path.Combine(outputDirectory, "two.txt")));
+            string firstSource = File.ReadAllText(Path.Combine(directory, "content", "two.rdoc"));
+            string secondSource = File.ReadAllText(Path.Combine(directory, "content", "raw.rdoc"));
+            Assert.AreEqual(firstSource[(firstSource.IndexOf('\n') + 1)..], File.ReadAllText(Path.Combine(outputDirectory, "one.md")));
+            Assert.AreEqual(secondSource[(secondSource.IndexOf('\n') + 1)..], File.ReadAllText(Path.Combine(outputDirectory, "two.txt")));
             Assert.AreEqual(2, Directory.GetFiles(outputDirectory).Length);
         }
         finally
@@ -657,7 +661,7 @@ public sealed class RDocApplicationTests
     private static string CreateTemporaryDirectory()
     {
         var directory = Path.Combine(Path.GetTempPath(), $"RDocs-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(Path.Combine(directory, "content"));
+        CopyDirectory(Path.Combine(AppContext.BaseDirectory, "Fixtures", "SiteGeneration", "content"), Path.Combine(directory, "content"));
         return directory;
     }
 
