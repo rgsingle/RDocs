@@ -2,13 +2,11 @@ using RDocs.Core.Parsing.Markdown;
 
 namespace RDocs.Tests.Core
 {
-    /// <summary>
     /// Exercises the owned Markdown syntax tree and documented recovery behavior.
-    /// </summary>
     [TestClass]
     public sealed class MarkdownParserTests
     {
-        /// <summary>Finds nodes recursively in document order.</summary>
+        /// Finds nodes recursively in document order.
         private static IEnumerable<MarkdownNode> All(IEnumerable<MarkdownNode> nodes)
         {
             foreach (var node in nodes)
@@ -18,11 +16,11 @@ namespace RDocs.Tests.Core
             }
         }
 
-        /// <summary>Finds nodes of a particular kind.</summary>
+        /// Finds nodes of a particular kind.
         private static MarkdownNode[] Find(MarkdownDocument document, MarkdownKind kind) =>
             All(document.Blocks).Where(node => node.Kind == kind).ToArray();
 
-        /// <summary>Checks headings, quotes, lists, nesting, and thematic breaks.</summary>
+        /// Checks headings, quotes, lists, nesting, and thematic breaks.
         [TestMethod]
         public void Parse_BasicBlocks_PreservesStructure()
         {
@@ -35,7 +33,7 @@ namespace RDocs.Tests.Core
             Assert.AreEqual(1, Find(document, MarkdownKind.ThematicBreak).Length);
         }
 
-        /// <summary>Checks nested emphasis, code, links, images and escaped punctuation.</summary>
+        /// Checks nested emphasis, code, links, images and escaped punctuation.
         [TestMethod]
         public void Parse_BasicInlines_PreservesStructureAndTargets()
         {
@@ -48,7 +46,7 @@ namespace RDocs.Tests.Core
             Assert.AreEqual("*", Find(document, MarkdownKind.Text).Last().Value);
         }
 
-        /// <summary>Checks pipe table alignment, escaped pipes and fenced content.</summary>
+        /// Checks pipe table alignment, escaped pipes and fenced content.
         [TestMethod]
         public void Parse_TableAndFence_PreservesContent()
         {
@@ -64,7 +62,7 @@ namespace RDocs.Tests.Core
             Assert.AreEqual("var x = 1;\n", code.Value);
         }
 
-        /// <summary>Checks footnote references and definitions and explicit heading IDs.</summary>
+        /// Checks footnote references and definitions and explicit heading IDs.
         [TestMethod]
         public void Parse_FootnotesAndHeadingId_PreservesLabels()
         {
@@ -76,7 +74,7 @@ namespace RDocs.Tests.Core
             Assert.AreEqual("Footnote text.", definition.Children.Single().Value);
         }
 
-        /// <summary>Checks references and shortcodes are captured without registry resolution.</summary>
+        /// Checks references and shortcodes are captured without registry resolution.
         [TestMethod]
         public void Parse_UnresolvedReferencesAndUnknownShortcodes_PreservesIdentifiers()
         {
@@ -86,7 +84,7 @@ namespace RDocs.Tests.Core
             Assert.AreEqual(0, Find(document, MarkdownKind.FootnoteDefinition).Length);
         }
 
-        /// <summary>Checks definition lists and task states.</summary>
+        /// Checks definition lists and task states.
         [TestMethod]
         public void Parse_DefinitionsAndTasks_PreservesValues()
         {
@@ -99,7 +97,7 @@ namespace RDocs.Tests.Core
             Assert.IsNull(items[2].IsChecked);
         }
 
-        /// <summary>Checks each supported extended inline delimiter and shortcode.</summary>
+        /// Checks each supported extended inline delimiter and shortcode.
         [TestMethod]
         public void Parse_ExtendedInlines_ProducesDistinctKinds()
         {
@@ -111,7 +109,7 @@ namespace RDocs.Tests.Core
             Assert.AreEqual(":joy:", Find(document, MarkdownKind.Emoji).Single().Value);
         }
 
-        /// <summary>Checks offsets and one-based coordinates against original CRLF source.</summary>
+        /// Checks offsets and one-based coordinates against original CRLF source.
         [TestMethod]
         public void Parse_SourceLocations_ReferToOriginalSource()
         {
@@ -124,7 +122,7 @@ namespace RDocs.Tests.Core
             Assert.AreEqual("**bold**", input.Substring(bold.Span.Start, bold.Span.Length));
         }
 
-        /// <summary>Checks unmatched delimiters remain literal and unclosed fences consume to end.</summary>
+        /// Checks unmatched delimiters remain literal and unclosed fences consume to end.
         [TestMethod]
         public void Parse_IncompleteConstructs_RecoversWithoutDiscardingSource()
         {
@@ -137,7 +135,7 @@ namespace RDocs.Tests.Core
             Assert.AreEqual("still code\n", code.Value);
         }
 
-        /// <summary>Checks Markdown-looking characters inside code are not interpreted.</summary>
+        /// Checks Markdown-looking characters inside code are not interpreted.
         [TestMethod]
         public void Parse_CodeContent_DoesNotParseExtensions()
         {
@@ -149,7 +147,7 @@ namespace RDocs.Tests.Core
             Assert.AreEqual(0, Find(document, MarkdownKind.Strikethrough).Length);
         }
 
-        /// <summary>Checks that nested container syntax keeps source coordinates and strips quote prefixes.</summary>
+        /// Checks that nested container syntax keeps source coordinates and strips quote prefixes.
         [TestMethod]
         public void Parse_QuotedFenceAndParagraph_PreservesContent()
         {
@@ -162,7 +160,7 @@ namespace RDocs.Tests.Core
             Assert.AreEqual(3, code.Span.Column);
         }
 
-        /// <summary>Checks a malformed table separator and unclosed markup stay ordinary text.</summary>
+        /// Checks a malformed table separator and unclosed markup stay ordinary text.
         [TestMethod]
         public void Parse_MalformedSyntax_RemainsText()
         {
@@ -172,7 +170,7 @@ namespace RDocs.Tests.Core
             StringAssert.Contains(string.Concat(Find(document, MarkdownKind.Text).Select(node => node.Value)), "[bad](unfinished");
         }
 
-        /// <summary>Checks delimiter runs and quoted code use literal source content.</summary>
+        /// Checks delimiter runs and quoted code use literal source content.
         [TestMethod]
         public void Parse_CodeRunsAndTildeFence_MatchDelimiters()
         {
@@ -181,7 +179,7 @@ namespace RDocs.Tests.Core
             Assert.AreEqual("x\n```\ny\n", Find(document, MarkdownKind.FencedCode).Single().Value);
         }
 
-        /// <summary>Checks excessively deep containers recover as literal content.</summary>
+        /// Checks excessively deep containers recover as literal content.
         [TestMethod]
         public void Parse_DeepQuotes_StopsRecursingAndKeepsRemainingText()
         {
@@ -190,7 +188,7 @@ namespace RDocs.Tests.Core
             StringAssert.Contains(Find(document, MarkdownKind.Text).Single().Value!, "text");
         }
 
-        /// <summary>Checks independent reusable state and argument validation.</summary>
+        /// Checks independent reusable state and argument validation.
         [TestMethod]
         public void Parse_ReusedParser_ProducesIndependentDocuments()
         {
@@ -202,7 +200,7 @@ namespace RDocs.Tests.Core
             Assert.ThrowsExactly<ArgumentNullException>(() => parser.Parse(null!));
         }
 
-        /// <summary>Checks simultaneous calls have independent parse state.</summary>
+        /// Checks simultaneous calls have independent parse state.
         [TestMethod]
         public async Task Parse_ConcurrentCalls_ProduceIndependentTrees()
         {
@@ -217,7 +215,7 @@ namespace RDocs.Tests.Core
             }
         }
 
-        /// <summary>Checks concurrent parses retain independent source offsets and line endings.</summary>
+        /// Checks concurrent parses retain independent source offsets and line endings.
         [TestMethod]
         public async Task Parse_ConcurrentDifferentSources_PreservesSourceLocations()
         {
