@@ -328,6 +328,142 @@ public sealed class RDocDocumentTests
     }
 
     /// <summary>
+    /// Verifies cycles are reported at the import that closes the active path.
+    /// </summary>
+    [TestMethod]
+    [DataRow("self.rdoc", "self.rdoc", "self.rdoc")]
+    [DataRow("indirect-root.rdoc", "indirect-child.rdoc", "indirect-root.rdoc")]
+    [DataRow("normalized.rdoc", "normalized.rdoc", "normalized.rdoc")]
+    public void Constructor_ImportCycle_ReportsClosingImport(string root, string source, string target)
+    {
+        WithImportFixtures(directory =>
+        {
+            var exception = Assert.ThrowsExactly<DocumentParseException>(
+                () => new RDocDocument(Path.Combine(directory, root)));
+
+            Assert.AreEqual(Path.Combine(directory, source), exception.Location?.SourceName);
+            Assert.AreEqual(2, exception.Location?.Line);
+            Assert.IsTrue(exception.Location?.Column > 0);
+            StringAssert.Contains(exception.Message, "Circular %IMPORT");
+            StringAssert.Contains(exception.Message, Path.Combine(directory, target));
+        });
+    }
+
+    /// <summary>
+    /// Verifies supplied root text is validated rather than rereading the root file.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_ImportCycle_UsesSuppliedRootText()
+    {
+        WithImportFixtures(directory =>
+        {
+            var path = Path.Combine(directory, "diamond.rdoc");
+            var exception = Assert.ThrowsExactly<DocumentParseException>(
+                () => new RDocDocument(path, "%IMPORT:\n  - diamond.rdoc\n---\n"));
+
+            Assert.AreEqual(path, exception.Location?.SourceName);
+            Assert.AreEqual(2, exception.Location?.Line);
+            StringAssert.Contains(exception.Message, path);
+        });
+    }
+
+    /// <summary>
+    /// Verifies import path comparison follows the platform's case conventions.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_ImportPaths_UsePlatformCaseComparison()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            var root = Path.Combine(directory, "root.rdoc");
+            if (OperatingSystem.IsWindows())
+            {
+                var exception = Assert.ThrowsExactly<DocumentParseException>(
+                    () => new RDocDocument(root, "%IMPORT:\n  - ROOT.rdoc\n---\n"));
+                Assert.AreEqual(root, exception.Location?.SourceName);
+                StringAssert.Contains(exception.Message, "Circular %IMPORT");
+            }
+            else
+            {
+                File.WriteAllText(Path.Combine(directory, "ROOT.rdoc"), "value: distinct\n---\n");
+                var document = new RDocDocument(root, "%IMPORT:\n  - ROOT.rdoc\n---\n");
+                Assert.AreEqual("distinct", document.Data["value"]);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Verifies shared and repeated imports retain ordered merge precedence.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_SharedAndRepeatedImports_PreservePrecedence()
+    {
+        WithImportFixtures(directory =>
+        {
+            var document = new RDocDocument(Path.Combine(directory, "diamond.rdoc"));
+
+            Assert.AreEqual("left", document.Data["value"]);
+            Assert.AreEqual("distinct", document.Data["Name"]);
+            Assert.AreEqual("yes", document.Data["local"]);
+            Assert.AreEqual("left", new RDocRenderer(document, new System.Collections.ObjectModel.ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>())).Render().Trim());
+        });
+    }
+
+    /// <summary>
+    /// Verifies an included document runs its own import validation.
+    /// </summary>
+    [TestMethod]
+    public void Render_IncludeWithImportCycle_ReportsIncludedSource()
+    {
+        WithImportFixtures(directory =>
+        {
+            var renderer = new RDocRenderer(new RDocDocument(Path.Combine(directory, "include-root.rdoc")), new System.Collections.ObjectModel.ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
+            var exception = Assert.ThrowsExactly<DocumentParseException>(() => renderer.Render());
+
+            Assert.AreEqual(Path.Combine(directory, "self.rdoc"), exception.Location?.SourceName);
+            Assert.AreEqual(2, exception.Location?.Line);
+            StringAssert.Contains(exception.Message, "Circular %IMPORT");
+        });
+    }
+
+    /// <summary>
+    /// Verifies long cyclic chains are checked without recursive validation calls.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_DeepImportCycle_ReportsClosingImport()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            const int count = 1500;
+            for (var index = 0; index < count; index++)
+            {
+                var next = (index + 1) % count;
+                File.WriteAllText(Path.Combine(directory, $"{index}.rdoc"), $"%IMPORT:\n  - {next}.rdoc\n---\n");
+            }
+
+            var exception = Assert.ThrowsExactly<DocumentParseException>(
+                () => new RDocDocument(Path.Combine(directory, "0.rdoc")));
+
+            Assert.AreEqual(Path.Combine(directory, $"{count - 1}.rdoc"), exception.Location?.SourceName);
+            StringAssert.Contains(exception.Message, Path.Combine(directory, "0.rdoc"));
+        });
+    }
+
+    /// <summary>
+    /// Copies import fixtures to an isolated directory for a test.
+    /// </summary>
+    private static void WithImportFixtures(Action<string> action)
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            var fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Imports");
+            foreach (var file in Directory.GetFiles(fixtures))
+                File.Copy(file, Path.Combine(directory, Path.GetFileName(file)));
+            action(directory);
+        });
+    }
+
+    /// <summary>
     /// Runs a test action with an isolated temporary directory and removes it afterward.
     /// </summary>
     private static void WithTemporaryDirectory(Action<string> action)

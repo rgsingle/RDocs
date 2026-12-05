@@ -1,0 +1,3 @@
+%IMPORT:
+  - indirect-root.rdoc
+---

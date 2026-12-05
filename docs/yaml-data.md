@@ -97,8 +97,10 @@ all imported values, and renderer overrides take final precedence. Merging is sh
 whole values, including mappings and nulls, are replaced. Only imported YAML data is
 loaded; imported templates are neither parsed nor rendered. Other root directives are
 retained as data and must also follow all imports. Missing files, invalid data, absolute
-paths, and late imports produce source-located errors. Circular imports are not detected;
-users must prevent them, since recursive loading can exhaust the process stack.
+paths, late imports, and circular imports produce source-located errors. Each document's
+import graph is checked before normal loading; repeated imports and shared dependencies
+are allowed when they do not form a cycle. The validation traversal is iterative, but
+normal data loading remains recursive and very deep import chains can exhaust the stack.
 
 `%IMPORT` only merges YAML data; it does not render the imported document's
 template. To render another document as part of the output, use the template

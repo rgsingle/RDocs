@@ -1,0 +1,4 @@
+%IMPORT:
+  - shared.rdoc
+value: left
+---
