@@ -1,0 +1,5 @@
+sourceDirectory: content
+outputDirectory: output
+documents:
+  - input: workshop.rdoc
+    output: workshop.md

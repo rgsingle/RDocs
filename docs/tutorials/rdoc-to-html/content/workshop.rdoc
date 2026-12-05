@@ -1,0 +1,14 @@
+title: "Workshop plan"
+participants: 6
+sessions: 3
+---
+# {{ title }}
+
+We have **{{ participants }} participants** attending {{ sessions }} sessions.
+
+Total participant places: {{ participants * sessions }}.
+
+## Checklist
+
+- Bring a notebook.
+- Arrive ten minutes early.

@@ -40,6 +40,9 @@ selection, project paths, overwrite behavior, and safety limitations.
 
 ## Project Structure
 
+For a step-by-step walkthrough with real output screenshots, follow
+[one RDoc, then a project, then HTML](docs/tutorials/rdoc-to-html/README.md).
+
 ```
 assets: Project images
 docs: Documentation and runnable examples
