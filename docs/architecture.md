@@ -60,8 +60,8 @@ cells carry their alignment in `Info`, and the first table row is the header.
 one-based line and column, measured in UTF-16 code units in the original
 source. Container spans can include original quote or list prefixes. Each
 parse has independent state and the parser can be reused concurrently.
-There is no Markdown parsing package, HTML generation, or integration into
-document rendering or the CLI.
+There is no Markdown parsing package or integration into document rendering
+or the CLI.
 
 This is a **subset, not CommonMark or full Markdown Guide compliance**:
 
@@ -102,3 +102,63 @@ parsing. Unsupported markup remains text. Unmatched delimiters remain text;
 malformed table separators do not start a table. Quotes, lists, and inline
 constructs stop nesting after 64 levels and treat the remaining content as
 literal text. Nodes retain source syntax rather than rendering it.
+
+## Markdown HTML Fragments
+
+`RDocs.Core.Rendering.HTML.MarkdownHtmlRenderer.Render(document, templateDirectory)`
+renders a parsed `MarkdownDocument` into a standalone HTML **fragment**, not a
+page. The optional directory is read independently for each call; a reused
+renderer does not retain overrides. Default component files live in
+`src/RDocs.Core/Rendering/HTML/Templates` and are embedded as assembly resources;
+deployment needs no adjacent template files. Their exact contents are rendered,
+including any whitespace. Missing embedded resources are reported explicitly.
+For example:
+
+```csharp
+var document = new MarkdownParser().Parse("# Hello\n\nA **fragment**.");
+string html = new MarkdownHtmlRenderer().Render(document);
+```
+
+An override is a UTF-8 `<component>.html` file directly in the directory.
+Names and placeholders are case-sensitive; unknown `.html` component names,
+unknown placeholders, unclosed placeholders, and stray `}}` are errors that
+identify the file. Other files are ignored. Missing components use defaults.
+Placeholders use the exact form `{{name}}`, and substitution is single-pass.
+Each component may use only the following placeholders (and may omit any):
+
+| Component file name | Placeholders | Default element |
+|---|---|---|
+| `paragraph`, `blockquote`, `unordered-list`, `list-item`, `definition-list`, `definition-term`, `definition-description`, `bold`, `italic`, `strikethrough`, `highlight`, `subscript`, `superscript`, `table-row` | `children` | `p`, `blockquote`, `ul`, `li`, `dl`, `dt`, `dd`, `strong`, `em`, `del`, `mark`, `sub`, `sup`, `tr` respectively |
+| `heading` | `level`, `idAttribute`, `children` | `h1` through `h6` |
+| `ordered-list` | `start`, `children` | `ol` |
+| `task-item` | `checkedAttribute`, `children` | `li` with disabled checkbox |
+| `thematic-break` | none | `hr` |
+| `fenced-code` | `languageAttribute`, `text` | `pre` containing `code` |
+| `table` | `head`, `body` | `table` with `thead` and `tbody` |
+| `table-header-cell`, `table-cell` | `alignmentAttribute`, `children` | `th`, `td` |
+| `footnote-definition` | `label`, `children` | `div` with label |
+| `text`, `inline-code`, `emoji` | `text` | literal text, `code`, literal shortcode |
+| `link` | `destinationAttribute`, `children` | `a` |
+| `image` | `destinationAttribute`, `alt` | `img` |
+| `footnote-reference` | `label` | `sup` with literal reference |
+
+`children`, `head`, and `body` are rendered HTML; `text`, `label`, and `alt`
+are HTML-escaped source data. `level` and `start` are decimal numbers. The
+`*Attribute` placeholders are complete, escaped attributes including their
+leading space, or empty when absent. Place scalar placeholders in text or
+quoted attribute contexts, and complete attributes in an element's opening tag.
+Overrides are **trusted developer HTML**, not sanitized; a malicious override
+can introduce executable markup or misuse placeholder contexts.
+
+Default rendering escapes source text, code and attributes, including raw HTML.
+Destinations with whitespace, control characters, or backslashes are rejected;
+relative and protocol-relative URLs are accepted, as are HTTP and HTTPS URLs,
+and `mailto:` links (not images). Other explicit schemes are rejected and the
+corresponding `href` or `src` is omitted. This policy does not validate remote
+content. Image alternative text is flattened from inline nodes. The first table
+row is the header and cell alignment uses `align`; body cell counts are not
+normalized. Explicit heading IDs are retained without generating slugs; fence
+info becomes a `language-` class without interpreting a language registry.
+Footnote references and definitions remain labeled but unlinked, with no lookup,
+duplicate checking, numbering, or global resolution. Emoji shortcodes remain
+literal. No link titles or metadata absent from the parser are inferred.
