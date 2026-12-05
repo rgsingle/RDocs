@@ -99,7 +99,6 @@ public sealed class RDocDocument
     {
         var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         var active = new HashSet<string>(comparer);
-        var completed = new HashSet<string>(comparer);
         var stack = new Stack<(string Path, List<(string Path, SourceLocation Location)> Imports, int Index)>();
         var rootPath = Path.GetFullPath(filePath);
         var rootImports = ParseData(Split(rawText, filePath).Yaml, filePath).Imports;
@@ -112,7 +111,6 @@ public sealed class RDocDocument
             if (frame.Index == frame.Imports.Count)
             {
                 active.Remove(frame.Path);
-                completed.Add(frame.Path);
                 continue;
             }
 
@@ -121,8 +119,6 @@ public sealed class RDocDocument
             var path = ResolveImport(frame.Path, import.Path, import.Location);
             if (active.Contains(path))
                 throw new DocumentParseException($"Circular %IMPORT reference to '{path}'.", import.Location);
-            if (completed.Contains(path))
-                continue;
 
             var content = ReadImport(path, import.Location);
             var imports = ParseData(Split(content, path).Yaml, path).Imports;
