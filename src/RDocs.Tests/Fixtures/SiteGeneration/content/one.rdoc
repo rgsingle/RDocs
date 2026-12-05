@@ -1,0 +1,7 @@
+name: "Ada & Co"
+---
+# {{ name }}
+
+{% INCLUDE "child.rdoc" %}
+
+[bad](javascript:alert)

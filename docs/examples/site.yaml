@@ -1,0 +1,8 @@
+pages:
+  - source: index.rdoc
+    destination: index.html
+  - source: about.rdoc
+    destination: about/index.html
+assets:
+  source: static
+  destination: assets

@@ -1,8 +1,8 @@
 # Site configuration
 
 `RDocs.Core.SiteGenerator.SiteConfigurationLoader` loads a site manifest and
-validates its inputs. This is a configuration API only: the CLI does not yet
-provide a site command, render a site, or copy its assets.
+validates its inputs. `SiteGenerator` uses this configuration to generate a site,
+and the CLI exposes the same pipeline as `generate`.
 
 The loader requires four paths: a manifest file, document source directory,
 flat template directory, and output directory. Relative arguments are
@@ -28,13 +28,13 @@ template directory; when omitted, it selects `page.html`.
 
 The optional `assets` mapping declares exactly one source folder and one
 destination folder. Its `source` is relative to the document source directory;
-its `destination` is relative to the output directory. The loader does not
-copy assets, and whether a future copier traverses subdirectories is not yet
-specified.
+its `destination` is relative to the output directory. Generation copies files
+and directories recursively, preserving file bytes.
 
 ```csharp
 var site = SiteConfigurationLoader.Load(
     "site.yaml", "content", "templates", "output");
+new SiteGenerator(site).Generate();
 ```
 
 The loader returns absolute paths, an ordered read-only list of pages, and an
@@ -42,6 +42,25 @@ optional asset folder. It validates page-template filenames but does not read
 or require template files; it does not create the output directory. The
 manifest uses the existing [YAML subset](yaml-data.md), but site manifests do
 not support YAML directives. Unknown keys and invalid declarations are errors.
+
+From the repository root, build and run the checked-in example with:
+
+```console
+dotnet run --project src\RDocs -- generate docs\examples\site.yaml docs\examples\site-content src\RDocs\bin\Debug\net10.0\templates docs\examples\site-output
+```
+
+The output contains two HTML pages and `assets/notice.txt`. The four paths
+are always supplied explicitly and resolve relative to the working directory.
+Each page is evaluated as an RDoc (including its data and includes) before
+Markdown-to-HTML rendering; a failed evaluation is never used as raw Markdown.
+HTML content is escaped and URLs follow the renderer's default safety policy.
+Templates are trusted HTML.
+
+Generation replaces existing files at declared page and asset destinations
+without deleting unrelated files. It checks paths and collisions before writing,
+then publishes each file individually. A later error can leave earlier outputs
+in place; rerunning replaces those destinations again. Remove stale outputs
+manually if declarations have been removed.
 
 ## Flat templates
 
@@ -74,7 +93,9 @@ overlap the document source, template, or asset source trees. Page destinations
 must not overlap one another or the asset destination directory. Comparisons
 use the operating system's path casing rules.
 
-These are lexical path checks; they do not resolve symbolic links or junctions
-and do not prevent filesystem races. A future site builder must handle those
-before traversing inputs or writing output, and must check actual asset and
-page output collisions.
+The loader's checks are lexical. Generation additionally rejects symbolic links
+and junctions in configured paths, asset entries, and output path components,
+and checks output conflicts before writing. This deliberately conservative policy
+also rejects linked ancestors of the supplied roots. It does not guard against
+concurrent filesystem changes between checking and use; generate only in a
+trusted workspace that other processes cannot modify during the run.

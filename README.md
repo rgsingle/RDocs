@@ -31,6 +31,16 @@ To render the same example as a batch build, run
 `RDocs.exe build docs/examples/build-project.yaml`; outputs go to
 `docs/examples/output/`.
 
+Generate the example HTML site from the repository root with:
+
+```console
+dotnet run --project src\RDocs -- generate docs\examples\site.yaml docs\examples\site-content src\RDocs\bin\Debug\net10.0\templates docs\examples\site-output
+```
+
+The template path above is the application build's shipped template folder.
+See the [site configuration guide](docs/site-configuration.md) for site
+paths, overwrite behavior, and safety limitations.
+
 ## Project Structure
 
 ```
@@ -43,9 +53,8 @@ src/
   RDocs.Tests: MSTest unit test project
 ```
 
-This checkout does not include a `templates/` directory or a standalone HTML
-site generator. The application build includes the example HTML templates from
+This checkout does not include a root `templates/` directory. The application
+build includes the example HTML templates from
 `src/RDocs.Core/Rendering/HTML/Templates` in its output `templates/` folder;
-see the [site configuration guide](docs/site-configuration.md) for the library
-API. See the [CLI guide](docs/cli.md) for invocation forms,
+see the [CLI guide](docs/cli.md) for invocation forms,
 output behavior, diagnostics, and exit codes.

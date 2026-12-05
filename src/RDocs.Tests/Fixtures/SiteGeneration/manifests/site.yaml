@@ -1,0 +1,9 @@
+pages:
+  - source: one.rdoc
+    destination: guide/index.html
+  - source: two.rdoc
+    destination: about.html
+    template: alternate.html
+assets:
+  source: static
+  destination: assets

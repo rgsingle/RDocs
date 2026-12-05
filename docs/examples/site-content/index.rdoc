@@ -1,0 +1,7 @@
+title: "Example Site"
+---
+# {{ title }}
+
+Welcome to the example site.
+
+[About](about/index.html)
