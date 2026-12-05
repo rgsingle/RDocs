@@ -216,5 +216,26 @@ namespace RDocs.Tests.Core
                 Assert.AreEqual(":joy:", Find(results[i], MarkdownKind.Emoji).Single().Value);
             }
         }
+
+        /// <summary>Checks concurrent parses retain independent source offsets and line endings.</summary>
+        [TestMethod]
+        public async Task Parse_ConcurrentDifferentSources_PreservesSourceLocations()
+        {
+            var parser = new MarkdownParser();
+            var inputs = Enumerable.Range(1, 24)
+                .Select(index => new string('x', index) + (index % 2 == 0 ? "\r\n\r\n" : "\n\n") + "# Heading " + index)
+                .ToArray();
+            var documents = await Task.WhenAll(inputs.Select(input => Task.Run(() => parser.Parse(input))));
+
+            for (int i = 0; i < inputs.Length; i++)
+            {
+                var heading = Find(documents[i], MarkdownKind.Heading).Single();
+                Assert.AreEqual(inputs[i], documents[i].Source);
+                Assert.AreEqual(inputs[i].IndexOf('#'), heading.Span.Start);
+                Assert.AreEqual(3, heading.Span.Line);
+                Assert.AreEqual(1, heading.Span.Column);
+                Assert.AreEqual("Heading " + (i + 1), heading.Children.Single().Value);
+            }
+        }
     }
 }
