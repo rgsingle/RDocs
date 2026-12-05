@@ -1,0 +1,16 @@
+sourceDirectory: content
+templateDirectory: templates
+outputDirectory: output
+data:
+  edition: fixture
+documents:
+  - input: one.rdoc
+    output: guide/index.html
+  - input: two.rdoc
+    output: about.html
+    template: alternate.html
+  - input: raw.rdoc
+    output: reference.txt
+assets:
+  source: static
+  destination: assets

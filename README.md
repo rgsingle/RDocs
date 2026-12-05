@@ -22,24 +22,21 @@ Render it to a Markdown file:
 RDocs.exe render example.rdoc --output example.md
 ```
 
-The CLI writes the template result as raw UTF-8 (without a byte-order mark); it
-does not convert Markdown to HTML or escape generated Markdown/HTML. See the
-[complete example](docs/examples/quick-start.rdoc), including its companion
+The CLI writes Markdown output as raw UTF-8 (without a byte-order mark). For
+HTML output, it parses the rendered Markdown and uses the HTML templates. See
+the [complete example](docs/examples/quick-start.rdoc), including its companion
 files, for YAML imports, control flow, and `INCLUDE`. Run that example from the
 repository root with `RDocs.exe render docs/examples/quick-start.rdoc --output quick-start.md`.
-To render the same example as a batch build, run
-`RDocs.exe build docs/examples/build-project.yaml`; outputs go to
-`docs/examples/output/`.
-
-Generate the example HTML site from the repository root with:
+The checked-in [mixed-output project](docs/examples/project.yaml) combines
+Markdown, HTML, and copied assets in one build. From the repository root, run:
 
 ```console
-dotnet run --project src\RDocs -- generate docs\examples\site.yaml docs\examples\site-content src\RDocs\bin\Debug\net10.0\templates docs\examples\site-output
+dotnet run --project src\RDocs -- build docs\examples\project.yaml
 ```
 
-The template path above is the application build's shipped template folder.
-See the [site configuration guide](docs/site-configuration.md) for site
-paths, overwrite behavior, and safety limitations.
+The project writes to `docs/examples/output/`. See the [CLI guide](docs/cli.md)
+and [project configuration guide](docs/project-configuration.md) for output
+selection, project paths, overwrite behavior, and safety limitations.
 
 ## Project Structure
 
@@ -48,7 +45,7 @@ assets: Project images
 docs: Documentation and runnable examples
 src/
   RDocs: Console CLI application
-  RDocs.Core: Library containing flat template parsing
+  RDocs.Core: Library containing document and HTML rendering
   RDocs.Dynamic: Library containing dynamic expression parser
   RDocs.Tests: MSTest unit test project
 ```

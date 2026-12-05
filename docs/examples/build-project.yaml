@@ -1,6 +1,0 @@
-outputDirectory: output
-data:
-  title: "Batch Project Notes"
-documents:
-  - input: quick-start.rdoc
-    output: quick-start.md

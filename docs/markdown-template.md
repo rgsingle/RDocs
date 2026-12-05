@@ -2,7 +2,7 @@
 
 The Markdown-formatted template section of an `.rdoc` file supports multiple non-standard template syntax. Along with basic and extended Markdown syntax described [here](https://www.markdownguide.org/cheat-sheet/), the templates support the following:
 
-The library renderer emits literal text and expression results, omits comments, and executes conditionals, loops, and INCLUDE statements. The CLI render command loads an `.rdoc` file and writes the rendered output without replacing an existing destination.
+The library renderer emits literal text and expression results, omits comments, and executes conditionals, loops, and INCLUDE statements. The CLI render command loads an `.rdoc` file and never replaces an existing destination. For a `.html` output, the rendered result is parsed as Markdown and rendered with HTML templates; other extensions receive the raw rendered result.
 
 - `{{ ... }}` for Expressions to print to the template output
 - `{% ... %}` for Statements

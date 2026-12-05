@@ -52,6 +52,35 @@ public sealed class CommandLineParserTests
     }
 
     /// <summary>
+    /// Requires a template directory only for HTML output and preserves the supplied path.
+    /// </summary>
+    [TestMethod]
+    [DataRow("output.html")]
+    [DataRow("output.HTML")]
+    public void Parse_HtmlRender_RequiresTemplates(string output)
+    {
+        var missing = _parser.Parse(["render", "input.rdoc", output]);
+        Assert.IsFalse(missing.IsSuccess);
+        StringAssert.Contains(missing.Error!, "--templates");
+
+        var supplied = _parser.Parse(["render", "input.rdoc", output, "--templates", "templates"]);
+        Assert.IsTrue(supplied.IsSuccess);
+        Assert.AreEqual("templates", supplied.Command!.TemplateDirectory);
+    }
+
+    /// <summary>
+    /// Leaves non-HTML extensions as raw render outputs without requiring templates.
+    /// </summary>
+    [TestMethod]
+    [DataRow("output.htm")]
+    [DataRow("output")]
+    [DataRow("output.md")]
+    public void Parse_RawRender_DoesNotRequireTemplates(string output)
+    {
+        Assert.IsTrue(_parser.Parse(["render", "input.rdoc", output]).IsSuccess);
+    }
+
+    /// <summary>
     /// Verifies that output can be supplied through long, short, or inline options.
     /// </summary>
     [TestMethod]
@@ -127,6 +156,12 @@ public sealed class CommandLineParserTests
     [DataRow(
         new[] { "help", "unknown" },
         "Unknown command 'unknown'.")]
+    [DataRow(
+        new[] { "generate", "project.yaml", "source", "templates", "output" },
+        "Unknown command 'generate'.")]
+    [DataRow(
+        new[] { "help", "generate" },
+        "Unknown command 'generate'.")]
     [DataRow(
         new[] { "render", "--unknown" },
         "Unknown option '--unknown'.")]

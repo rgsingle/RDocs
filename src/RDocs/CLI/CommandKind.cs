@@ -18,11 +18,6 @@ namespace RDocs.CLI
         /// <summary>
         /// Renders the documents declared by a project file.
         /// </summary>
-        Build,
-
-        /// <summary>
-        /// Generates a static HTML site.
-        /// </summary>
-        Generate
+        Build
     }
 }
