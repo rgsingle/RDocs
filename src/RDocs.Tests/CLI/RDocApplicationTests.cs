@@ -124,6 +124,29 @@ public sealed class RDocApplicationTests
         }
     }
 
+    /// <summary>Uses an empty asset prefix when rendering a standalone HTML document.</summary>
+    [TestMethod]
+    public void Run_StandaloneHtml_UsesBesidePageStylesheet()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "input.rdoc");
+            string output = Path.Combine(directory, "result.html");
+            File.Copy(Path.Combine(directory, "content", "two.rdoc"), input);
+            var console = new MemoryConsole();
+            Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run(
+                ["render", input, output, "--templates", Path.Combine(AppContext.BaseDirectory, "templates")]),
+                console.Error.ToString());
+            StringAssert.Contains(File.ReadAllText(output), "href=\"rdocs.css\"");
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "rdocs.css")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     /// <summary>
     /// Reports a missing HTML template as a processing failure without publishing output.
     /// </summary>

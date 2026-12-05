@@ -48,10 +48,14 @@ that relative layout or update `templateDirectory` to the canonical files.
 The project file uses the same YAML subset as [document data](yaml-data.md);
 unknown keys, directives, and invalid declarations are errors.
 
-The supplied `page.html` links `rdocs.css` relative to the generated HTML file.
-Build does not copy it automatically: copy the stylesheet from the template
-directory beside each generated page, including pages in nested directories, or
-deploy it separately. Custom page shells may omit or replace the link.
+The supplied `page.html` links `{{assetBasePath}}rdocs.css`. When `assets` is
+declared, the prefix is the URL-encoded relative path from each HTML page to the
+asset destination, ending in `/`. For example, an `assets` destination gives
+`assets/rdocs.css` for a root page and `../assets/rdocs.css` for a page one
+directory deeper. Stage `rdocs.css` in the declared asset source to copy it;
+build does not add it implicitly. Without an `assets` declaration, the prefix
+is empty and the stylesheet must be placed beside each generated page. Custom
+page shells may use or omit `{{assetBasePath}}`.
 
 ## Migration
 

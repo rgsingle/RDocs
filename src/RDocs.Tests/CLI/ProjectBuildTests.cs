@@ -280,6 +280,79 @@ namespace RDocs.Tests.CLI
                 File.ReadAllBytes(Path.Combine(exampleRoot, "output", "assets", "notice.txt")));
         }
 
+        /// <summary>Builds fixture pages through the public CLI and resolves encoded stylesheet URLs.</summary>
+        [TestMethod]
+        public void Build_AssetPaths_UseEncodedRelativeUrlsAndCopyStylesheet()
+        {
+            string root = Path.Combine(_root, "asset-paths");
+            CopyDirectory(Path.Combine(AppContext.BaseDirectory, "Fixtures", "AssetPaths"), root);
+            CopyDirectory(Path.Combine(AppContext.BaseDirectory, "templates"), Path.Combine(root, "templates"));
+            string cliAssembly = typeof(RDocs.CLI.RDocApplication).Assembly.Location;
+            var start = new ProcessStartInfo("dotnet")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                WorkingDirectory = root
+            };
+            start.ArgumentList.Add(cliAssembly);
+            start.ArgumentList.Add("build");
+            start.ArgumentList.Add(Path.Combine(root, "project.yaml"));
+            using var process = Process.Start(start)!;
+            string stdout = process.StandardOutput.ReadToEnd();
+            string stderr = process.StandardError.ReadToEnd();
+            process.WaitForExit();
+            Assert.AreEqual(0, process.ExitCode, stdout + stderr);
+
+            string output = Path.Combine(root, "output");
+            string css = Path.Combine(output, "bundle #100%", "café", "rdocs.css");
+            CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(root, "content", "static", "rdocs.css")),
+                File.ReadAllBytes(css));
+            foreach (var (relativePage, href) in new[]
+            {
+                ("index.html", "bundle%20%23100%25/caf%C3%A9/rdocs.css"),
+                ("guide/index.html", "../bundle%20%23100%25/caf%C3%A9/rdocs.css"),
+                ("deep/reference/index.html", "../../bundle%20%23100%25/caf%C3%A9/rdocs.css")
+            })
+            {
+                string page = Path.Combine(output, relativePage.Replace('/', Path.DirectorySeparatorChar));
+                StringAssert.Contains(File.ReadAllText(page), $"href=\"{href}\"");
+                var resolved = new Uri(new Uri(new Uri(page).AbsoluteUri), href);
+                Assert.AreEqual(Path.GetFullPath(css), Path.GetFullPath(resolved.LocalPath));
+                CollectionAssert.AreEqual(File.ReadAllBytes(css), File.ReadAllBytes(resolved.LocalPath));
+            }
+            string legacy = File.ReadAllText(Path.Combine(output, "legacy.html"));
+            StringAssert.Contains(legacy, "<main><h1>Asset paths</h1>");
+            Assert.IsFalse(legacy.Contains("assetBasePath", StringComparison.Ordinal));
+            Assert.AreEqual("# Asset paths\n\nThe stylesheet is copied by the project.",
+                File.ReadAllText(Path.Combine(output, "raw.md")).Replace("\r\n", "\n").Trim());
+        }
+
+        /// <summary>Uses the beside-page fallback when the fixture declares no asset directory.</summary>
+        [TestMethod]
+        public void Build_WithoutAssets_UsesEmptyAssetPrefix()
+        {
+            string root = Path.Combine(_root, "asset-paths");
+            CopyDirectory(Path.Combine(AppContext.BaseDirectory, "Fixtures", "AssetPaths"), root);
+            CopyDirectory(Path.Combine(AppContext.BaseDirectory, "templates"), Path.Combine(root, "templates"));
+            new RDocProjectBuilder(RDocProject.Load(Path.Combine(root, "without-assets.yaml"))).Build();
+            foreach (string page in new[] { Path.Combine("nested", "index.html"), "custom.html" })
+                StringAssert.Contains(File.ReadAllText(Path.Combine(root, "no-assets-output", page)), "href=\"rdocs.css\"");
+            Assert.IsFalse(File.Exists(Path.Combine(root, "no-assets-output", "rdocs.css")));
+        }
+
+        /// <summary>Handles equal directories and encodes directory segments without encoding traversal.</summary>
+        [TestMethod]
+        public void GetAssetBasePath_EqualAndEscapedDirectories_ProducesRelativeUrl()
+        {
+            string root = Path.Combine(_root, "url roots");
+            Assert.AreEqual("", RDocProjectBuilder.GetAssetBasePath(root, root));
+            Assert.AreEqual("../bundle%20%23100%25/caf%C3%A9/",
+                RDocProjectBuilder.GetAssetBasePath(Path.Combine(root, "guide"),
+                    Path.Combine(root, "bundle #100%", "café")));
+        }
+
         /// <summary>Selects HTML only for the .html extension regardless of casing.</summary>
         [TestMethod]
         public void Build_OutputExtensions_SelectHtmlOrRaw()

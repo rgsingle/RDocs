@@ -56,6 +56,17 @@ namespace RDocs.Tests.Core
             finally { Directory.Delete(directory, true); }
         }
 
+        /// <summary>Escapes the optional asset prefix without reinterpreting substituted content.</summary>
+        [TestMethod]
+        public void Render_AssetBasePath_IsEscapedAndSubstitutedOnce()
+        {
+            var document = new MarkdownParser().Parse("# Example");
+            string html = new MarkdownRenderer(document, _templates, assetBasePath: "a&\"<{{title}}/").Render();
+            StringAssert.Contains(html, "href=\"a&amp;&quot;&lt;{{title}}/rdocs.css\"");
+            Assert.ThrowsExactly<ArgumentNullException>(() =>
+                new MarkdownRenderer(document, _templates, assetBasePath: null!));
+        }
+
         /// <summary>Checks absent and malformed selected page templates fail at render time.</summary>
         [TestMethod]
         public void Render_InvalidPageTemplate_ReportsFile()

@@ -1,0 +1,19 @@
+sourceDirectory: content
+templateDirectory: templates
+outputDirectory: output
+documents:
+  - input: sample.rdoc
+    output: index.html
+  - input: sample.rdoc
+    output: guide/index.html
+  - input: sample.rdoc
+    output: deep/reference/index.html
+    template: custom.html
+  - input: sample.rdoc
+    output: legacy.html
+    template: legacy.html
+  - input: sample.rdoc
+    output: raw.md
+assets:
+  source: static
+  destination: "bundle #100%/café"

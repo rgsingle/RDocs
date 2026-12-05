@@ -16,8 +16,9 @@ namespace RDocs.Core.Rendering
         /// <param name="overrides">Shallow, case-sensitive data overrides.</param>
         /// <param name="templateDirectory">Directory containing HTML templates, required for HTML.</param>
         /// <param name="template">Optional HTML page template filename.</param>
+        /// <param name="assetBasePath">Relative URL prefix for assets in HTML page templates.</param>
         /// <returns>The rendered output.</returns>
-        public static string Render(string inputPath, string outputPath, IReadOnlyDictionary<string, object?> overrides, string? templateDirectory = null, string? template = null)
+        public static string Render(string inputPath, string outputPath, IReadOnlyDictionary<string, object?> overrides, string? templateDirectory = null, string? template = null, string assetBasePath = "")
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(inputPath);
             ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
@@ -28,7 +29,7 @@ namespace RDocs.Core.Rendering
                 return result;
 
             ArgumentException.ThrowIfNullOrWhiteSpace(templateDirectory);
-            return new MarkdownRenderer(new MarkdownParser().Parse(result), templateDirectory, pageTemplateFilename: template ?? "page.html").Render();
+            return new MarkdownRenderer(new MarkdownParser().Parse(result), templateDirectory, pageTemplateFilename: template ?? "page.html", assetBasePath: assetBasePath).Render();
         }
     }
 }
