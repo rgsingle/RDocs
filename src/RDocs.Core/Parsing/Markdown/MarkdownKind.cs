@@ -1,63 +1,61 @@
 namespace RDocs.Core.Parsing.Markdown
 {
-    /// <summary>
     /// Identifies a supported Markdown block or inline syntax node.
-    /// </summary>
     public enum MarkdownKind
     {
-        /// <summary>A block of consecutive prose lines.</summary>
+        /// A block of consecutive prose lines.
         Paragraph,
-        /// <summary>An ATX heading introduced by one to six # characters.</summary>
+        /// An ATX heading introduced by one to six # characters.
         Heading,
-        /// <summary>A block of lines introduced by &gt;.</summary>
+        /// A block of lines introduced by >.
         BlockQuote,
-        /// <summary>A list introduced by numbered markers followed by . or ).</summary>
+        /// A list introduced by numbered markers followed by . or ).
         OrderedList,
-        /// <summary>A list introduced by -, +, or * markers.</summary>
+        /// A list introduced by -, +, or * markers.
         UnorderedList,
-        /// <summary>An item within an ordered or unordered list.</summary>
+        /// An item within an ordered or unordered list.
         ListItem,
-        /// <summary>A thematic break made from at least three *, -, or _ characters.</summary>
+        /// A thematic break made from at least three *, -, or _ characters.
         ThematicBreak,
-        /// <summary>A code block delimited by backtick or tilde fences.</summary>
+        /// A code block delimited by backtick or tilde fences.
         FencedCode,
-        /// <summary>A table with a header and pipe-separated columns.</summary>
+        /// A table with a header and pipe-separated columns.
         Table,
-        /// <summary>A header or body row within a table.</summary>
+        /// A header or body row within a table.
         TableRow,
-        /// <summary>A cell within a table row.</summary>
+        /// A cell within a table row.
         TableCell,
-        /// <summary>A footnote definition introduced by [^label]:.</summary>
+        /// A footnote definition introduced by [^label]:.
         FootnoteDefinition,
-        /// <summary>A term followed by one or more definition descriptions.</summary>
+        /// A term followed by one or more definition descriptions.
         DefinitionList,
-        /// <summary>The term in a definition list.</summary>
+        /// The term in a definition list.
         DefinitionTerm,
-        /// <summary>A definition introduced by a colon and whitespace.</summary>
+        /// A definition introduced by a colon and whitespace.
         DefinitionDescription,
-        /// <summary>Literal text within an inline or block construct.</summary>
+        /// Literal text within an inline or block construct.
         Text,
-        /// <summary>Strong emphasis delimited by ** or __.</summary>
+        /// Strong emphasis delimited by ** or __.
         Bold,
-        /// <summary>Emphasis delimited by * or _.</summary>
+        /// Emphasis delimited by * or _.
         Italic,
-        /// <summary>Inline code delimited by matching backtick runs.</summary>
+        /// Inline code delimited by matching backtick runs.
         InlineCode,
-        /// <summary>An inline link in [text](target) form.</summary>
+        /// An inline link in [text](target) form.
         Link,
-        /// <summary>An inline image in ![alt](target) form.</summary>
+        /// An inline image in ![alt](target) form.
         Image,
-        /// <summary>A footnote reference in [^label] form.</summary>
+        /// A footnote reference in [^label] form.
         FootnoteReference,
-        /// <summary>Strikethrough text delimited by ~~.</summary>
+        /// Strikethrough text delimited by ~~.
         Strikethrough,
-        /// <summary>Highlighted text delimited by ==.</summary>
+        /// Highlighted text delimited by ==.
         Highlight,
-        /// <summary>Subscript text delimited by ~.</summary>
+        /// Subscript text delimited by ~.
         Subscript,
-        /// <summary>Superscript text delimited by ^.</summary>
+        /// Superscript text delimited by ^.
         Superscript,
-        /// <summary>An emoji shortcode in :name: form.</summary>
+        /// An emoji shortcode in :name: form.
         Emoji
     }
 }
