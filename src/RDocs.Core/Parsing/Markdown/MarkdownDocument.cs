@@ -8,6 +8,11 @@ namespace RDocs.Core.Parsing.Markdown
     /// </summary>
     public sealed class MarkdownDocument
     {
+        /// <summary>Gets the original Markdown text.</summary>
+        public string Source { get; }
+        /// <summary>Gets the parsed top-level blocks.</summary>
+        public IReadOnlyList<MarkdownNode> Blocks { get; }
+
         /// <summary>
         /// Initializes a document with a source snapshot and its parsed blocks.
         /// </summary>
@@ -16,10 +21,5 @@ namespace RDocs.Core.Parsing.Markdown
             Source = source;
             Blocks = new ReadOnlyCollection<MarkdownNode>(new List<MarkdownNode>(blocks));
         }
-
-        /// <summary>Gets the original Markdown text.</summary>
-        public string Source { get; }
-        /// <summary>Gets the parsed top-level blocks.</summary>
-        public IReadOnlyList<MarkdownNode> Blocks { get; }
     }
 }

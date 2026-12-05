@@ -9,21 +9,6 @@ namespace RDocs.Core.Parsing.Markdown
     /// </summary>
     public sealed class MarkdownNode
     {
-        /// <summary>
-        /// Creates a node with immutable children and optional syntax-specific metadata.
-        /// </summary>
-        internal MarkdownNode(MarkdownKind kind, MarkdownSpan span, IEnumerable<MarkdownNode>? children = null, string? value = null, string? info = null, int level = 0, bool? isChecked = null)
-        {
-            Kind = kind;
-            Span = span;
-            Children = new ReadOnlyCollection<MarkdownNode>(
-                new List<MarkdownNode>(children ?? Array.Empty<MarkdownNode>()));
-            Value = value;
-            Info = info;
-            Level = level;
-            IsChecked = isChecked;
-        }
-
         /// <summary>Gets the syntax category.</summary>
         public MarkdownKind Kind { get; }
         /// <summary>Gets the node's source-relative span and one-based location.</summary>
@@ -38,5 +23,20 @@ namespace RDocs.Core.Parsing.Markdown
         public int Level { get; }
         /// <summary>Gets a task-list item's checked state, or null for a normal item.</summary>
         public bool? IsChecked { get; }
+
+        /// <summary>
+        /// Creates a node with immutable children and optional syntax-specific metadata.
+        /// </summary>
+        internal MarkdownNode(MarkdownKind kind, MarkdownSpan span, IEnumerable<MarkdownNode>? children = null, string? value = null, string? info = null, int level = 0, bool? isChecked = null)
+        {
+            Kind = kind;
+            Span = span;
+            Children = new ReadOnlyCollection<MarkdownNode>(
+                new List<MarkdownNode>(children ?? Array.Empty<MarkdownNode>()));
+            Value = value;
+            Info = info;
+            Level = level;
+            IsChecked = isChecked;
+        }
     }
 }

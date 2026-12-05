@@ -12,24 +12,52 @@ namespace RDocs.Core.Parsing.Markdown
     /// </summary>
     public sealed class MarkdownParser
     {
+        private readonly string _source;
+        private readonly List<int> _lineStarts = new() { 0 };
+        private static readonly Regex _heading = new(@"^ {0,3}(#{1,6})[ \t]+(.*)$", RegexOptions.CultureInvariant);
+        private static readonly Regex _headingId = new(@"[ \t]+\{#([A-Za-z0-9_-]+)\}[ \t]*$", RegexOptions.CultureInvariant);
+        private static readonly Regex _fence = new(@"^ {0,3}(`{3,}|~{3,})(.*)$", RegexOptions.CultureInvariant);
+        private static readonly Regex _rule = new(@"^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$", RegexOptions.CultureInvariant);
+        private static readonly Regex _quote = new(@"^ {0,3}> ?(.*)$", RegexOptions.CultureInvariant);
+        private static readonly Regex _listMarker = new(@"^( {0,3})(?:([-+*])|([0-9]{1,9})[.)])[ \t]+(.*)$", RegexOptions.CultureInvariant);
+        private static readonly Regex _footnote = new(@"^ {0,3}\[\^([A-Za-z0-9_-]+)\]:[ \t]*(.*)$", RegexOptions.CultureInvariant);
+        private static readonly Regex _definition = new(@"^ {0,3}:[ \t]+(.*)$", RegexOptions.CultureInvariant);
+        private static readonly Regex _tableSeparator = new(@"^:?-{3,}:?$", RegexOptions.CultureInvariant);
+        private static readonly (string Token, MarkdownKind Kind)[] _delimiters = {
+            ("**", MarkdownKind.Bold), ("__", MarkdownKind.Bold), ("~~", MarkdownKind.Strikethrough),
+            ("==", MarkdownKind.Highlight), ("*", MarkdownKind.Italic), ("_", MarkdownKind.Italic),
+            ("~", MarkdownKind.Subscript), ("^", MarkdownKind.Superscript)
+        };
         private const int MaxDepth = 64;
-        private readonly string source;
-        private readonly List<int> lineStarts = new() { 0 };
-        private static readonly Regex Heading = new(@"^ {0,3}(#{1,6})[ \t]+(.*)$", RegexOptions.CultureInvariant);
-        private static readonly Regex HeadingId = new(@"[ \t]+\{#([A-Za-z0-9_-]+)\}[ \t]*$", RegexOptions.CultureInvariant);
-        private static readonly Regex Fence = new(@"^ {0,3}(`{3,}|~{3,})(.*)$", RegexOptions.CultureInvariant);
-        private static readonly Regex Rule = new(@"^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$", RegexOptions.CultureInvariant);
-        private static readonly Regex Quote = new(@"^ {0,3}> ?(.*)$", RegexOptions.CultureInvariant);
-        private static readonly Regex ListMarker = new(@"^( {0,3})(?:([-+*])|([0-9]{1,9})[.)])[ \t]+(.*)$", RegexOptions.CultureInvariant);
-        private static readonly Regex Footnote = new(@"^ {0,3}\[\^([A-Za-z0-9_-]+)\]:[ \t]*(.*)$", RegexOptions.CultureInvariant);
-        private static readonly Regex Definition = new(@"^ {0,3}:[ \t]+(.*)$", RegexOptions.CultureInvariant);
-        private static readonly Regex TableSeparator = new(@"^:?-{3,}:?$", RegexOptions.CultureInvariant);
+
+        /// Gets the source lines used by the block parser.
+        private List<MarkdownLine> Lines { get; }
 
         /// <summary>
         /// Creates a reusable Markdown parser.
         /// </summary>
         public MarkdownParser() : this(string.Empty)
         {
+        }
+
+        /// <summary>
+        /// Creates per-call state while retaining original line offsets and endings.
+        /// </summary>
+        private MarkdownParser(string source)
+        {
+            _source = source;
+            Lines = new List<MarkdownLine>();
+            int start = 0;
+            for (int i = 0; i < source.Length; i++)
+            {
+                if (source[i] != '\n' && source[i] != '\r') continue;
+                int end = i;
+                if (source[i] == '\r' && i + 1 < source.Length && source[i + 1] == '\n') i++;
+                Lines.Add(new MarkdownLine(start, end));
+                start = i + 1;
+                _lineStarts.Add(start);
+            }
+            if (start < source.Length) Lines.Add(new MarkdownLine(start, source.Length));
         }
 
         /// <summary>
@@ -43,29 +71,6 @@ namespace RDocs.Core.Parsing.Markdown
         }
 
         /// <summary>
-        /// Creates per-call state while retaining original line offsets and endings.
-        /// </summary>
-        private MarkdownParser(string source)
-        {
-            this.source = source;
-            Lines = new List<MarkdownLine>();
-            int start = 0;
-            for (int i = 0; i < source.Length; i++)
-            {
-                if (source[i] != '\n' && source[i] != '\r') continue;
-                int end = i;
-                if (source[i] == '\r' && i + 1 < source.Length && source[i + 1] == '\n') i++;
-                Lines.Add(new MarkdownLine(start, end));
-                start = i + 1;
-                lineStarts.Add(start);
-            }
-            if (start < source.Length) Lines.Add(new MarkdownLine(start, source.Length));
-        }
-
-        /// Gets the source lines used by the block parser.
-        private List<MarkdownLine> Lines { get; }
-
-        /// <summary>
         /// Parses consecutive blocks, recursively parsing quoted and list content.
         /// </summary>
         private List<MarkdownNode> ParseBlocks(List<MarkdownLine> lines, int depth)
@@ -77,7 +82,7 @@ namespace RDocs.Core.Parsing.Markdown
                 MarkdownLine line = lines[i];
                 string text = Text(line);
                 if (string.IsNullOrWhiteSpace(text)) { i++; continue; }
-                Match match = Fence.Match(text);
+                Match match = _fence.Match(text);
                 if (match.Success)
                 {
                     string marker = match.Groups[1].Value;
@@ -88,21 +93,21 @@ namespace RDocs.Core.Parsing.Markdown
                     {
                         MarkdownLine codeLine = lines[i++];
                         content.Append(Text(codeLine));
-                        if (codeLine.End < source.Length && source[codeLine.End] == '\r')
+                        if (codeLine.End < _source.Length && _source[codeLine.End] == '\r')
                             content.Append('\r');
-                        int newline = codeLine.End + (codeLine.End < source.Length && source[codeLine.End] == '\r' ? 1 : 0);
-                        if (newline < source.Length && source[newline] == '\n') content.Append('\n');
+                        int newline = codeLine.End + (codeLine.End < _source.Length && _source[codeLine.End] == '\r' ? 1 : 0);
+                        if (newline < _source.Length && _source[newline] == '\n') content.Append('\n');
                     }
                     int end = i < lines.Count ? lines[i++].End : lines[^1].End;
                     result.Add(Node(MarkdownKind.FencedCode, line.Start, end,
                         value: content.ToString(), info: info));
                     continue;
                 }
-                match = Heading.Match(text);
+                match = _heading.Match(text);
                 if (match.Success)
                 {
                     Group content = match.Groups[2];
-                    Match id = HeadingId.Match(content.Value);
+                    Match id = _headingId.Match(content.Value);
                     int contentEnd = content.Index + (id.Success ? id.Index : content.Length);
                     result.Add(Node(MarkdownKind.Heading, line.Start, line.End,
                         ParseInline(line.Start + content.Index, line.Start + contentEnd, 0),
@@ -110,13 +115,13 @@ namespace RDocs.Core.Parsing.Markdown
                     i++;
                     continue;
                 }
-                if (Rule.IsMatch(text))
+                if (_rule.IsMatch(text))
                 {
                     result.Add(Node(MarkdownKind.ThematicBreak, line.Start, line.End));
                     i++;
                     continue;
                 }
-                match = Footnote.Match(text);
+                match = _footnote.Match(text);
                 if (match.Success)
                 {
                     Group body = match.Groups[2];
@@ -125,11 +130,11 @@ namespace RDocs.Core.Parsing.Markdown
                     i++;
                     continue;
                 }
-                if (depth < MaxDepth && Quote.IsMatch(text))
+                if (depth < MaxDepth && _quote.IsMatch(text))
                 {
                     int start = i;
                     var inner = new List<MarkdownLine>();
-                    while (i < lines.Count && (match = Quote.Match(Text(lines[i]))).Success)
+                    while (i < lines.Count && (match = _quote.Match(Text(lines[i]))).Success)
                     {
                         inner.Add(new MarkdownLine(lines[i].Start + match.Groups[1].Index, lines[i].End));
                         i++;
@@ -138,7 +143,7 @@ namespace RDocs.Core.Parsing.Markdown
                         ParseBlocks(inner, depth + 1)));
                     continue;
                 }
-                if (depth < MaxDepth && ListMarker.IsMatch(text))
+                if (depth < MaxDepth && _listMarker.IsMatch(text))
                 {
                     result.Add(ParseList(lines, ref i, depth));
                     continue;
@@ -155,14 +160,14 @@ namespace RDocs.Core.Parsing.Markdown
                     result.Add(Node(MarkdownKind.Table, lines[start].Start, lines[i - 1].End, rows));
                     continue;
                 }
-                if (i + 1 < lines.Count && Definition.IsMatch(Text(lines[i + 1])))
+                if (i + 1 < lines.Count && _definition.IsMatch(Text(lines[i + 1])))
                 {
                     int start = i;
                     var items = new List<MarkdownNode> {
                         Node(MarkdownKind.DefinitionTerm, line.Start, line.End, ParseInline(line.Start, line.End, 0))
                     };
                     i++;
-                    while (i < lines.Count && (match = Definition.Match(Text(lines[i]))).Success)
+                    while (i < lines.Count && (match = _definition.Match(Text(lines[i]))).Success)
                     {
                         MarkdownLine current = lines[i++];
                         items.Add(Node(MarkdownKind.DefinitionDescription, current.Start, current.End,
@@ -181,10 +186,10 @@ namespace RDocs.Core.Parsing.Markdown
                     if (j + 1 < i)
                     {
                         int newlineEnd = lines[j].End;
-                        if (newlineEnd < source.Length && source[newlineEnd] == '\r') newlineEnd++;
-                        if (newlineEnd < source.Length && source[newlineEnd] == '\n') newlineEnd++;
+                        if (newlineEnd < _source.Length && _source[newlineEnd] == '\r') newlineEnd++;
+                        if (newlineEnd < _source.Length && _source[newlineEnd] == '\n') newlineEnd++;
                         inline.Add(Node(MarkdownKind.Text, lines[j].End, newlineEnd,
-                            value: source.Substring(lines[j].End, newlineEnd - lines[j].End)));
+                            value: _source.Substring(lines[j].End, newlineEnd - lines[j].End)));
                     }
                 }
                 result.Add(Node(MarkdownKind.Paragraph, lines[paragraphStart].Start, lines[i - 1].End, inline));
@@ -198,13 +203,13 @@ namespace RDocs.Core.Parsing.Markdown
         private MarkdownNode ParseList(List<MarkdownLine> lines, ref int i, int depth)
         {
             int start = i;
-            Match first = ListMarker.Match(Text(lines[i]));
+            Match first = _listMarker.Match(Text(lines[i]));
             bool ordered = first.Groups[3].Success;
             int level = ordered ? int.Parse(first.Groups[3].Value, CultureInfo.InvariantCulture) : 0;
             var items = new List<MarkdownNode>();
             while (i < lines.Count)
             {
-                Match marker = ListMarker.Match(Text(lines[i]));
+                Match marker = _listMarker.Match(Text(lines[i]));
                 if (!marker.Success || marker.Groups[3].Success != ordered) break;
                 int itemStart = i;
                 int prefix = marker.Groups[4].Index;
@@ -247,36 +252,36 @@ namespace RDocs.Core.Parsing.Markdown
             {
                 int finish = -1;
                 MarkdownNode? node = null;
-                if (source[i] == '\\' && i + 1 < end && IsAsciiPunctuation(source[i + 1]))
+                if (_source[i] == '\\' && i + 1 < end && IsAsciiPunctuation(_source[i + 1]))
                 {
                     finish = i + 2;
-                    node = Node(MarkdownKind.Text, i, finish, value: source.Substring(i + 1, 1));
+                    node = Node(MarkdownKind.Text, i, finish, value: _source.Substring(i + 1, 1));
                 }
-                else if (source[i] == '`')
+                else if (_source[i] == '`')
                 {
                     int run = RunLength(i, end, '`');
                     int close = FindRun(i + run, end, '`', run);
                     if (close >= 0)
                     {
                         finish = close + run;
-                        node = Node(MarkdownKind.InlineCode, i, finish, value: source.Substring(i + run, close - i - run));
+                        node = Node(MarkdownKind.InlineCode, i, finish, value: _source.Substring(i + run, close - i - run));
                     }
                 }
-                else if (source[i] == '[' || (source[i] == '!' && i + 1 < end && source[i + 1] == '['))
+                else if (_source[i] == '[' || (_source[i] == '!' && i + 1 < end && _source[i + 1] == '['))
                 {
-                    bool image = source[i] == '!';
+                    bool image = _source[i] == '!';
                     int open = i + (image ? 1 : 0);
                     int close = FindUnescaped(']', open + 1, end);
-                    if (!image && open + 2 < end && source[open + 1] == '^' && close > open + 2)
+                    if (!image && open + 2 < end && _source[open + 1] == '^' && close > open + 2)
                     {
-                        string label = source.Substring(open + 2, close - open - 2);
+                        string label = _source.Substring(open + 2, close - open - 2);
                         if (Regex.IsMatch(label, @"^[A-Za-z0-9_-]+$"))
                         {
                             finish = close + 1;
                             node = Node(MarkdownKind.FootnoteReference, i, finish, value: label);
                         }
                     }
-                    else if (close >= 0 && close + 1 < end && source[close + 1] == '(')
+                    else if (close >= 0 && close + 1 < end && _source[close + 1] == '(')
                     {
                         int targetEnd = FindUnescaped(')', close + 2, end);
                         if (targetEnd >= 0)
@@ -284,26 +289,26 @@ namespace RDocs.Core.Parsing.Markdown
                             finish = targetEnd + 1;
                             node = Node(image ? MarkdownKind.Image : MarkdownKind.Link, i, finish,
                                 ParseInline(open + 1, close, depth + 1),
-                                value: source.Substring(close + 2, targetEnd - close - 2));
+                                value: _source.Substring(close + 2, targetEnd - close - 2));
                         }
                     }
                 }
-                else if (source[i] == ':')
+                else if (_source[i] == ':')
                 {
                     int close = i + 1;
-                    while (close < end && IsShortcodeCharacter(source[close])) close++;
-                    if (close > i + 1 && close < end && source[close] == ':')
+                    while (close < end && IsShortcodeCharacter(_source[close])) close++;
+                    if (close > i + 1 && close < end && _source[close] == ':')
                     {
                         finish = close + 1;
-                        node = Node(MarkdownKind.Emoji, i, finish, value: source.Substring(i, finish - i));
+                        node = Node(MarkdownKind.Emoji, i, finish, value: _source.Substring(i, finish - i));
                     }
                 }
                 if (node == null)
                 {
-                    foreach (var delimiter in Delimiters)
+                    foreach (var delimiter in _delimiters)
                     {
                         string token = delimiter.Token;
-                        if (i + token.Length > end || !source.AsSpan(i, token.Length).SequenceEqual(token.AsSpan())) continue;
+                        if (i + token.Length > end || !_source.AsSpan(i, token.Length).SequenceEqual(token.AsSpan())) continue;
                         int close = FindDelimiter(token, i + token.Length, end);
                         if (close <= i + token.Length) continue;
                         finish = close + token.Length;
@@ -312,20 +317,14 @@ namespace RDocs.Core.Parsing.Markdown
                     }
                 }
                 if (node == null) { i++; continue; }
-                if (literalStart < i) result.Add(Node(MarkdownKind.Text, literalStart, i, value: source.Substring(literalStart, i - literalStart)));
+                if (literalStart < i) result.Add(Node(MarkdownKind.Text, literalStart, i, value: _source.Substring(literalStart, i - literalStart)));
                 result.Add(node);
                 i = finish;
                 literalStart = i;
             }
-            if (literalStart < end) result.Add(Node(MarkdownKind.Text, literalStart, end, value: source.Substring(literalStart, end - literalStart)));
+            if (literalStart < end) result.Add(Node(MarkdownKind.Text, literalStart, end, value: _source.Substring(literalStart, end - literalStart)));
             return result;
         }
-
-        private static readonly (string Token, MarkdownKind Kind)[] Delimiters = {
-            ("**", MarkdownKind.Bold), ("__", MarkdownKind.Bold), ("~~", MarkdownKind.Strikethrough),
-            ("==", MarkdownKind.Highlight), ("*", MarkdownKind.Italic), ("_", MarkdownKind.Italic),
-            ("~", MarkdownKind.Subscript), ("^", MarkdownKind.Superscript)
-        };
 
         /// <summary>
         /// Recognizes the ASCII punctuation characters eligible for backslash escaping.
@@ -348,10 +347,10 @@ namespace RDocs.Core.Parsing.Markdown
         {
             for (int i = start; i + token.Length <= end; i++)
             {
-                if (source[i] == '\\') { i++; continue; }
-                if (!source.AsSpan(i, token.Length).SequenceEqual(token.AsSpan())) continue;
+                if (_source[i] == '\\') { i++; continue; }
+                if (!_source.AsSpan(i, token.Length).SequenceEqual(token.AsSpan())) continue;
                 if (token.Length == 2 && (token[0] == '*' || token[0] == '_') &&
-                    i + 2 < end && source[i + 2] == token[0]) return i + 1;
+                    i + 2 < end && _source[i + 2] == token[0]) return i + 1;
                 return i;
             }
             return -1;
@@ -364,8 +363,8 @@ namespace RDocs.Core.Parsing.Markdown
         {
             for (int i = start; i < end; i++)
             {
-                if (source[i] == '\\') { i++; continue; }
-                if (source[i] == target) return i;
+                if (_source[i] == '\\') { i++; continue; }
+                if (_source[i] == target) return i;
             }
             return -1;
         }
@@ -377,7 +376,7 @@ namespace RDocs.Core.Parsing.Markdown
         {
             for (int i = start; i < end;)
             {
-                if (source[i] != character) { i++; continue; }
+                if (_source[i] != character) { i++; continue; }
                 int run = RunLength(i, end, character);
                 if (run == length) return i;
                 i += run;
@@ -391,7 +390,7 @@ namespace RDocs.Core.Parsing.Markdown
         private int RunLength(int start, int end, char character)
         {
             int i = start;
-            while (i < end && source[i] == character) i++;
+            while (i < end && _source[i] == character) i++;
             return i - start;
         }
 
@@ -410,9 +409,9 @@ namespace RDocs.Core.Parsing.Markdown
         private bool StartsBlock(List<MarkdownLine> lines, int i, int depth)
         {
             string text = Text(lines[i]);
-            return Heading.IsMatch(text) || Fence.IsMatch(text) || Rule.IsMatch(text) ||
-                Footnote.IsMatch(text) || (depth < MaxDepth && (Quote.IsMatch(text) || ListMarker.IsMatch(text))) ||
-                (i + 1 < lines.Count && (Definition.IsMatch(Text(lines[i + 1])) ||
+            return _heading.IsMatch(text) || _fence.IsMatch(text) || _rule.IsMatch(text) ||
+                _footnote.IsMatch(text) || (depth < MaxDepth && (_quote.IsMatch(text) || _listMarker.IsMatch(text))) ||
+                (i + 1 < lines.Count && (_definition.IsMatch(Text(lines[i + 1])) ||
                     (TryTable(lines[i + 1], out var alignment) && SplitCells(lines[i]).Count == alignment.Count)));
         }
 
@@ -426,7 +425,7 @@ namespace RDocs.Core.Parsing.Markdown
             foreach (MarkdownLine cell in SplitCells(line))
             {
                 string value = Text(cell).Trim();
-                if (!TableSeparator.IsMatch(value)) return false;
+                if (!_tableSeparator.IsMatch(value)) return false;
                 alignments.Add(value.StartsWith(':') && value.EndsWith(':') ? "center" :
                     value.StartsWith(':') ? "left" : value.EndsWith(':') ? "right" : "none");
             }
@@ -441,18 +440,18 @@ namespace RDocs.Core.Parsing.Markdown
             var cells = new List<MarkdownLine>();
             int begin = line.Start;
             int end = line.End;
-            while (begin < end && char.IsWhiteSpace(source[begin])) begin++;
-            while (end > begin && char.IsWhiteSpace(source[end - 1])) end--;
-            if (begin < end && source[begin] == '|') begin++;
-            if (end > begin && source[end - 1] == '|' && (end < 2 || source[end - 2] != '\\')) end--;
+            while (begin < end && char.IsWhiteSpace(_source[begin])) begin++;
+            while (end > begin && char.IsWhiteSpace(_source[end - 1])) end--;
+            if (begin < end && _source[begin] == '|') begin++;
+            if (end > begin && _source[end - 1] == '|' && (end < 2 || _source[end - 2] != '\\')) end--;
             int cellStart = begin;
             for (int i = begin; i <= end; i++)
             {
-                if (i < end && source[i] == '\\' && i + 1 < end) { i++; continue; }
-                if (i < end && source[i] != '|') continue;
+                if (i < end && _source[i] == '\\' && i + 1 < end) { i++; continue; }
+                if (i < end && _source[i] != '|') continue;
                 int left = cellStart, right = i;
-                while (left < right && char.IsWhiteSpace(source[left])) left++;
-                while (right > left && char.IsWhiteSpace(source[right - 1])) right--;
+                while (left < right && char.IsWhiteSpace(_source[left])) left++;
+                while (right > left && char.IsWhiteSpace(_source[right - 1])) right--;
                 cells.Add(new MarkdownLine(left, right));
                 cellStart = i + 1;
             }
@@ -479,15 +478,15 @@ namespace RDocs.Core.Parsing.Markdown
         /// </summary>
         private MarkdownNode Node(MarkdownKind kind, int start, int end, IEnumerable<MarkdownNode>? children = null, string? value = null, string? info = null, int level = 0, bool? isChecked = null)
         {
-            int line = lineStarts.BinarySearch(start);
+            int line = _lineStarts.BinarySearch(start);
             if (line < 0) line = ~line - 1;
             return new MarkdownNode(kind, new MarkdownSpan(start, end - start, line + 1,
-                start - lineStarts[line] + 1), children, value, info, level, isChecked);
+                start - _lineStarts[line] + 1), children, value, info, level, isChecked);
         }
 
         /// <summary>
         /// Returns the original text within a line slice.
         /// </summary>
-        private string Text(MarkdownLine line) => source.Substring(line.Start, line.End - line.Start);
+        private string Text(MarkdownLine line) => _source.Substring(line.Start, line.End - line.Start);
     }
 }
