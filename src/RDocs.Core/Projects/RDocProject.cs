@@ -22,11 +22,13 @@ namespace RDocs.Core.Projects
         public IReadOnlyList<RDocProjectDocument> Documents { get; }
         /// <summary>Gets the shallow project-level data overrides.</summary>
         public IReadOnlyDictionary<string, object?> Data { get; }
+        /// <summary>Gets the immutable sidebar links declared in project data.</summary>
+        public IReadOnlyList<SidebarNavigationItem> SidebarNavigation { get; }
         /// <summary>Gets the optional asset declaration.</summary>
         public RDocProjectAssetFolder? Assets { get; }
 
         /// <summary>Creates a validated project snapshot.</summary>
-        internal RDocProject(string projectPath, string sourceDirectory, string? templateDirectory, string outputDirectory, IList<RDocProjectDocument> documents, IDictionary<string, object?> data, RDocProjectAssetFolder? assets)
+        internal RDocProject(string projectPath, string sourceDirectory, string? templateDirectory, string outputDirectory, IList<RDocProjectDocument> documents, IDictionary<string, object?> data, IList<SidebarNavigationItem> sidebarNavigation, RDocProjectAssetFolder? assets)
         {
             ProjectPath = projectPath;
             SourceDirectory = sourceDirectory;
@@ -34,6 +36,7 @@ namespace RDocs.Core.Projects
             OutputDirectory = outputDirectory;
             Documents = new ReadOnlyCollection<RDocProjectDocument>(new List<RDocProjectDocument>(documents));
             Data = new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>(data, System.StringComparer.Ordinal));
+            SidebarNavigation = new ReadOnlyCollection<SidebarNavigationItem>(new List<SidebarNavigationItem>(sidebarNavigation));
             Assets = assets;
         }
 
@@ -73,6 +76,7 @@ namespace RDocs.Core.Projects
                 foreach (var item in mapping)
                     data.Add(item.Key, item.Value);
             }
+            var sidebarNavigation = ReadSidebarNavigation(data);
             if (!root.TryGetValue("documents", out object? rawDocuments) || rawDocuments is not List<object?> entries || entries.Count == 0)
                 throw new InvalidDataException("project.documents must be a non-empty YAML sequence.");
             var documents = new List<RDocProjectDocument>();
@@ -123,7 +127,47 @@ namespace RDocs.Core.Projects
                         throw new InvalidDataException($"assets.destination conflicts with '{document.OutputPath}'.");
                 assets = new RDocProjectAssetFolder(assetSource, assetDestination);
             }
-            return new RDocProject(path, source, templates, output, documents, data, assets);
+            return new RDocProject(path, source, templates, output, documents, data, sidebarNavigation, assets);
+        }
+
+        /// <summary>Reads typed sidebar links without changing the project's generic data mapping.</summary>
+        private static IList<SidebarNavigationItem> ReadSidebarNavigation(IDictionary<string, object?> data)
+        {
+            const string location = "project.data.sidebarNavigation";
+            var items = new List<SidebarNavigationItem>();
+            if (!data.TryGetValue("sidebarNavigation", out object? rawNavigation) || rawNavigation is null)
+                return items;
+            if (rawNavigation is not List<object?> entries)
+                throw new InvalidDataException($"{location} must be a YAML sequence.");
+
+            for (int i = 0; i < entries.Count; i++)
+            {
+                string itemLocation = $"{location}[{i}]";
+                if (entries[i] is not IReadOnlyDictionary<string, object?> entry)
+                    throw new InvalidDataException($"{itemLocation} must be a YAML mapping.");
+                ValidateProperties(entry, new[] { "label", "url", "children" }, itemLocation);
+                var children = new List<SidebarNavigationItem>();
+                if (entry.TryGetValue("children", out object? rawChildren) && rawChildren is not null)
+                {
+                    if (rawChildren is not List<object?> childEntries)
+                        throw new InvalidDataException($"{itemLocation}.children must be a YAML sequence.");
+                    for (int childIndex = 0; childIndex < childEntries.Count; childIndex++)
+                    {
+                        string childLocation = $"{itemLocation}.children[{childIndex}]";
+                        if (childEntries[childIndex] is not IReadOnlyDictionary<string, object?> child)
+                            throw new InvalidDataException($"{childLocation} must be a YAML mapping.");
+                        ValidateProperties(child, new[] { "label", "url" }, childLocation);
+                        children.Add(new SidebarNavigationItem(
+                            RequiredString(child, "label", childLocation),
+                            RequiredString(child, "url", childLocation)));
+                    }
+                }
+                items.Add(new SidebarNavigationItem(
+                    RequiredString(entry, "label", itemLocation),
+                    RequiredString(entry, "url", itemLocation),
+                    children));
+            }
+            return items;
         }
 
         /// <summary>Rejects unknown keys.</summary>

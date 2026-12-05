@@ -1,0 +1,4 @@
+edition: local
+---
+# Nested page
+{{ edition }}|{% INCLUDE "child.rdoc" WITH edition AS mapped %}

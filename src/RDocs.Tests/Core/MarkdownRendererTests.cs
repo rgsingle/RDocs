@@ -1,4 +1,5 @@
 using RDocs.Core.Parsing.Markdown;
+using RDocs.Core.Projects;
 using RDocs.Core.Rendering.HTML;
 
 namespace RDocs.Tests.Core
@@ -65,6 +66,32 @@ namespace RDocs.Tests.Core
             StringAssert.Contains(html, "href=\"a&amp;&quot;&lt;{{title}}/rdocs.css\"");
             Assert.ThrowsExactly<ArgumentNullException>(() =>
                 new MarkdownRenderer(document, _templates, assetBasePath: null!));
+        }
+
+        /// <summary>Reloads selected sidebar components on each page render.</summary>
+        [TestMethod]
+        public void Render_SidebarComponents_ReflectFileChanges()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "rdocs-sidebar-page-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                CopyTemplates(directory, "page.html", "heading.html", "text.html", "sidebar-navigation.html", "sidebar-navigation-item.html");
+                var navigation = new[] { new SidebarNavigationItem("First", "/first.html") };
+                var renderer = new MarkdownRenderer(
+                    new MarkdownParser().Parse("# Page"),
+                    directory,
+                    title: null,
+                    pageTemplateFilename: "page.html",
+                    assetBasePath: "",
+                    sidebarNavigation: navigation);
+
+                StringAssert.Contains(renderer.Render(), "<li><a href=\"/first.html\">First</a></li>");
+                File.WriteAllText(Path.Combine(directory, "sidebar-navigation-item.html"), "<li><a{{hrefAttribute}}><strong>{{label}}</strong></a>{{children}}</li>");
+
+                StringAssert.Contains(renderer.Render(), "<li><a href=\"/first.html\"><strong>First</strong></a></li>");
+            }
+            finally { Directory.Delete(directory, true); }
         }
 
         /// <summary>Checks absent and malformed selected page templates fail at render time.</summary>

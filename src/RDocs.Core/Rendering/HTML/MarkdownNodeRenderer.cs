@@ -153,13 +153,13 @@ namespace RDocs.Core.Rendering.HTML
         }
 
         /// <summary>Encodes source data for HTML text and quoted attributes.</summary>
-        private static string Escape(string value) => WebUtility.HtmlEncode(value);
+        internal static string Escape(string value) => WebUtility.HtmlEncode(value);
 
         /// <summary>Produces a complete escaped attribute when its value is present.</summary>
         private static string Attribute(string name, string? value) => value == null ? "" : " " + name + "=\"" + Escape(value) + "\"";
 
-        /// <summary>Allows relative URLs and a small set of explicit destination schemes.</summary>
-        private static string DestinationAttribute(string name, string? destination, bool image)
+        /// <summary>Applies the shared URL safety policy and returns a complete escaped attribute.</summary>
+        internal static string DestinationAttribute(string name, string? destination, bool image)
         {
             if (destination == null) return "";
             foreach (char character in destination)

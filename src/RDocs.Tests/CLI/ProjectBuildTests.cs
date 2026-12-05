@@ -273,8 +273,12 @@ namespace RDocs.Tests.CLI
             process.WaitForExit();
 
             Assert.AreEqual(0, process.ExitCode, standardOutput + standardError);
-            StringAssert.Contains(File.ReadAllText(Path.Combine(exampleRoot, "output", "index.html")), "Example Site");
-            StringAssert.Contains(File.ReadAllText(Path.Combine(exampleRoot, "output", "about", "index.html")), "About");
+            string index = File.ReadAllText(Path.Combine(exampleRoot, "output", "index.html"));
+            string about = File.ReadAllText(Path.Combine(exampleRoot, "output", "about", "index.html"));
+            StringAssert.Contains(index, "Example Site");
+            StringAssert.Contains(index, "<nav class=\"rdocs-sidebar-navigation\" aria-label=\"Site navigation\">");
+            StringAssert.Contains(about, "About");
+            StringAssert.Contains(about, "href=\"/about/index.html\">About</a>");
             CollectionAssert.AreEqual(
                 File.ReadAllBytes(Path.Combine(exampleRoot, "site-content", "static", "notice.txt")),
                 File.ReadAllBytes(Path.Combine(exampleRoot, "output", "assets", "notice.txt")));

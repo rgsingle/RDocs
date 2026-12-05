@@ -58,7 +58,14 @@ namespace RDocs.Core.Projects
                 string assetBasePath = document.Template is not null && _project.Assets is not null
                     ? GetAssetBasePath(Path.GetDirectoryName(document.OutputPath)!, _project.Assets.DestinationDirectory)
                     : string.Empty;
-                string rendered = RDocOutputRenderer.Render(document.InputPath, document.OutputPath, _project.Data, _project.TemplateDirectory, document.Template, assetBasePath);
+                string rendered = RDocOutputRenderer.RenderProject(
+                    document.InputPath,
+                    document.OutputPath,
+                    _project.Data,
+                    _project.TemplateDirectory,
+                    document.Template,
+                    _project.SidebarNavigation,
+                    assetBasePath);
                 Publish(document.OutputPath, stream =>
                 {
                     using var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, true);

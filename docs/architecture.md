@@ -138,11 +138,41 @@ No heading IDs, footnotes, or emoji are resolved by the page renderer.
 The required template directory and optional `pageTemplateFilename` select a
 trusted UTF-8 page file, defaulting to `page.html`. The filename must be a
 single `.html` filename, not a path. Each `Render()` reads and validates the
-selected file. Required placeholders are `{{title}}`
-(escaped text) and `{{body}}` (rendered node HTML); optional
-`{{assetBasePath}}` is escaped scalar text. Placeholder
-syntax and single-pass substitution follow the component rules below. A custom
-shell is responsible for providing its own complete document structure.
+selected file. Its only placeholders are `{{title}}`
+(escaped text) and `{{body}}` (rendered node HTML), both required. The optional
+`{{assetBasePath}}` and `{{sidebarNavigation}}` placeholders are supported.
+Asset paths are escaped scalar text; sidebar navigation is empty for standalone
+rendering or when the project has no sidebar data or its value is null. The
+default shell includes both slots; custom shells remain compatible with only
+title/body and opt in by adding them.
+Placeholder syntax and single-pass substitution follow the component rules
+below. A custom shell is responsible for providing its own complete document
+structure.
+
+Project builds may define `data.sidebarNavigation` as a sequence of mappings
+with nonempty `label` and `url` strings and an optional `children` sequence.
+Top-level entries may have one child level; child mappings allow only `label`
+and `url`. `RDocProject.Load` validates and copies only those entries into an
+immutable page-render context; the original
+generic project data mapping remains unchanged and continues to be passed to
+RDoc evaluation with existing shallow override and include-scoping semantics.
+`MarkdownRenderer` renders that context only when the page shell uses the
+sidebar slot. `MarkdownNodeRenderer` still receives only the template directory
+and does not acquire project data.
+
+The menu uses the fixed UTF-8 files `sidebar-navigation.html` (required
+placeholder `{{items}}`) and `sidebar-navigation-item.html` (required
+placeholders `{{hrefAttribute}}`, `{{label}}`, and `{{children}}`). The wrapper
+uses semantic `<nav aria-label="Site navigation"><ul>...</ul></nav>` markup and
+items use native anchors in list items, with child lists nested one level.
+Labels are HTML-escaped as text;
+URLs are HTML-escaped as attributes and use the same destination-scheme and
+character safety policy as Markdown links. URLs are user-authored and emitted
+as supplied; nested page destinations do not trigger rewriting. These two
+components are loaded directly from the configured directory at render time
+only when a nonempty sidebar list and shell slot require them. There is no
+discovery, fallback, or caching; required missing or invalid templates report
+their paths, and unused files are ignored.
 
 Each required component is a UTF-8 `<component>.html` file directly in the
 directory. The renderer requests the fixed filenames below; filename matching

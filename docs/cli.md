@@ -55,6 +55,11 @@ templateDirectory: templates
 outputDirectory: output
 data:
   edition: "Example build"
+  sidebarNavigation:
+    - label: Home
+      url: /index.html
+    - label: Guide
+      url: /guide/index.html
 documents:
   - input: guide.rdoc
     output: guide.md
@@ -82,8 +87,14 @@ each listed document after its imported and local YAML data. Keys are
 case-sensitive, and matching values are replaced shallowly, including by null.
 Project data is scoped to each top-level document: included documents receive
 their own data and only values explicitly passed with `INCLUDE ... WITH`.
-Omit `data` to apply no overrides. The project uses the same YAML subset as
-[document data](yaml-data.md).
+`data.sidebarNavigation`, when nonempty, is an ordered list of explicit `label`
+and `url` values for the sidebar. It is rendered only for HTML outputs whose
+page shell includes `{{sidebarNavigation}}`; raw outputs and standalone
+`render` do not receive project sidebar data. URLs are emitted as authored,
+subject to the existing HTML link safety policy. Choose URLs that work from
+all output depths (for example root-relative URLs) and account for any hosting
+path prefix; no URL rewriting is performed. Omit `data` to apply no overrides.
+The project uses the same YAML subset as [document data](yaml-data.md).
 
 Build creates the output directory if needed and replaces files at declared
 document and asset destinations. It does not remove unrelated output files.

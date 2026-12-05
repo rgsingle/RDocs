@@ -3,6 +3,11 @@ templateDirectory: ../../src/RDocs.Core/Rendering/HTML/Templates
 outputDirectory: output
 data:
   subtitle: "Built with one project file."
+  sidebarNavigation:
+    - label: Home
+      url: /index.html
+    - label: About
+      url: /about/index.html
 documents:
   - input: index.rdoc
     output: index.md

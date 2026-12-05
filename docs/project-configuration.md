@@ -8,7 +8,11 @@ The project file declares `sourceDirectory` and `outputDirectory`. If any
 document output has a case-insensitive `.html` extension, it must also declare
 `templateDirectory`; otherwise, it is optional. Those directory paths are resolved
 relative to the project file. Optional `data` is a YAML mapping of values
-applied to each top-level document after its local and imported values.
+applied to each top-level document after its local and imported values. The
+reserved `data.sidebarNavigation` key may hold an ordered sequence of sidebar
+links, each with a `label` and `url`; links and labels are authored explicitly
+and are not inferred from document declarations. An omitted or null value
+produces no sidebar.
 
 Each document entry has an `input` relative to `sourceDirectory` and an `output`
 relative to `outputDirectory`. Inputs are `.rdoc` files. The output extension
@@ -25,6 +29,9 @@ templateDirectory: templates
 outputDirectory: output
 data:
   edition: "Example build"
+  sidebarNavigation:
+    - label: Getting started
+      url: /guide/index.html
 documents:
   - input: guide/start.rdoc
     output: guide/index.html
@@ -35,6 +42,16 @@ assets:
   source: static
   destination: assets
 ```
+
+The list order is the navigation order. The default `page.html` shell includes
+the optional `{{sidebarNavigation}}` slot; custom shells can add that slot where
+the sidebar should appear. URLs are emitted as authored (with HTML attribute
+escaping and the renderer's existing link safety policy). Use a URL that works
+from every page using this shared list: root-relative URLs work across nested
+outputs when hosted at the origin root, while a deployment under a path prefix
+must include that prefix. No output-path inference or per-page URL rewriting
+occurs. The project keeps the original `data` mapping for RDoc evaluation and
+passes a validated, immutable sidebar-only view to HTML page rendering.
 
 `template` must be a lowercase `.html` filename directly inside
 `templateDirectory`; when omitted, `page.html` is selected. Every required
@@ -67,7 +84,8 @@ and `outputDirectory`, rename `pages` to `documents`, and rename each page's
 Invoke `build project.yaml`; `generate` is no longer available.
 
 The checked-in [`project.yaml`](examples/project.yaml) demonstrates Markdown
-and HTML documents, project data, a selected page template, and copied assets.
+and HTML documents, project data including an authored sidebar list, a selected
+page template, and copied assets.
 From the repository root, build and run it with:
 
 ```console
@@ -93,9 +111,15 @@ All HTML templates are files directly in the supplied template directory.
 `page.html` is the default page shell. A page may name a different page
 template, such as `custom-page.html`. Each Markdown component requires its
 own fixed filename, such as `paragraph.html`; no embedded fallback is used.
-The renderers do not scan the directory. Unrelated or unused files are
-ignored, even if invalid. A selected page template must contain `{{title}}`
-and `{{body}}`. Template HTML is trusted, not sanitized.
+The fixed sidebar component files are `sidebar-navigation.html` and
+`sidebar-navigation-item.html`; they are required only when a nonempty
+`data.sidebarNavigation` is supplied and the selected shell contains
+`{{sidebarNavigation}}`. The default shell includes the optional slot; existing
+custom shells remain valid with only `{{title}}` and `{{body}}`, and opt in by
+adding the slot. Standalone `render` has no project data and does not render a
+sidebar. The renderers do not scan the directory. Unrelated or unused files
+are ignored, even if invalid. A selected page template must contain
+`{{title}}` and `{{body}}`. Template HTML is trusted, not sanitized.
 
 Page-template selections must be single filenames with lowercase `.html`
 extensions; paths and traversal are rejected. File lookup follows the

@@ -1,0 +1,32 @@
+sourceDirectory: content
+templateDirectory: templates
+outputDirectory: output
+data:
+  edition: project
+  sidebarNavigation:
+    - label: "API & <Reference>"
+      url: '/reference/api.html?filter=all&view="full"'
+    - label: Home
+      url: /index.html?from=sidebar
+    - label: Unsafe scheme
+      url: javascript:alert(1)
+    - label: Whitespace URL
+      url: /bad path.html
+    - label: Backslash URL
+      url: /bad\path.html
+documents:
+  - input: nested.rdoc
+    output: nested/start.html
+  - input: root.rdoc
+    output: index.html
+  - input: legacy.rdoc
+    output: legacy.html
+    template: legacy-shell.html
+  - input: sidebar.rdoc
+    output: custom.html
+    template: sidebar-shell.html
+  - input: raw.rdoc
+    output: notes.md
+assets:
+  source: static
+  destination: assets
