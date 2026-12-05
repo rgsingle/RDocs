@@ -97,7 +97,7 @@ public sealed class SimpleYamlDeserializer
             if (number == 1 && text.StartsWith('\uFEFF'))
                 text = text[1..];
 
-            lines.Add(new YamlLine(text, number, offset));
+            lines.Add(new YamlLine(text, number, offset, newline >= 0));
             if (newline < 0)
                 break;
 
@@ -321,6 +321,7 @@ public sealed class SimpleYamlDeserializer
         }
 
         var values = new List<string>();
+        var lineBreaks = new List<bool>();
         for (var index = _index; index < end; index++)
         {
             var line = _lines[index].Text;
@@ -328,49 +329,44 @@ public sealed class SimpleYamlDeserializer
                 values.Add(string.Empty);
             else
                 values.Add(line.Length >= blockIndent ? line[blockIndent..] : string.Empty);
+            lineBreaks.Add(_lines[index].HasLineBreak);
         }
 
         _index = end;
         var chomp = indicator[^1];
-        var text = folded ? Fold(values) : values.Count == 0 ? string.Empty : string.Join("\n", values) + "\n";
+        var text = BuildBlockScalar(values, lineBreaks, folded);
         if (chomp == '-')
             text = text.TrimEnd('\n');
-        else if (chomp == '+')
-            text += "\n";
+        else if (chomp != '+' && lineBreaks.Count > 0 && lineBreaks[^1])
+        {
+            text = text.TrimEnd('\n') + "\n";
+        }
 
         return new YamlNode(text, location);
     }
 
     /// <summary>
-    /// Folds block scalar lines into paragraphs separated by new lines.
+    /// Builds a literal or folded block scalar while retaining source line-break counts.
     /// </summary>
-    private static string Fold(IReadOnlyList<string> lines)
+    private static string BuildBlockScalar(
+        IReadOnlyList<string> lines,
+        IReadOnlyList<bool> lineBreaks,
+        bool folded)
     {
-        if (lines.Count == 0)
-            return string.Empty;
-
-        var paragraphs = new List<string>();
-        var current = new List<string>();
-        foreach (var line in lines)
+        var builder = new StringBuilder();
+        for (var index = 0; index < lines.Count; index++)
         {
-            if (line.Length == 0)
-            {
-                if (current.Count > 0)
-                {
-                    paragraphs.Add(string.Join(" ", current));
-                    current.Clear();
-                }
-            }
-            else
-            {
-                current.Add(line);
-            }
+            builder.Append(lines[index]);
+            if (!lineBreaks[index])
+                continue;
+
+            var adjacentTextLines = index + 1 < lines.Count &&
+                lines[index].Length > 0 &&
+                lines[index + 1].Length > 0;
+            builder.Append(folded && adjacentTextLines ? ' ' : '\n');
         }
 
-        if (current.Count > 0)
-            paragraphs.Add(string.Join(" ", current));
-
-        return paragraphs.Count == 0 ? string.Empty : string.Join("\n", paragraphs) + "\n";
+        return builder.ToString();
     }
 
     /// <summary>
@@ -489,30 +485,71 @@ public sealed class SimpleYamlDeserializer
             if (index >= text.Length)
                 throw new DocumentParseException("Unterminated escape in a double-quoted YAML string.", location);
 
-            builder.Append(text[index] switch
+            switch (text[index])
             {
-                '0' => '\0',
-                'a' => '\a',
-                'b' => '\b',
-                't' => '\t',
-                'n' => '\n',
-                'v' => '\v',
-                'f' => '\f',
-                'r' => '\r',
-                'e' => '\u001b',
-                ' ' => ' ',
-                '"' => '"',
-                '/' => '/',
-                '\\' => '\\',
-                'N' => '\u0085',
-                '_' => '\u00a0',
-                'L' => '\u2028',
-                'P' => '\u2029',
-                'x' => ParseHexEscape(text, ref index, 2, location),
-                'u' => ParseHexEscape(text, ref index, 4, location),
-                'U' => ParseHexEscape(text, ref index, 8, location),
-                _ => throw new DocumentParseException($"Unsupported YAML escape '\\{text[index]}'.", location)
-            });
+                case 'x':
+                    builder.Append(ParseHexEscape(text, ref index, 2, location));
+                    break;
+                case 'u':
+                    builder.Append(ParseHexEscape(text, ref index, 4, location));
+                    break;
+                case 'U':
+                    AppendUnicodeEscape(builder, text, ref index, location);
+                    break;
+                case '0':
+                    builder.Append('\0');
+                    break;
+                case 'a':
+                    builder.Append('\a');
+                    break;
+                case 'b':
+                    builder.Append('\b');
+                    break;
+                case 't':
+                    builder.Append('\t');
+                    break;
+                case 'n':
+                    builder.Append('\n');
+                    break;
+                case 'v':
+                    builder.Append('\v');
+                    break;
+                case 'f':
+                    builder.Append('\f');
+                    break;
+                case 'r':
+                    builder.Append('\r');
+                    break;
+                case 'e':
+                    builder.Append('\u001b');
+                    break;
+                case ' ':
+                    builder.Append(' ');
+                    break;
+                case '"':
+                    builder.Append('"');
+                    break;
+                case '/':
+                    builder.Append('/');
+                    break;
+                case '\\':
+                    builder.Append('\\');
+                    break;
+                case 'N':
+                    builder.Append('\u0085');
+                    break;
+                case '_':
+                    builder.Append('\u00a0');
+                    break;
+                case 'L':
+                    builder.Append('\u2028');
+                    break;
+                case 'P':
+                    builder.Append('\u2029');
+                    break;
+                default:
+                    throw new DocumentParseException($"Unsupported YAML escape '\\{text[index]}'.", location);
+            }
         }
 
         throw new DocumentParseException("Unterminated double-quoted YAML string.", location);
@@ -527,11 +564,37 @@ public sealed class SimpleYamlDeserializer
             throw new DocumentParseException("Incomplete hexadecimal YAML escape.", location);
 
         var digits = text[(index + 1)..(index + 1 + length)];
-        if (!int.TryParse(digits, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var value) || value > char.MaxValue)
+        if (!uint.TryParse(digits, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var value) ||
+            value > char.MaxValue)
             throw new DocumentParseException("Invalid hexadecimal YAML escape.", location);
 
         index += length;
         return (char)value;
+    }
+
+    /// <summary>
+    /// Appends a Unicode scalar escape as one or two UTF-16 code units.
+    /// </summary>
+    private static void AppendUnicodeEscape(
+        StringBuilder builder,
+        string text,
+        ref int index,
+        SourceLocation location)
+    {
+        const int length = 8;
+        if (index + length >= text.Length)
+            throw new DocumentParseException("Incomplete hexadecimal YAML escape.", location);
+
+        var digits = text[(index + 1)..(index + 1 + length)];
+        if (!uint.TryParse(digits, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var value) ||
+            value > 0x10FFFF ||
+            value is >= 0xD800 and <= 0xDFFF)
+        {
+            throw new DocumentParseException("Invalid Unicode scalar YAML escape.", location);
+        }
+
+        index += length;
+        builder.Append(char.ConvertFromUtf32((int)value));
     }
 
     /// <summary>
@@ -699,6 +762,7 @@ public sealed class SimpleYamlDeserializer
     {
         var single = false;
         var doubled = false;
+        var backslashRun = 0;
         for (var index = 0; index < text.Length; index++)
         {
             var character = text[index];
@@ -707,12 +771,13 @@ public sealed class SimpleYamlDeserializer
                 if (single && index + 1 < text.Length && text[index + 1] == '\'')
                 {
                     index++;
+                    backslashRun = 0;
                     continue;
                 }
 
                 single = !single;
             }
-            else if (character == '"' && !single && (index == 0 || text[index - 1] != '\\'))
+            else if (character == '"' && !single && backslashRun % 2 == 0)
             {
                 doubled = !doubled;
             }
@@ -720,6 +785,8 @@ public sealed class SimpleYamlDeserializer
             {
                 return index;
             }
+
+            backslashRun = character == '\\' ? backslashRun + 1 : 0;
         }
 
         return -1;
@@ -732,6 +799,7 @@ public sealed class SimpleYamlDeserializer
     {
         var single = false;
         var doubled = false;
+        var backslashRun = 0;
         for (var index = 0; index < text.Length; index++)
         {
             var character = text[index];
@@ -740,12 +808,13 @@ public sealed class SimpleYamlDeserializer
                 if (single && index + 1 < text.Length && text[index + 1] == '\'')
                 {
                     index++;
+                    backslashRun = 0;
                     continue;
                 }
 
                 single = !single;
             }
-            else if (character == '"' && !single && (index == 0 || text[index - 1] != '\\'))
+            else if (character == '"' && !single && backslashRun % 2 == 0)
             {
                 doubled = !doubled;
             }
@@ -753,6 +822,8 @@ public sealed class SimpleYamlDeserializer
             {
                 return index;
             }
+
+            backslashRun = character == '\\' ? backslashRun + 1 : 0;
         }
 
         return -1;
@@ -805,7 +876,7 @@ public sealed class SimpleYamlDeserializer
     {
         if (lineIndex < 0 || lineIndex >= _lines.Count)
         {
-            var last = _lines.Count > 0 ? _lines[^1] : new YamlLine(string.Empty, 1, 0);
+            var last = _lines.Count > 0 ? _lines[^1] : new YamlLine(string.Empty, 1, 0, false);
             return new SourceLocation(_sourceName, last.Offset + last.Text.Length, last.Number + (last.Text.Length == 0 ? 0 : 0), 1);
         }
 

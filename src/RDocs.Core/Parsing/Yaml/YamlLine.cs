@@ -21,12 +21,18 @@ internal sealed class YamlLine
     public int Offset { get; }
 
     /// <summary>
+    /// Gets whether the source line ended with a line break.
+    /// </summary>
+    public bool HasLineBreak { get; }
+
+    /// <summary>
     /// Initializes a YAML source line.
     /// </summary>
-    public YamlLine(string text, int number, int offset)
+    public YamlLine(string text, int number, int offset, bool hasLineBreak)
     {
         Text = text;
         Number = number;
         Offset = offset;
+        HasLineBreak = hasLineBreak;
     }
 }

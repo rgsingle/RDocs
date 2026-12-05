@@ -230,6 +230,19 @@ public sealed class RDocYamlDeserializerTests
     }
 
     /// <summary>
+    /// Verifies quote delimiters are recognized according to the parity of preceding backslashes.
+    /// </summary>
+    [TestMethod]
+    public void Deserialize_QuotedComments_UsesEscapeParity()
+    {
+        var result = Deserialize(
+            "even: \"trailing\\\\\" # ignored\nodd: \"escaped\\\" # still quoted\" # ignored\n");
+
+        Assert.AreEqual("trailing\\", result.Data["even"]);
+        Assert.AreEqual("escaped\" # still quoted", result.Data["odd"]);
+    }
+
+    /// <summary>
     /// Verifies malformed quotes fail at their source location.
     /// </summary>
     [TestMethod]
@@ -270,15 +283,73 @@ public sealed class RDocYamlDeserializerTests
     [TestMethod]
     [DataRow("|-", "one\ntwo")]
     [DataRow("|", "one\ntwo\n")]
-    [DataRow("|+", "one\ntwo\n\n")]
+    [DataRow("|+", "one\ntwo\n")]
     [DataRow(">-", "one two")]
     [DataRow(">", "one two\n")]
-    [DataRow(">+", "one two\n\n")]
+    [DataRow(">+", "one two\n")]
     public void Deserialize_BlockScalarChomping_ReturnsExpectedNewlines(string indicator, string expected)
     {
         var result = Deserialize($"value: {indicator}\n  one\n  two\n");
 
         Assert.AreEqual(expected, result.Data["value"]);
+    }
+
+    /// <summary>
+    /// Verifies folded scalars preserve blank-line counts and supported chomping modes.
+    /// </summary>
+    [TestMethod]
+    public void Deserialize_BlockScalars_PreservesFoldingAndChomping()
+    {
+        var result = Deserialize(
+            "literal: |\n  one\n  two\n\n\n" +
+            "folded: >\n  one\n  two\n\n  four\n\n\n" +
+            "stripped: >-\n  one\n\n\n" +
+            "kept: |+\n  one\n\n\n");
+
+        Assert.AreEqual("one\ntwo\n", result.Data["literal"]);
+        Assert.AreEqual("one two\n\nfour\n", result.Data["folded"]);
+        Assert.AreEqual("one", result.Data["stripped"]);
+        Assert.AreEqual("one\n\n\n", result.Data["kept"]);
+    }
+
+    /// <summary>
+    /// Verifies block scalar chomping does not invent a line break absent from the source.
+    /// </summary>
+    [TestMethod]
+    public void Deserialize_BlockScalarWithoutFinalLineBreak_DoesNotInventOne()
+    {
+        var result = Deserialize("clipped: |\n  one\nkept: |+\n  two");
+
+        Assert.AreEqual("one\n", result.Data["clipped"]);
+        Assert.AreEqual("two", result.Data["kept"]);
+    }
+
+    /// <summary>
+    /// Verifies eight-digit escapes decode Unicode scalars and reject invalid scalar values.
+    /// </summary>
+    [TestMethod]
+    public void Deserialize_UnicodeScalarEscape_DecodesSupplementaryCharacters()
+    {
+        var result = Deserialize("face: \"\\U0001F600\"\nmaximum: \"\\U0010FFFF\"\n");
+
+        Assert.AreEqual(char.ConvertFromUtf32(0x1F600), result.Data["face"]);
+        Assert.AreEqual(char.ConvertFromUtf32(0x10FFFF), result.Data["maximum"]);
+    }
+
+    /// <summary>
+    /// Verifies eight-digit escapes reject values outside the Unicode scalar range.
+    /// </summary>
+    [TestMethod]
+    [DataRow("\\U00110000")]
+    [DataRow("\\U0000D800")]
+    [DataRow("\\U0000DFFF")]
+    public void Deserialize_InvalidUnicodeScalarEscape_ThrowsLocatedParseException(string escape)
+    {
+        var exception = Assert.ThrowsExactly<DocumentParseException>(
+            () => Deserialize($"value: \"{escape}\"\n"));
+
+        Assert.AreEqual(1, exception.Location?.Line);
+        StringAssert.Contains(exception.Message, "Unicode scalar");
     }
 
     /// <summary>
