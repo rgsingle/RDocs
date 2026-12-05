@@ -12,4 +12,12 @@
     <ProjectReference Include="..\RDocs.Dynamic\RDocs.Dynamic.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\RDocs.Core\Rendering\HTML\Templates\*.html">
+      <Link>templates\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+
 </Project>

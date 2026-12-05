@@ -7,14 +7,14 @@ namespace RDocs.Tests.Core
     [TestClass]
     public sealed class MarkdownRendererTests
     {
+        private static readonly string _templates = Path.Combine(AppContext.BaseDirectory, "templates");
+
         /// <summary>Checks page structure, nested heading title, and encoded source data.</summary>
         [TestMethod]
         public void Render_DefaultPage_ComposesDocumentAndHeadingTitle()
         {
-            CollectionAssert.Contains(typeof(MarkdownRenderer).Assembly.GetManifestResourceNames(),
-                "RDocs.Core.Rendering.HTML.Templates.Page.html");
             var document = new MarkdownParser().Parse("> ## **Hello** & `world`\n\n[link](javascript:bad)");
-            string html = new MarkdownRenderer(document).Render();
+            string html = new MarkdownRenderer(document, _templates).Render();
             Assert.AreEqual("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n" +
                 "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
                 "<title>Hello &amp; world</title>\n</head>\n<body><blockquote><h2><strong>Hello</strong> &amp; <code>world</code></h2></blockquote>" +
@@ -26,64 +26,79 @@ namespace RDocs.Tests.Core
         public void Render_Title_UsesExplicitOrFallbackValue()
         {
             var document = new MarkdownParser().Parse("# Heading\n\ntext");
-            StringAssert.Contains(new MarkdownRenderer(document, "<unsafe & \"title\">").Render(),
+            StringAssert.Contains(new MarkdownRenderer(document, _templates, "<unsafe & \"title\">").Render(),
                 "<title>&lt;unsafe &amp; &quot;title&quot;&gt;</title>");
-            StringAssert.Contains(new MarkdownRenderer(document, "").Render(), "<title></title>");
-            StringAssert.Contains(new MarkdownRenderer(new MarkdownParser().Parse("text")).Render(), "<title>Untitled</title>");
-            StringAssert.Contains(new MarkdownRenderer(new MarkdownParser().Parse("#   ")).Render(), "<title>Untitled</title>");
-            Assert.ThrowsExactly<ArgumentNullException>(() => new MarkdownRenderer(null!));
+            StringAssert.Contains(new MarkdownRenderer(document, _templates, "").Render(), "<title></title>");
+            StringAssert.Contains(new MarkdownRenderer(new MarkdownParser().Parse("text"), _templates).Render(), "<title>Untitled</title>");
+            StringAssert.Contains(new MarkdownRenderer(new MarkdownParser().Parse("#   "), _templates).Render(), "<title>Untitled</title>");
+            Assert.ThrowsExactly<ArgumentNullException>(() => new MarkdownRenderer(null!, _templates));
         }
 
-        /// <summary>Checks trusted page templates are validated and snapshotted at construction.</summary>
+        /// <summary>Checks selected page files are reloaded and substituted once per render.</summary>
         [TestMethod]
-        public void Render_CustomPage_UsesSnapshotAndSinglePassSubstitution()
+        public void Render_CustomPage_ReflectsFileChanges()
         {
             string directory = Path.Combine(Path.GetTempPath(), "rdocs-page-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
-                string path = Path.Combine(directory, "page.html");
+                string path = Path.Combine(directory, "custom.html");
                 File.WriteAllText(path, "<html><title>{{title}}</title><main>{{body}}</main></html>");
+                CopyTemplates(directory, "text.html", "bold.html", "paragraph.html");
                 var document = new MarkdownParser().Parse("**{{title}}**");
-                var renderer = new MarkdownRenderer(document, "<title>", pageTemplatePath: path);
-                File.WriteAllText(path, "<title>{{title}}</title><article>{{body}}</article>");
+                var renderer = new MarkdownRenderer(document, directory, "<title>", "custom.html");
                 Assert.AreEqual("<html><title>&lt;title&gt;</title><main><p><strong>{{title}}</strong></p></main></html>", renderer.Render());
-                Assert.AreEqual("<title>&lt;title&gt;</title><article><p><strong>{{title}}</strong></p></article>",
-                    new MarkdownRenderer(document, "<title>", pageTemplatePath: path).Render());
+                File.WriteAllText(path, "<title>{{title}}</title><article>{{body}}</article>");
+                Assert.AreEqual("<title>&lt;title&gt;</title><article><p><strong>{{title}}</strong></p></article>", renderer.Render());
             }
             finally { Directory.Delete(directory, true); }
         }
 
-        /// <summary>Checks malformed or incomplete page templates report their file.</summary>
+        /// <summary>Checks absent and malformed selected page templates fail at render time.</summary>
         [TestMethod]
-        public void Constructor_InvalidPageTemplate_ReportsFile()
+        public void Render_InvalidPageTemplate_ReportsFile()
         {
             string directory = Path.Combine(Path.GetTempPath(), "rdocs-page-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
                 string path = Path.Combine(directory, "page.html");
-                var document = new MarkdownParser().Parse("text");
+                var renderer = new MarkdownRenderer(new MarkdownParser().Parse(""), directory);
+                var missing = Assert.ThrowsExactly<FileNotFoundException>(() => renderer.Render());
+                StringAssert.Contains(missing.Message, path);
                 foreach (string value in new[] { "{{title}}", "{{body}}", "{{title}}{{body}}{{other}}", "{{title}}{{body", "{{title}}{{body}}}}" })
                 {
                     File.WriteAllText(path, value);
-                    var error = Assert.ThrowsExactly<FormatException>(() => new MarkdownRenderer(document, pageTemplatePath: path));
+                    var error = Assert.ThrowsExactly<FormatException>(() => renderer.Render());
                     StringAssert.Contains(error.Message, path);
                 }
-                var missing = Assert.ThrowsExactly<IOException>(() => new MarkdownRenderer(document, pageTemplatePath: Path.Combine(directory, "missing")));
-                StringAssert.Contains(missing.Message, "missing");
+                File.WriteAllText(path, "<title>{{title}}</title>{{body}}");
+                File.WriteAllText(Path.Combine(directory, "unused.html"), "{{invalid}}");
+                Assert.AreEqual("<title>Untitled</title>", renderer.Render());
             }
             finally { Directory.Delete(directory, true); }
         }
 
-        /// <summary>Checks separate documents share a node renderer without sharing document state.</summary>
+        /// <summary>Rejects unsafe page-template filenames without reading the directory.</summary>
         [TestMethod]
-        public async Task Render_SharedNodes_DocumentsStayIndependent()
+        [DataRow("../page.html")]
+        [DataRow("nested/page.html")]
+        [DataRow("nested\\page.html")]
+        [DataRow("page.HTML")]
+        [DataRow("C:page.html")]
+        public void Constructor_InvalidPageFilename_RejectsUnsafePath(string filename)
         {
-            var nodeRenderer = new MarkdownNodeRenderer();
+            var document = new MarkdownParser().Parse("");
+            Assert.ThrowsExactly<ArgumentException>(() => new MarkdownRenderer(document, _templates, pageTemplateFilename: filename));
+        }
+
+        /// <summary>Checks multiple renderers can use one template directory concurrently.</summary>
+        [TestMethod]
+        public async Task Render_ConcurrentDocuments_StayIndependent()
+        {
             var parser = new MarkdownParser();
             var pages = Enumerable.Range(0, 20).Select(i =>
-                new MarkdownRenderer(parser.Parse($"# Page {i}\n\nBody {i}"), nodeRenderer: nodeRenderer)).ToArray();
+                new MarkdownRenderer(parser.Parse($"# Page {i}\n\nBody {i}"), _templates)).ToArray();
             var results = await Task.WhenAll(pages.Select(page => Task.Run(page.Render)));
             for (int i = 0; i < results.Length; i++)
             {
@@ -93,20 +108,11 @@ namespace RDocs.Tests.Core
             }
         }
 
-        /// <summary>Checks custom component configuration is used by document composition.</summary>
-        [TestMethod]
-        public void Render_CustomNodeRenderer_UsesItsComponents()
+        /// <summary>Copies required example component templates into a test directory.</summary>
+        private static void CopyTemplates(string directory, params string[] filenames)
         {
-            string directory = Path.Combine(Path.GetTempPath(), "rdocs-page-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(directory);
-            try
-            {
-                File.WriteAllText(Path.Combine(directory, "paragraph.html"), "<section>{{children}}</section>");
-                var renderer = new MarkdownRenderer(new MarkdownParser().Parse("Hello **world**"),
-                    nodeRenderer: new MarkdownNodeRenderer(directory));
-                StringAssert.Contains(renderer.Render(), "<body><section>Hello <strong>world</strong></section></body>");
-            }
-            finally { Directory.Delete(directory, true); }
+            foreach (string filename in filenames)
+                File.Copy(Path.Combine(_templates, filename), Path.Combine(directory, filename));
         }
     }
 }
