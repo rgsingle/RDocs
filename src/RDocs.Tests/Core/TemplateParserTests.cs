@@ -378,6 +378,20 @@ public sealed class TemplateParserTests
     }
 
     /// <summary>
+    /// Verifies INCLUDE targets use the same C# hexadecimal escape decoding as expressions.
+    /// </summary>
+    [TestMethod]
+    public void Parse_IncludeTarget_UsesVariableWidthHexEscape()
+    {
+        var include = new TemplateParser()
+            .Parse("{% INCLUDE \"part\\x2Erdoc\" %}", "include-escape.rdoc")
+            .OfType<IncludeStatementTemplateSection>()
+            .Single();
+
+        Assert.AreEqual("part.rdoc", include.Target);
+    }
+
+    /// <summary>
     /// Verifies orphaned closing and branch statements fail at their keywords.
     /// </summary>
     [TestMethod]

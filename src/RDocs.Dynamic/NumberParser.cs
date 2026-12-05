@@ -188,9 +188,14 @@ namespace RDocs.Dynamic
             {
                 return Expression.Constant(@float);
             }
-            else if (qualifier is 'm' or 'M' && decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal @decimal))
+            else if (qualifier is 'm' or 'M')
             {
-                return Expression.Constant(@decimal);
+                if (decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal @decimal))
+                {
+                    return Expression.Constant(@decimal);
+                }
+
+                throw new ExpressionParseException($"Invalid real literal {text}", tokenPosition);
             }
             else if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double @double))
             {

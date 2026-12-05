@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Reflection;
 
 namespace RDocs.Dynamic.Helpers
 {
@@ -87,6 +88,48 @@ namespace RDocs.Dynamic.Helpers
                     candidate.GetGenericTypeDefinition() is var definition &&
                     (definition == typeof(ICollection<>) ||
                      definition == typeof(IReadOnlyCollection<>)));
+        }
+
+        /// <summary>
+        /// Authorizes the actual member selected by reflection rather than the source spelling.
+        /// </summary>
+        public static bool IsSafeResolvedMember(Type receiverType, MemberInfo member)
+        {
+            if (!IsSafeMember(receiverType, member.Name))
+                return false;
+
+            if (member is PropertyInfo property)
+            {
+                var getter = property.GetGetMethod();
+                return getter == null || IsSafeResolvedMethod(receiverType, getter);
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Authorizes a resolved method and applies its property's restrictions to accessor calls.
+        /// </summary>
+        public static bool IsSafeResolvedMethod(Type receiverType, MethodInfo method)
+        {
+            if (!IsSafeMember(receiverType, method.Name))
+                return false;
+
+            if (!method.IsSpecialName ||
+                !(method.Name.StartsWith("get_", StringComparison.Ordinal) ||
+                  method.Name.StartsWith("set_", StringComparison.Ordinal)))
+            {
+                return true;
+            }
+
+            var accessorName = method.Name.Substring(4);
+            var declaringType = method.DeclaringType ?? receiverType;
+            var property = declaringType.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static)
+                .FirstOrDefault(candidate =>
+                    candidate.Name == accessorName &&
+                    candidate.GetAccessors().Any(accessor => accessor.Name == method.Name));
+
+            return property == null || IsSafeMember(receiverType, property.Name);
         }
 
         /// <summary>

@@ -20,6 +20,10 @@ public sealed class StringParserTests
     [DataRow("\"\\U0010FFFF\"", "\U0010FFFF")]
     [DataRow("\"\\\\U00000041\"", "\\U00000041")]
     [DataRow("\"line\\n\\U00000041\\tend\"", "line\nA\tend")]
+    [DataRow("\"\\x4\"", "\u0004")]
+    [DataRow("\"\\x41Z\"", "AZ")]
+    [DataRow("\"\\x12345\"", "\u12345")]
+    [DataRow("\"\\u0041\"", "A")]
     public void ParseStringAndUnescape_ValidString_ReturnsUnescapedValue(string text, string expected)
     {
         var actual = StringParser.ParseStringAndUnescape(text, 0);
@@ -85,6 +89,16 @@ public sealed class StringParserTests
 
         Assert.AreEqual(9, exception.Position);
         Assert.IsNotNull(exception.InnerException);
+    }
+
+    /// <summary>
+    /// Verifies hexadecimal escapes require at least one valid digit.
+    /// </summary>
+    [TestMethod]
+    public void ParseStringAndUnescape_EmptyHexEscape_ThrowsExpressionParseException()
+    {
+        Assert.ThrowsExactly<ExpressionParseException>(
+            () => StringParser.ParseStringAndUnescape("\"\\x\"", 2));
     }
 
     /// <summary>
