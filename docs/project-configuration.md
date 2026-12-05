@@ -99,6 +99,21 @@ as RDoc before extension-based output rendering; a failed evaluation is never
 used as raw Markdown. HTML content is escaped and URLs follow the renderer's
 default safety policy. Templates are trusted HTML.
 
+## Sidebar example
+
+The checked-in example renders the same authored `Home` and `About` links on
+both HTML pages. The default `page.html` shell places the optional
+`{{sidebarNavigation}}` output before the page body.
+
+![Home page rendered with project-authored sidebar navigation](screenshots/sidebar-navigation-home.png)
+
+*The home page shows the two links in authored order.*
+
+![About page rendered with the same project-authored sidebar navigation](screenshots/sidebar-navigation-about.png)
+
+*The About page uses the same shared sidebar list while rendering its own
+page content.*
+
 Build replaces existing files at declared document and asset destinations
 without deleting unrelated files. It produces outputs as it proceeds, so a
 later error can leave earlier outputs in place; rerunning replaces those
