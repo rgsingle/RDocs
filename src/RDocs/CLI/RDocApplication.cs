@@ -78,11 +78,10 @@ namespace RDocs.CLI
         /// </summary>
         private int Build(CliCommand command)
         {
+            RDocProject project;
             try
             {
-                var project = RDocProject.Load(command.ProjectFilePath!);
-                new RDocProjectBuilder(project).Build();
-                return (int)ExitCode.Success;
+                project = RDocProject.Load(command.ProjectFilePath!);
             }
             catch (Exception exception) when (
                 exception is IOException or InvalidDataException or RDocException or
@@ -91,8 +90,18 @@ namespace RDocs.CLI
                 _diagnostics.WriteProcessingError(
                     _console,
                     $"Unable to build project '{command.ProjectFilePath}': {exception.Message}");
+                _console.Error.WriteLine("Project load failed; output root and document and asset totals are unknown. No outputs were published.");
                 return (int)ExitCode.ProcessingFailure;
             }
+            var report = new RDocProjectBuilder(project).BuildWithReport();
+            var presenter = new ProjectBuildPresenter();
+            if (report.Error is not null)
+            {
+                presenter.WriteFailure(_console, report);
+                return (int)ExitCode.ProcessingFailure;
+            }
+            presenter.WriteSuccess(_console, report);
+            return (int)ExitCode.Success;
         }
 
         /// <summary>

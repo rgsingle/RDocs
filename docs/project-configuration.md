@@ -87,6 +87,21 @@ later error can leave earlier outputs in place; rerunning replaces those
 destinations again. Remove stale outputs manually if declarations have been
 removed.
 
+The build summary identifies resolved paths, document modes, and copied asset
+file counts. A failure reports the stage, completed and known unattempted work, and
+any staging cleanup error; incomplete asset enumeration leaves asset totals
+unknown. These results describe this invocation, not the contents of the
+entire output tree. See the [CLI guide](cli.md#diagnostics-and-exit-codes)
+for streams and exit codes.
+
+Core callers can retain `RDocProjectBuilder.Build()`, which throws the original
+processing error. `BuildWithReport()` executes the same build once and returns
+the results and any expected processing error; unexpected exceptions still
+propagate. If publication and staging cleanup both fail, the reporting API
+exposes both errors and the temporary path. The legacy API throws the original
+error with cleanup details in its `Data` entries `RDocs.CleanupError` and
+`RDocs.TemporaryPath`, rather than masking the original error with cleanup.
+
 ## Flat templates
 
 All HTML templates are files directly in the supplied template directory.
