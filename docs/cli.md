@@ -133,6 +133,6 @@ single-document renders remain quiet.
 
 ## Known Limitations
 
-YAML `%IMPORT` cycles are not detected; recursive imports can exhaust the
-process stack. Counted `FOR` loops have no maximum iteration limit. Keep import
-graphs acyclic and loop bounds appropriate for the work being rendered.
+YAML `%IMPORT` cycles are rejected with a diagnostic identifying the import
+that closes the cycle. Counted `FOR` loops have no maximum iteration limit; keep
+loop bounds appropriate for the work being rendered.

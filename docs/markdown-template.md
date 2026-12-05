@@ -80,7 +80,7 @@ Document state unknown!
 
 # Loops
 
-The `FOR` statement repeats the body of the statement a defined number of iterations using a zero-based range. The upper-bound expression must evaluate to a non-negative integer. A bound of zero renders no iterations, and no configured maximum iteration limit is applied.
+The `FOR` statement repeats the body of the statement a defined number of iterations using a zero-based range. Its loop variable is the zero-based iteration index, from zero up to but excluding the upper bound. The upper-bound expression must evaluate to a non-negative integer. A bound of zero renders no iterations, and no configured maximum iteration limit is applied.
 
 Example:
 ```
@@ -95,7 +95,7 @@ With `stepCount` set to 3, produces the following Markdown:
 - Step 3
 ```
 
-The `FOREACH` statement repeats the body for every element in a C# `IEnumerable` value. It allows an optional `INDEX` variable assignment after the variable list to access the zero-based iteration index. A single variable receives the complete element; for dictionary iteration, that is a `KeyValuePair`. Multiple comma-separated variable names destructure `KeyValuePair` or `System.ValueTuple` elements in member order. A mismatch between variable count and tuple/member count produces a source-located error.
+The `FOREACH` statement repeats the body for every element in a C# `IEnumerable` value. An optional `INDEX` clause after the source expression binds a separate variable to the zero-based iteration index. A single element variable receives the complete element; for dictionary iteration, that is a `KeyValuePair`. Multiple comma-separated variable names destructure `KeyValuePair` or `System.ValueTuple` elements in member order. A mismatch between variable count and tuple/member count produces a source-located error.
 
 Loop bounds and sources are evaluated once on entry. Loop bindings shadow existing variables within the body and are restored on exit, including when loops are nested. Enumerators are disposed when the loop completes or rendering fails.
 
