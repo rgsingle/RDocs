@@ -292,7 +292,7 @@ namespace RDocs.Tests.CLI
         }
 
         /// <summary>Loads and builds the isolated project using the consolidated core API.</summary>
-        private void Build() => new RDocProjectBuilder(RDocProjectLoader.Load(ProjectPath)).Build();
+        private void Build() => new RDocProjectBuilder(RDocProject.Load(ProjectPath)).Build();
 
         /// <summary>Copies a directory tree without sharing mutable files with the fixture.</summary>
         private static void CopyDirectory(string source, string destination)

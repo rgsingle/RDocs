@@ -48,7 +48,7 @@ namespace RDocs.Tests.Core
                   destination: assets
                 """);
 
-            RDocProject project = RDocProjectLoader.Load(projectPath);
+            RDocProject project = RDocProject.Load(projectPath);
 
             Assert.AreEqual(Path.GetFullPath(projectPath), project.ProjectPath);
             Assert.AreEqual(Path.Combine(_directory, "content"), project.SourceDirectory);
@@ -81,11 +81,24 @@ namespace RDocs.Tests.Core
             File.WriteAllText(Path.Combine(projectDirectory, "content", "one.rdoc"), "---\n# One");
             File.WriteAllText(Path.Combine(projectDirectory, "templates", "page.html"), "<main>{{body}}</main>");
 
-            RDocProject project = RDocProjectLoader.Load(movedPath);
+            RDocProject project = RDocProject.Load(movedPath);
 
             Assert.AreEqual(Path.Combine(projectDirectory, "content", "one.rdoc"), project.Documents[0].InputPath);
             Assert.AreEqual(Path.Combine(projectDirectory, "templates"), project.TemplateDirectory);
             Assert.AreEqual(Path.Combine(projectDirectory, "rendered", "one.html"), project.Documents[0].OutputPath);
+        }
+
+        /// <summary>Resolves a relative factory argument against the current working directory.</summary>
+        [TestMethod]
+        public void Load_RelativeProjectPath_ResolvesFromWorkingDirectory()
+        {
+            string projectPath = WriteProject(
+                "sourceDirectory: content\noutputDirectory: rendered\ndocuments:\n  - input: one.rdoc\n    output: one.md\n");
+
+            var project = RDocProject.Load(Path.GetRelativePath(Environment.CurrentDirectory, projectPath));
+
+            Assert.AreEqual(projectPath, project.ProjectPath);
+            Assert.AreEqual(Path.Combine(_directory, "content", "one.rdoc"), project.Documents[0].InputPath);
         }
 
         /// <summary>Rejects former site-manifest declarations instead of treating them as projects.</summary>
@@ -95,7 +108,7 @@ namespace RDocs.Tests.Core
             string projectPath = WriteProject(
                 "pages:\n  - source: one.rdoc\n    destination: one.html\nassets:\n  source: content\n  destination: assets\n");
 
-            Assert.ThrowsExactly<InvalidDataException>(() => RDocProjectLoader.Load(projectPath));
+            Assert.ThrowsExactly<InvalidDataException>(() => RDocProject.Load(projectPath));
         }
 
         /// <summary>Rejects malformed, unknown, and traversal-bearing project declarations.</summary>
@@ -119,7 +132,7 @@ namespace RDocs.Tests.Core
         {
             string projectPath = WriteProject(yaml);
 
-            Assert.ThrowsExactly<InvalidDataException>(() => RDocProjectLoader.Load(projectPath));
+            Assert.ThrowsExactly<InvalidDataException>(() => RDocProject.Load(projectPath));
             Assert.IsFalse(Directory.Exists(Path.Combine(_directory, "rendered")));
         }
 
@@ -129,15 +142,15 @@ namespace RDocs.Tests.Core
         {
             string projectPath = WriteProject(
                 "sourceDirectory: content\noutputDirectory: content/rendered\ndocuments:\n  - input: one.rdoc\n    output: one.md\n");
-            Assert.ThrowsExactly<InvalidDataException>(() => RDocProjectLoader.Load(projectPath));
+            Assert.ThrowsExactly<InvalidDataException>(() => RDocProject.Load(projectPath));
 
             projectPath = WriteProject(
                 "sourceDirectory: content\noutputDirectory: rendered\ndocuments:\n  - input: missing.rdoc\n    output: one.md\n");
-            Assert.ThrowsExactly<FileNotFoundException>(() => RDocProjectLoader.Load(projectPath));
+            Assert.ThrowsExactly<FileNotFoundException>(() => RDocProject.Load(projectPath));
 
             projectPath = WriteProject(
                 "sourceDirectory: content\ntemplateDirectory: templates\noutputDirectory: templates/rendered\ndocuments:\n  - input: one.rdoc\n    output: one.md\n");
-            Assert.ThrowsExactly<InvalidDataException>(() => RDocProjectLoader.Load(projectPath));
+            Assert.ThrowsExactly<InvalidDataException>(() => RDocProject.Load(projectPath));
         }
 
         /// <summary>Writes project content beside its independent source roots.</summary>

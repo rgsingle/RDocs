@@ -80,7 +80,7 @@ namespace RDocs.CLI
         {
             try
             {
-                var project = RDocProjectLoader.Load(command.ProjectFilePath!);
+                var project = RDocProject.Load(command.ProjectFilePath!);
                 new RDocProjectBuilder(project).Build();
                 return (int)ExitCode.Success;
             }
