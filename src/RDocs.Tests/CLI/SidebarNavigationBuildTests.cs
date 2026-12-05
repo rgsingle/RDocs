@@ -41,7 +41,7 @@ namespace RDocs.Tests.CLI
             string nested = File.ReadAllText(Path.Combine(Output, "nested", "start.html"));
             string navigation = GetSidebar(root);
             Assert.AreEqual(navigation, GetSidebar(nested));
-            StringAssert.Contains(navigation, "<li><a href=\"/reference/api.html?filter=all&amp;view=&quot;full&quot;\">API &amp; &lt;Reference&gt;</a></li>");
+            StringAssert.Contains(navigation, "<li><a href=\"/reference/api.html?filter=all&amp;view=&quot;full&quot;\">API &amp; &lt;Reference&gt;</a><ul class=\"rdocs-sidebar-children\">");
             StringAssert.Contains(navigation, "<ul class=\"rdocs-sidebar-children\"><li><a href=\"/reference/index.html\">API overview</a></li>");
             StringAssert.Contains(navigation, "<li><a href=\"/reference/details.html\">API details</a></li>");
             StringAssert.Contains(navigation, "<li><a href=\"/index.html?from=sidebar\">Home</a></li>");
@@ -203,7 +203,7 @@ namespace RDocs.Tests.CLI
                 Path.Combine(_root, "templates"));
 
             Assert.IsFalse(result.Contains("rdocs-sidebar-navigation", StringComparison.Ordinal));
-            StringAssert.Contains(result, "<body><h1>Root page</h1></body>");
+            StringAssert.Contains(result, "<body><main class=\"rdoc-content\"><h1>Root page</h1></main></body>");
         }
 
         /// <summary>Loads and builds the isolated sidebar project.</summary>

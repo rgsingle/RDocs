@@ -59,6 +59,10 @@ body {
   font-weight: 700;
 }
 
+.rdocs-sidebar-menu > li > a:has(+ .rdocs-sidebar-children)::after {
+  content: " \25be";
+}
+
 .rdocs-sidebar-children {
   display: grid;
   gap: 0.2rem;
@@ -68,6 +72,33 @@ body {
 
 .rdocs-sidebar-children > li {
   margin: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .rdocs-sidebar-menu > li {
+    position: relative;
+  }
+
+  .rdocs-sidebar-children {
+    display: none;
+    position: absolute;
+    z-index: 1;
+    inset-block-start: 100%;
+    inset-inline-start: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    overflow-wrap: anywhere;
+    border: 1px solid var(--border);
+    border-radius: 0.25rem;
+    background: var(--surface);
+    box-shadow: 0 0.3rem 0.8rem rgb(0 0 0 / 0.12);
+  }
+
+  .rdocs-sidebar-menu > li:hover > .rdocs-sidebar-children,
+  .rdocs-sidebar-menu > li:focus-within > .rdocs-sidebar-children {
+    display: grid;
+  }
 }
 
 .rdoc-content {
@@ -269,10 +300,6 @@ hr {
 
   .rdocs-sidebar-menu > li {
     width: 100%;
-  }
-
-  .rdocs-sidebar-children {
-    padding-inline-start: 1rem;
   }
 
   .rdoc-content {

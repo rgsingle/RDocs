@@ -106,16 +106,17 @@ default safety policy. Templates are trusted HTML.
 The checked-in example renders the same authored top-level `Home` and `About`
 entries on both HTML pages. `Home` includes one child entry, `Welcome`. The
 default `page.html` shell places the optional `{{sidebarNavigation}}` menu at
-the top of the page before the document content.
+the top of the page before the document content. With the default stylesheet,
+child links drop down when their parent is hovered or receives keyboard focus.
+On touch-oriented devices, child links remain visible.
 
 ![Home page rendered with project-authored sidebar navigation](screenshots/sidebar-navigation-home.png)
 
-*The home page shows the top-level menu and one nested child link.*
+*The home page shows the child link while the parent menu is open.*
 
 ![About page rendered with the same project-authored sidebar navigation](screenshots/sidebar-navigation-about.png)
 
-*The About page uses the same shared menu list while rendering its own
-page content.*
+*The About page uses the same shared menu while rendering its own page content.*
 
 Build replaces existing files at declared document and asset destinations
 without deleting unrelated files. It produces outputs as it proceeds, so a
