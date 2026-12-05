@@ -213,6 +213,27 @@ public sealed class ExpressionParserTests
     }
 
     /// <summary>
+    /// Verifies collection Count remains available without exposing restricted members.
+    /// </summary>
+    [TestMethod]
+    public void Parse_CollectionCount_AllowedWhileRestrictedMembersRemainBlocked()
+    {
+        var variables = new Dictionary<string, object?>
+        {
+            ["items"] = new List<int> { 2, 4 },
+            ["chapter"] = new Dictionary<string, object?>
+            {
+                ["parts"] = new List<object?> { "first", "second" },
+            },
+        };
+
+        Assert.AreEqual(2, Evaluate<int>("items.Count", variables));
+        Assert.AreEqual(2, Evaluate<int>("chapter[\"parts\"].Count", variables));
+        Assert.ThrowsExactly<ExpressionParseException>(() => Evaluate<object>("DateTime.Now"));
+        Assert.ThrowsExactly<ExpressionParseException>(() => Evaluate<object>("Guid.NewGuid()"));
+    }
+
+    /// <summary>
     /// Parses and validates static method invocation returns expected result.
     /// </summary>
     [TestMethod]
