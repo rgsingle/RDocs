@@ -110,6 +110,10 @@ cleanup exception and path are in its `Data` entries
 `RDocs.RenderCleanupError` and `RDocs.RenderTemporaryPath`.
 Reporting callbacks run immediately after each document render, document
 publication, asset-file copy, or asset-directory preparation succeeds.
+The former `RDocProjectBuilder` API has been removed. Callers must render and
+build on the loaded `RDocProject` and dispose it after use. Processing errors
+are reported as `RDocProjectBuildException` with the original error as its
+inner exception.
 
 ## Flat templates
 

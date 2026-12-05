@@ -69,6 +69,75 @@ namespace RDocs.Tests.CLI
             Assert.AreEqual("keep", File.ReadAllText(Path.Combine(Output, "unrelated.txt")));
         }
 
+        /// <summary>A loaded project can render and build repeatedly using its validated declarations.</summary>
+        [TestMethod]
+        public void Project_BuildRepeatedly_UsesLoadedDeclarations()
+        {
+            using var project = RDocProject.Load(ProjectPath);
+            project.Render();
+            string originalWorkspace = project.TemporaryDirectory!;
+            File.WriteAllText(ProjectPath, "invalid project");
+
+            project.Build();
+            Assert.IsTrue(File.Exists(Path.Combine(Output, "guide", "index.html")));
+            Assert.IsFalse(Directory.Exists(originalWorkspace));
+            File.WriteAllText(Path.Combine(Output, "reference.txt"), "stale");
+            project.Render();
+            string secondWorkspace = project.TemporaryDirectory!;
+            project.Build();
+
+            Assert.AreNotEqual("stale", File.ReadAllText(Path.Combine(Output, "reference.txt")));
+            Assert.AreNotEqual(originalWorkspace, secondWorkspace);
+            Assert.IsFalse(Directory.Exists(secondWorkspace));
+            Assert.IsNull(project.TemporaryDirectory);
+        }
+
+        /// <summary>A project can retry rendering after a selected template becomes available.</summary>
+        [TestMethod]
+        public void Project_RenderFailure_ReportsOriginalErrorAndCanRetry()
+        {
+            using var project = RDocProject.Load(ProjectPath);
+            string template = Path.Combine(_root, "templates", "alternate.html");
+            string contents = File.ReadAllText(template);
+            File.Delete(template);
+
+            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => project.Render());
+            Assert.AreEqual("document render", failure.Stage);
+            Assert.IsInstanceOfType<FileNotFoundException>(failure.InnerException);
+            Assert.IsFalse(Directory.Exists(Output));
+            Assert.IsNull(project.TemporaryDirectory);
+            File.WriteAllText(template, contents);
+            project.Render();
+            project.Build();
+            Assert.IsTrue(File.Exists(Path.Combine(Output, "about.html")));
+        }
+
+        /// <summary>Project stage callbacks stream results and retain contextual publication failures.</summary>
+        [TestMethod]
+        public void Project_ReportingStages_StreamAndReportFailure()
+        {
+            using var project = RDocProject.Load(ProjectPath);
+            var operations = new List<string>();
+            project.Render((operation, source, destination, mode) => operations.Add(operation));
+            string temporaryDirectory = project.TemporaryDirectory!;
+            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => project.Build((operation, source, destination, mode) =>
+            {
+                operations.Add(operation);
+                if (operation == "published document")
+                    throw new IOException("reporting failure");
+            }));
+
+            Assert.AreEqual("document publication", failure.Stage);
+            Assert.AreEqual("reporting failure", failure.InnerException!.Message);
+            Assert.AreEqual(3, operations.Count(operation => operation == "rendered document"));
+            Assert.AreEqual(1, operations.Count(operation => operation == "published document"));
+            Assert.IsNull(project.TemporaryDirectory);
+            Assert.IsFalse(Directory.Exists(temporaryDirectory));
+            project.Render();
+            project.Build();
+            Assert.IsTrue(File.Exists(Path.Combine(Output, "reference.txt")));
+        }
+
         /// <summary>Renders into temporary storage before the final build copies outputs into place.</summary>
         [TestMethod]
         public void Project_RenderThenBuild_SeparatesTemporaryAndFinalOutputs()

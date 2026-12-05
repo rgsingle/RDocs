@@ -105,11 +105,13 @@ namespace RDocs.Tests.CLI
 
         /// <summary>Publishes no project outputs when rendering a later selected shell fails.</summary>
         [TestMethod]
-        public void Build_MissingLaterTemplate_LeavesEarlierDocumentPublished()
+        public void Build_MissingLaterTemplate_PublishesNoDocuments()
         {
             File.Delete(Path.Combine(_root, "templates", "alternate.html"));
 
-            Assert.ThrowsExactly<FileNotFoundException>(() => Build());
+            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build());
+            Assert.AreEqual("document render", failure.Stage);
+            Assert.IsInstanceOfType<FileNotFoundException>(failure.InnerException);
 
             Assert.IsFalse(File.Exists(Path.Combine(Output, "guide", "index.html")));
             Assert.IsFalse(File.Exists(Path.Combine(Output, "about.html")));
@@ -125,7 +127,9 @@ namespace RDocs.Tests.CLI
             string destination = Path.Combine(Output, "guide", "index.html");
             File.WriteAllText(destination, "previous");
 
-            Assert.ThrowsExactly<RDocRenderException>(() => Build());
+            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build());
+            Assert.AreEqual("document render", failure.Stage);
+            Assert.IsInstanceOfType<RDocRenderException>(failure.InnerException);
 
             Assert.AreEqual("previous", File.ReadAllText(destination));
         }
@@ -146,7 +150,9 @@ namespace RDocs.Tests.CLI
                     output: blocked/nested.md
                 """);
 
-            Assert.ThrowsExactly<IOException>(() => Build());
+            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build());
+            Assert.AreEqual("preflight", failure.Stage);
+            Assert.IsInstanceOfType<IOException>(failure.InnerException);
 
             Assert.AreEqual("preserve", File.ReadAllText(Path.Combine(Output, "blocked")));
             Assert.IsFalse(File.Exists(Path.Combine(Output, "blocked", "nested.md")));
@@ -171,7 +177,9 @@ namespace RDocs.Tests.CLI
                   destination: blocked/assets
                 """);
 
-            Assert.ThrowsExactly<IOException>(() => Build());
+            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build());
+            Assert.AreEqual("preflight", failure.Stage);
+            Assert.IsInstanceOfType<IOException>(failure.InnerException);
 
             Assert.AreEqual("preserve", File.ReadAllText(Path.Combine(Output, "blocked")));
             Assert.IsFalse(File.Exists(Path.Combine(Output, "index.md")));
@@ -194,7 +202,9 @@ namespace RDocs.Tests.CLI
                 """;
             File.WriteAllText(projectPath, yaml);
 
-            Assert.ThrowsExactly<IOException>(() => Build(projectPath));
+            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build(projectPath));
+            Assert.AreEqual("preflight", failure.Stage);
+            Assert.IsInstanceOfType<IOException>(failure.InnerException);
 
             Assert.AreEqual(yaml, File.ReadAllText(projectPath));
             Assert.IsFalse(File.Exists(Path.Combine(Output, "first.md")));
@@ -211,8 +221,10 @@ namespace RDocs.Tests.CLI
 
             try
             {
-                var exception = Assert.ThrowsExactly<IOException>(() => Build());
-                StringAssert.Contains(exception.Message, "Symbolic links and junctions");
+                var exception = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build());
+                Assert.AreEqual("asset enumeration", exception.Stage);
+                Assert.IsInstanceOfType<IOException>(exception.InnerException);
+                StringAssert.Contains(exception.InnerException.Message, "Symbolic links and junctions");
                 Assert.IsFalse(Directory.Exists(Output));
             }
             finally
@@ -233,8 +245,10 @@ namespace RDocs.Tests.CLI
 
             try
             {
-                var exception = Assert.ThrowsExactly<IOException>(() => Build());
-                StringAssert.Contains(exception.Message, "Symbolic links and junctions");
+                var exception = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build());
+                Assert.AreEqual("preflight", exception.Stage);
+                Assert.IsInstanceOfType<IOException>(exception.InnerException);
+                StringAssert.Contains(exception.InnerException.Message, "Symbolic links and junctions");
                 Assert.IsFalse(File.Exists(Path.Combine(outside, "index.html")));
             }
             finally
@@ -388,7 +402,9 @@ namespace RDocs.Tests.CLI
             string destination = Path.Combine(Output, "about.html");
             File.WriteAllText(destination, "previous");
 
-            Assert.ThrowsExactly<FormatException>(() => Build());
+            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build());
+            Assert.AreEqual("document render", failure.Stage);
+            Assert.IsInstanceOfType<FormatException>(failure.InnerException);
 
             Assert.IsFalse(File.Exists(Path.Combine(Output, "guide", "index.html")));
             Assert.AreEqual("previous", File.ReadAllText(destination));
@@ -406,8 +422,9 @@ namespace RDocs.Tests.CLI
             File.WriteAllText(destination, "previous");
             using (var locked = new FileStream(destination, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             {
-                var error = Assert.Throws<Exception>(() => Build());
-                Assert.IsTrue(error is IOException or UnauthorizedAccessException);
+                var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build());
+                Assert.AreEqual("document publication", error.Stage);
+                Assert.IsTrue(error.InnerException is IOException or UnauthorizedAccessException);
             }
 
             Assert.IsTrue(File.Exists(Path.Combine(Output, "guide", "index.html")));
@@ -418,19 +435,12 @@ namespace RDocs.Tests.CLI
         /// <summary>Loads and builds the isolated project using the consolidated core API.</summary>
         private void Build() => Build(ProjectPath);
 
-        /// <summary>Runs both project stages and exposes the underlying processing error to fixture assertions.</summary>
+        /// <summary>Runs both project stages and disposes their project-owned state.</summary>
         private static void Build(string projectPath)
         {
             using var project = RDocProject.Load(projectPath);
-            try
-            {
-                project.Render();
-                project.Build();
-            }
-            catch (RDocProjectBuildException exception)
-            {
-                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception.InnerException!).Throw();
-            }
+            project.Render();
+            project.Build();
         }
 
         /// <summary>Copies a directory tree without sharing mutable files with the fixture.</summary>
