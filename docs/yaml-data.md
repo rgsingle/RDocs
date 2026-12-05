@@ -50,6 +50,11 @@ description: >
   a single line with spaces.
 ```
 
+Literal block scalars (`|`) preserve line breaks. Folded scalars (`>`) replace line
+breaks between adjacent non-empty lines with spaces and preserve blank-line counts.
+The default chomping mode keeps one trailing line break, `-` strips trailing line
+breaks, and `+` keeps them all.
+
 Numeric values and booleans can be represented as follows:
 
 ```YAML
