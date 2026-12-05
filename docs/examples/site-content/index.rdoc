@@ -4,4 +4,6 @@ title: "Example Site"
 
 Welcome to the example site.
 
+{{ subtitle }}
+
 [About](about/index.html)

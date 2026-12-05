@@ -1,24 +1,23 @@
-using RDocs.CLI;
 using RDocs.Core;
-using RDocs.Core.SiteGenerator;
+using RDocs.Core.Projects;
 using System.Diagnostics;
 
 namespace RDocs.Tests.CLI
 {
-    /// <summary>Exercises site generation through the CLI and core API.</summary>
+    /// <summary>Exercises consolidated project builds using the public core and CLI surfaces.</summary>
     [TestClass]
     public sealed class SiteCommandTests
     {
-        private readonly string _root = Path.Combine(Path.GetTempPath(), "rdocs-site-command-" + Guid.NewGuid().ToString("N"));
+        private readonly string _root = Path.Combine(Path.GetTempPath(), "rdocs-project-build-" + Guid.NewGuid().ToString("N"));
 
-        /// <summary>Creates independent source, template, manifest, and output roots.</summary>
+        /// <summary>Copies the project fixture into an isolated test directory.</summary>
         [TestInitialize]
         public void SetUp()
         {
             CopyDirectory(Path.Combine(AppContext.BaseDirectory, "Fixtures", "SiteGeneration"), _root);
         }
 
-        /// <summary>Removes the independent fixture.</summary>
+        /// <summary>Removes the isolated fixture.</summary>
         [TestCleanup]
         public void TearDown()
         {
@@ -26,260 +25,276 @@ namespace RDocs.Tests.CLI
                 Directory.Delete(_root, true);
         }
 
-        /// <summary>Gets the fixture's manifest path.</summary>
-        private string Manifest => Path.Combine(_root, "manifests", "site.yaml");
+        /// <summary>Gets the copied project's configuration path.</summary>
+        private string ProjectPath => Path.Combine(_root, "project.yaml");
 
-        /// <summary>Gets the fixture's output directory.</summary>
+        /// <summary>Gets the copied project's output directory.</summary>
         private string Output => Path.Combine(_root, "output");
 
-        /// <summary>Renders evaluated content with selected templates and replaces only declared files.</summary>
+        /// <summary>Builds HTML and raw documents and recursively copies assets without changing bytes.</summary>
         [TestMethod]
-        public void Run_Generate_GeneratesPagesAndRecursiveAssetsAndRebuilds()
+        public void Build_MixedDocumentsAndAssets_RendersNestedShellsAndCopiesRawTrees()
         {
+            Directory.CreateDirectory(Path.Combine(_root, "content", "static", "empty"));
             Directory.CreateDirectory(Path.Combine(Output, "guide"));
-            File.WriteAllText(Path.Combine(Output, "guide", "index.html"), "old page");
-            File.WriteAllText(Path.Combine(Output, "unrelated.txt"), "keep");
-            var console = new MemoryConsole();
-            var application = CreateApplication(console);
+            Directory.CreateDirectory(Path.Combine(Output, "assets", "nested"));
+            File.WriteAllText(Path.Combine(Output, "guide", "index.html"), "stale page");
+            File.WriteAllBytes(Path.Combine(Output, "assets", "nested", "image.bin"), [8, 8]);
+            File.WriteAllText(Path.Combine(Output, "unrelated.txt"), "preserve");
 
-            int result = application.Run(Arguments());
+            Build();
 
-            Assert.AreEqual((int)ExitCode.Success, result, console.Error.ToString());
-            string first = File.ReadAllText(Path.Combine(Output, "guide", "index.html"));
-            StringAssert.Contains(first, "<title>Ada &amp; Co</title>");
-            StringAssert.Contains(first, "<h1>Ada &amp; Co</h1><p>Included");
-            StringAssert.Contains(first, "<a>bad</a>");
+            string home = File.ReadAllText(Path.Combine(Output, "guide", "index.html"));
+            StringAssert.Contains(home, "<title>Ada &amp; Co</title>");
+            StringAssert.Contains(home, "<h1>Ada &amp; Co</h1><p>Included");
             StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "about.html")), "<article><h1>Second</h1></article>");
-            CollectionAssert.AreEqual(new byte[] { 0, 1, 255, 42 }, File.ReadAllBytes(Path.Combine(Output, "assets", "nested", "image.bin")));
+            string rawSource = File.ReadAllText(Path.Combine(_root, "content", "raw.rdoc"));
+            string expectedRaw = rawSource[(rawSource.IndexOf('\n') + 1)..];
+            Assert.AreEqual(expectedRaw, File.ReadAllText(Path.Combine(Output, "reference.txt")));
+            CollectionAssert.AreEqual(
+                File.ReadAllBytes(Path.Combine(_root, "content", "static", "nested", "image.bin")),
+                File.ReadAllBytes(Path.Combine(Output, "assets", "nested", "image.bin")));
+            CollectionAssert.AreEqual(
+                File.ReadAllBytes(Path.Combine(_root, "content", "static", "raw.html")),
+                File.ReadAllBytes(Path.Combine(Output, "assets", "raw.html")));
+            Assert.IsTrue(Directory.Exists(Path.Combine(Output, "assets", "empty")));
+            Assert.AreEqual("preserve", File.ReadAllText(Path.Combine(Output, "unrelated.txt")));
+        }
+
+        /// <summary>Rebuilding replaces declared documents and assets without removing unrelated files.</summary>
+        [TestMethod]
+        public void Build_Rebuild_ReplacesDeclaredFilesAndPreservesUnrelatedFiles()
+        {
+            Build();
+            File.WriteAllText(Path.Combine(Output, "unrelated.txt"), "keep");
             File.WriteAllText(Path.Combine(_root, "content", "two.rdoc"), "---\n# Updated");
             File.WriteAllBytes(Path.Combine(_root, "content", "static", "nested", "image.bin"), [255, 0, 9]);
-            Assert.AreEqual((int)ExitCode.Success, application.Run(Arguments()), console.Error.ToString());
-            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "about.html")), "Updated");
-            Assert.AreEqual("keep", File.ReadAllText(Path.Combine(Output, "unrelated.txt")));
+
+            Build();
+
+            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "about.html")), "<h1>Updated</h1>");
             CollectionAssert.AreEqual(new byte[] { 255, 0, 9 }, File.ReadAllBytes(Path.Combine(Output, "assets", "nested", "image.bin")));
+            Assert.AreEqual("keep", File.ReadAllText(Path.Combine(Output, "unrelated.txt")));
         }
 
-        /// <summary>Runs the checked-in sample using its supplied content root.</summary>
+        /// <summary>Applies project data after local values while keeping include scopes explicit.</summary>
         [TestMethod]
-        public void Run_DocumentedExample_GeneratesPagesAndAsset()
+        public void Build_ProjectDataOverridesAndNullAndIncludesRemainScoped()
         {
-            string examples = Path.Combine(AppContext.BaseDirectory, "examples");
-            var console = new MemoryConsole();
-            int result = CreateApplication(console).Run(["generate", Path.Combine(examples, "site.yaml"), Path.Combine(examples, "site-content"), Path.Combine(_root, "templates"), Output]);
-            Assert.AreEqual((int)ExitCode.Success, result, console.Error.ToString());
-            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "index.html")), "Example Site");
-            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "about", "index.html")), "About");
-            Assert.AreEqual(File.ReadAllText(Path.Combine(examples, "site-content", "static", "notice.txt")), File.ReadAllText(Path.Combine(Output, "assets", "notice.txt")));
+            File.WriteAllText(
+                Path.Combine(_root, "content", "one.rdoc"),
+                "title: local\nnullable: local\n---\n{{ title }}|[{{ nullable }}]|{% INCLUDE \"child.rdoc\" WITH title AS mapped %}");
+            File.WriteAllText(Path.Combine(_root, "content", "child.rdoc"), "title: child\n---\n[{{ title }}:{{ mapped }}]");
+            File.WriteAllText(
+                ProjectPath,
+                """
+                sourceDirectory: content
+                outputDirectory: output
+                data:
+                  title: project
+                  nullable: null
+                documents:
+                  - input: one.rdoc
+                    output: result.txt
+                """);
+
+            Build();
+
+            Assert.AreEqual("project|[]|[child:project]", File.ReadAllText(Path.Combine(Output, "result.txt")));
         }
 
-        /// <summary>Reports failed RDoc evaluation rather than rendering raw template text.</summary>
+        /// <summary>Leaves earlier outputs published when a later selected shell is missing.</summary>
         [TestMethod]
-        public void Run_Generate_RenderFailureReportsErrorWithoutPublishingThatPage()
-        {
-            File.WriteAllText(Path.Combine(_root, "content", "one.rdoc"), "---\n{{ missing }}");
-            var console = new MemoryConsole();
-            Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(Arguments()));
-            StringAssert.Contains(console.Error.ToString(), "missing");
-            Assert.IsFalse(File.Exists(Path.Combine(Output, "guide", "index.html")));
-        }
-
-        /// <summary>Reports missing templates and leaves earlier published pages in place.</summary>
-        [TestMethod]
-        public void Run_Generate_TemplateFailureMayLeaveEarlierPage()
+        public void Build_MissingLaterTemplate_LeavesEarlierDocumentPublished()
         {
             File.Delete(Path.Combine(_root, "templates", "alternate.html"));
-            var console = new MemoryConsole();
-            Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(Arguments()));
-            StringAssert.Contains(console.Error.ToString(), "alternate.html");
+
+            Assert.ThrowsExactly<FileNotFoundException>(() => Build());
+
             Assert.IsTrue(File.Exists(Path.Combine(Output, "guide", "index.html")));
             Assert.IsFalse(File.Exists(Path.Combine(Output, "about.html")));
         }
 
-        /// <summary>Reports invalid page template placeholders without replacing the destination.</summary>
+        /// <summary>Preserves the destination when document evaluation fails.</summary>
         [TestMethod]
-        public void Run_Generate_InvalidTemplate_PreservesDestination()
-        {
-            File.WriteAllText(Path.Combine(_root, "templates", "page.html"), "<main>{{body}}</main>");
-            Directory.CreateDirectory(Path.Combine(Output, "guide"));
-            string destination = Path.Combine(Output, "guide", "index.html");
-            File.WriteAllText(destination, "previous");
-            var console = new MemoryConsole();
-            Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(Arguments()));
-            StringAssert.Contains(console.Error.ToString(), "page.html");
-            Assert.AreEqual("previous", File.ReadAllText(destination));
-        }
-
-        /// <summary>Rejects destination conflicts before any output is published.</summary>
-        [TestMethod]
-        public void Generate_AssetDestinationBlockedByFile_PreservesExistingOutput()
-        {
-            Directory.CreateDirectory(Output);
-            File.WriteAllText(Path.Combine(Output, "assets"), "keep");
-            var config = SiteConfigurationLoader.Load(Manifest, Path.Combine(_root, "content"), Path.Combine(_root, "templates"), Output);
-            Assert.ThrowsExactly<IOException>(() => new SiteGenerator(config).Generate());
-            Assert.AreEqual("keep", File.ReadAllText(Path.Combine(Output, "assets")));
-            Assert.IsFalse(File.Exists(Path.Combine(Output, "guide", "index.html")));
-        }
-
-        /// <summary>Rejects a file blocking an empty asset destination before publishing pages.</summary>
-        [TestMethod]
-        public void Generate_EmptyAssetDestinationBlockedByAncestorFile_DoesNotPublish()
-        {
-            Directory.CreateDirectory(Path.Combine(_root, "content", "empty"));
-            Directory.CreateDirectory(Output);
-            File.WriteAllText(Path.Combine(Output, "blocked"), "keep");
-            File.WriteAllText(Manifest, "pages:\n  - source: one.rdoc\n    destination: index.html\nassets:\n  source: empty\n  destination: blocked/assets");
-            var config = SiteConfigurationLoader.Load(Manifest, Path.Combine(_root, "content"), Path.Combine(_root, "templates"), Output);
-            Assert.ThrowsExactly<IOException>(() => new SiteGenerator(config).Generate());
-            Assert.AreEqual("keep", File.ReadAllText(Path.Combine(Output, "blocked")));
-            Assert.IsFalse(File.Exists(Path.Combine(Output, "index.html")));
-        }
-
-        /// <summary>Generates multiple evaluated pages and recursive assets directly through the core API.</summary>
-        [TestMethod]
-        public void Generate_CoreApi_RendersSelectedTemplatesAndReplacesAssetBytes()
-        {
-            Directory.CreateDirectory(Path.Combine(Output, "assets", "nested"));
-            File.WriteAllBytes(Path.Combine(Output, "assets", "nested", "image.bin"), [8, 8]);
-            var config = SiteConfigurationLoader.Load(Manifest, Path.Combine(_root, "content"), Path.Combine(_root, "templates"), Output);
-            new SiteGenerator(config).Generate();
-            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "guide", "index.html")), "Ada &amp; Co");
-            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "about.html")), "<article><h1>Second</h1></article>");
-            CollectionAssert.AreEqual(new byte[] { 0, 1, 255, 42 }, File.ReadAllBytes(Path.Combine(Output, "assets", "nested", "image.bin")));
-        }
-
-        /// <summary>Propagates a template error after earlier pages have been published.</summary>
-        [TestMethod]
-        public void Generate_CoreApi_MissingTemplateLeavesEarlierPage()
-        {
-            File.Delete(Path.Combine(_root, "templates", "alternate.html"));
-            var config = SiteConfigurationLoader.Load(Manifest, Path.Combine(_root, "content"), Path.Combine(_root, "templates"), Output);
-            var exception = Assert.ThrowsExactly<FileNotFoundException>(() => new SiteGenerator(config).Generate());
-            StringAssert.Contains(exception.Message, "alternate.html");
-            Assert.IsTrue(File.Exists(Path.Combine(Output, "guide", "index.html")));
-            Assert.IsFalse(File.Exists(Path.Combine(Output, "about.html")));
-        }
-
-        /// <summary>Propagates evaluation failures rather than rendering raw source.</summary>
-        [TestMethod]
-        public void Generate_CoreApi_EvaluationFailurePreservesDestination()
+        public void Build_EvaluationFailure_PreservesExistingDestination()
         {
             File.WriteAllText(Path.Combine(_root, "content", "one.rdoc"), "---\n{{ missing }}");
             Directory.CreateDirectory(Path.Combine(Output, "guide"));
             string destination = Path.Combine(Output, "guide", "index.html");
             File.WriteAllText(destination, "previous");
-            var config = SiteConfigurationLoader.Load(Manifest, Path.Combine(_root, "content"), Path.Combine(_root, "templates"), Output);
-            Assert.ThrowsExactly<RDocRenderException>(() => new SiteGenerator(config).Generate());
+
+            Assert.ThrowsExactly<RDocRenderException>(() => Build());
+
             Assert.AreEqual("previous", File.ReadAllText(destination));
         }
 
-        /// <summary>Propagates invalid template errors without replacing the affected page.</summary>
+        /// <summary>Rejects blocked output ancestors before publishing documents.</summary>
         [TestMethod]
-        public void Generate_CoreApi_InvalidTemplatePreservesDestination()
+        public void Build_OutputAncestorIsFile_PreservesExistingFileAndPublishesNothing()
         {
-            File.WriteAllText(Path.Combine(_root, "templates", "page.html"), "<main>{{body}}</main>");
-            Directory.CreateDirectory(Path.Combine(Output, "guide"));
-            string destination = Path.Combine(Output, "guide", "index.html");
-            File.WriteAllText(destination, "previous");
-            var config = SiteConfigurationLoader.Load(Manifest, Path.Combine(_root, "content"), Path.Combine(_root, "templates"), Output);
-            Assert.ThrowsExactly<FormatException>(() => new SiteGenerator(config).Generate());
-            Assert.AreEqual("previous", File.ReadAllText(destination));
+            Directory.CreateDirectory(Output);
+            File.WriteAllText(Path.Combine(Output, "blocked"), "preserve");
+            File.WriteAllText(
+                ProjectPath,
+                """
+                sourceDirectory: content
+                outputDirectory: output
+                documents:
+                  - input: one.rdoc
+                    output: blocked/nested.md
+                """);
+
+            Assert.ThrowsExactly<IOException>(() => Build());
+
+            Assert.AreEqual("preserve", File.ReadAllText(Path.Combine(Output, "blocked")));
+            Assert.IsFalse(File.Exists(Path.Combine(Output, "blocked", "nested.md")));
         }
 
-        /// <summary>Rejects a linked asset directory in the core API before publication.</summary>
+        /// <summary>Rejects a linked asset directory before publishing any document.</summary>
         [TestMethod]
-        public void Generate_CoreApi_LinkedAssetIsRejected()
+        public void Build_LinkedAssetDirectory_IsRejectedBeforePublication()
         {
             string outside = Path.Combine(_root, "outside");
             Directory.CreateDirectory(outside);
             string link = Path.Combine(_root, "content", "static", "linked");
             CreateDirectoryLink(link, outside);
-            var config = SiteConfigurationLoader.Load(Manifest, Path.Combine(_root, "content"), Path.Combine(_root, "templates"), Output);
-            var exception = Assert.ThrowsExactly<IOException>(() => new SiteGenerator(config).Generate());
-            StringAssert.Contains(exception.Message, "Symbolic links and junctions");
-            Assert.IsFalse(Directory.Exists(Output));
-            Directory.Delete(link);
+
+            try
+            {
+                var exception = Assert.ThrowsExactly<IOException>(() => Build());
+                StringAssert.Contains(exception.Message, "Symbolic links and junctions");
+                Assert.IsFalse(Directory.Exists(Output));
+            }
+            finally
+            {
+                Directory.Delete(link);
+            }
         }
 
-        /// <summary>Rejects an output junction before it can redirect writes outside the output tree.</summary>
+        /// <summary>Rejects a linked output subtree before it can redirect writes.</summary>
         [TestMethod]
-        public void Run_Generate_OutputJunction_IsRejected()
+        public void Build_LinkedOutputAncestor_IsRejected()
         {
             Directory.CreateDirectory(Output);
             string outside = Path.Combine(_root, "outside");
             Directory.CreateDirectory(outside);
             string link = Path.Combine(Output, "guide");
             CreateDirectoryLink(link, outside);
-            var console = new MemoryConsole();
-            Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(Arguments()));
-            StringAssert.Contains(console.Error.ToString(), "Symbolic links and junctions");
-            Assert.IsFalse(File.Exists(Path.Combine(outside, "index.html")));
-            Directory.Delete(link);
+
+            try
+            {
+                var exception = Assert.ThrowsExactly<IOException>(() => Build());
+                StringAssert.Contains(exception.Message, "Symbolic links and junctions");
+                Assert.IsFalse(File.Exists(Path.Combine(outside, "index.html")));
+            }
+            finally
+            {
+                Directory.Delete(link);
+            }
         }
 
-        /// <summary>Rejects linked asset subdirectories before traversing or publishing pages.</summary>
+        /// <summary>Runs the checked-in project example as an isolated public CLI process.</summary>
         [TestMethod]
-        public void Run_Generate_AssetJunction_IsRejected()
+        public void Build_DocumentedExample_PublicCliBuildsCopiedExample()
         {
-            string outside = Path.Combine(_root, "outside");
-            Directory.CreateDirectory(outside);
-            File.WriteAllText(Path.Combine(outside, "secret.txt"), "not an asset");
-            string link = Path.Combine(_root, "content", "static", "linked");
-            CreateDirectoryLink(link, outside);
-            var console = new MemoryConsole();
-            Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(Arguments()));
-            StringAssert.Contains(console.Error.ToString(), "Symbolic links and junctions");
-            Assert.IsFalse(Directory.Exists(Output));
-            Directory.Delete(link);
+            string exampleRoot = Path.Combine(_root, "example");
+            CopyDirectory(Path.Combine(AppContext.BaseDirectory, "examples"), exampleRoot);
+            string projectPath = Path.Combine(exampleRoot, "project.yaml");
+
+            string cliAssembly = typeof(RDocs.CLI.RDocApplication).Assembly.Location;
+            var start = new ProcessStartInfo("dotnet")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                WorkingDirectory = exampleRoot
+            };
+            start.ArgumentList.Add(cliAssembly);
+            start.ArgumentList.Add("build");
+            start.ArgumentList.Add(projectPath);
+
+            using var process = Process.Start(start)!;
+            string standardOutput = process.StandardOutput.ReadToEnd();
+            string standardError = process.StandardError.ReadToEnd();
+            process.WaitForExit();
+
+            Assert.AreEqual(0, process.ExitCode, standardOutput + standardError);
+            StringAssert.Contains(File.ReadAllText(Path.Combine(exampleRoot, "output", "index.html")), "Example Site");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(exampleRoot, "output", "about", "index.html")), "About");
+            CollectionAssert.AreEqual(
+                File.ReadAllBytes(Path.Combine(exampleRoot, "site-content", "static", "notice.txt")),
+                File.ReadAllBytes(Path.Combine(exampleRoot, "output", "assets", "notice.txt")));
         }
 
-        /// <summary>Rejects a linked output root even when it points into the source tree.</summary>
+        /// <summary>Selects HTML only for the .html extension regardless of casing.</summary>
         [TestMethod]
-        public void Run_Generate_LinkedOutputRoot_IsRejected()
+        public void Build_OutputExtensions_SelectHtmlOrRaw()
         {
-            CreateDirectoryLink(Output, Path.Combine(_root, "content"));
-            var console = new MemoryConsole();
-            Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(Arguments()));
-            StringAssert.Contains(console.Error.ToString(), "Symbolic links and junctions");
-            Assert.IsFalse(File.Exists(Path.Combine(_root, "content", "guide", "index.html")));
-            Directory.Delete(Output);
+            File.WriteAllText(ProjectPath,
+                """
+                sourceDirectory: content
+                templateDirectory: templates
+                outputDirectory: output
+                documents:
+                  - input: two.rdoc
+                    output: upper.HTML
+                  - input: two.rdoc
+                    output: raw.htm
+                  - input: two.rdoc
+                    output: extensionless
+                """);
+
+            Build();
+
+            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "upper.HTML")), "<h1>Second</h1>");
+            Assert.AreEqual("# Second", File.ReadAllText(Path.Combine(Output, "raw.htm")).Trim());
+            Assert.AreEqual("# Second", File.ReadAllText(Path.Combine(Output, "extensionless")).Trim());
         }
 
-        /// <summary>Rejects a page destination inside the asset destination.</summary>
+        /// <summary>Defers selected template errors and ignores invalid unused templates.</summary>
         [TestMethod]
-        public void Run_Generate_PageAssetCollision_IsRejected()
+        public void Build_InvalidSelectedTemplate_PreservesEarlierAndExistingOutputs()
         {
-            File.WriteAllText(Manifest, "pages:\n  - source: one.rdoc\n    destination: assets/index.html\nassets:\n  source: static\n  destination: assets");
-            var console = new MemoryConsole();
-            Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(Arguments()));
-            StringAssert.Contains(console.Error.ToString(), "conflicts");
-            Assert.IsFalse(Directory.Exists(Output));
+            File.WriteAllText(Path.Combine(_root, "templates", "unused.html"), "{{invalid}}");
+            File.WriteAllText(Path.Combine(_root, "templates", "alternate.html"), "{{invalid}}");
+            Directory.CreateDirectory(Output);
+            string destination = Path.Combine(Output, "about.html");
+            File.WriteAllText(destination, "previous");
+
+            Assert.ThrowsExactly<FormatException>(() => Build());
+
+            Assert.IsTrue(File.Exists(Path.Combine(Output, "guide", "index.html")));
+            Assert.AreEqual("previous", File.ReadAllText(destination));
+            Assert.AreEqual(0, Directory.GetFiles(Output, ".rdocs-*.tmp", SearchOption.AllDirectories).Length);
         }
 
-        /// <summary>Reports usage errors when one of the four paths is absent.</summary>
+        /// <summary>Removes a staging file when replacement of a locked destination fails.</summary>
         [TestMethod]
-        public void Run_Generate_MissingPath_ReturnsUsageFailure()
+        public void Build_LockedDestination_RemovesStagingAndKeepsPriorOutput()
         {
-            var console = new MemoryConsole();
-            Assert.AreEqual((int)ExitCode.UsageFailure, CreateApplication(console).Run(["generate", Manifest]));
-            StringAssert.Contains(console.Error.ToString(), "<source-directory>");
+            if (!OperatingSystem.IsWindows())
+                return;
+
+            Directory.CreateDirectory(Output);
+            string destination = Path.Combine(Output, "about.html");
+            File.WriteAllText(destination, "previous");
+            using (var locked = new FileStream(destination, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                var error = Assert.Throws<Exception>(() => Build());
+                Assert.IsTrue(error is IOException or UnauthorizedAccessException);
+            }
+
+            Assert.IsTrue(File.Exists(Path.Combine(Output, "guide", "index.html")));
+            Assert.AreEqual("previous", File.ReadAllText(destination));
+            Assert.AreEqual(0, Directory.GetFiles(Output, ".rdocs-*.tmp", SearchOption.AllDirectories).Length);
         }
 
-        /// <summary>Exposes generate help and does not register a site alias.</summary>
-        [TestMethod]
-        public void Run_GenerateHelp_DescribesRequiredPaths()
-        {
-            var console = new MemoryConsole();
-            Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run(["generate", "--help"]));
-            StringAssert.Contains(console.Out.ToString(), "generate <manifest> <source-directory> <template-directory> <output-directory>");
-            Assert.IsNull(new CommandLineGrammar().FindRootCommand("site"));
-        }
+        /// <summary>Loads and builds the isolated project using the consolidated core API.</summary>
+        private void Build() => new RDocProjectBuilder(RDocProjectLoader.Load(ProjectPath)).Build();
 
-        /// <summary>Builds a CLI application with a replaceable console.</summary>
-        private static RDocApplication CreateApplication(MemoryConsole console) =>
-            new(new CommandLineParser(), new DiagnosticPresenter(new CommandLineGrammar()), console);
-
-        /// <summary>Copies the checked-in fixture tree into an isolated test directory.</summary>
+        /// <summary>Copies a directory tree without sharing mutable files with the fixture.</summary>
         private static void CopyDirectory(string source, string destination)
         {
             Directory.CreateDirectory(destination);
@@ -294,8 +309,14 @@ namespace RDocs.Tests.CLI
         {
             if (OperatingSystem.IsWindows())
             {
-                var start = new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-                start.Arguments = $"/c mklink /J \"{link}\" \"{target}\"";
+                var start = new ProcessStartInfo("cmd.exe")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    Arguments = $"/c mklink /J \"{link}\" \"{target}\""
+                };
                 using var process = Process.Start(start)!;
                 string error = process.StandardError.ReadToEnd();
                 process.WaitForExit();
@@ -306,8 +327,5 @@ namespace RDocs.Tests.CLI
                 Directory.CreateSymbolicLink(link, target);
             }
         }
-
-        /// <summary>Supplies all four independent fixture paths.</summary>
-        private string[] Arguments() => ["generate", Manifest, Path.Combine(_root, "content"), Path.Combine(_root, "templates"), Output];
     }
 }

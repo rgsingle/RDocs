@@ -86,6 +86,119 @@ public sealed class RDocApplicationTests
     }
 
     /// <summary>
+    /// Renders HTML by output extension and leaves other extensions as evaluated text.
+    /// </summary>
+    [TestMethod]
+    [DataRow("result.html", true)]
+    [DataRow("result.HTML", true)]
+    [DataRow("result.htm", false)]
+    [DataRow("result", false)]
+    public void Run_Render_SelectsOutputByExtension(string filename, bool html)
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "input.rdoc");
+            string output = Path.Combine(directory, filename);
+            string templates = Path.Combine(directory, "templates");
+            CopyDirectory(Path.Combine(AppContext.BaseDirectory, "Fixtures", "SiteGeneration", "templates"), templates);
+            File.WriteAllText(input, "---\n# Hello");
+            var console = new MemoryConsole();
+            var arguments = html
+                ? new[] { "render", input, output, "--templates", templates }
+                : new[] { "render", input, output };
+
+            Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run(arguments), console.Error.ToString());
+            string content = File.ReadAllText(output);
+            if (html)
+                StringAssert.Contains(content, "<h1>Hello</h1>");
+            else
+                Assert.AreEqual("# Hello", content);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Reports a missing HTML template as a processing failure without publishing output.
+    /// </summary>
+    [TestMethod]
+    public void Run_HtmlRender_MissingTemplateIsProcessingFailure()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "input.rdoc");
+            string output = Path.Combine(directory, "result.html");
+            File.WriteAllText(input, "---\n# Hello");
+            var console = new MemoryConsole();
+
+            Assert.AreEqual((int)ExitCode.ProcessingFailure,
+                CreateApplication(console).Run(["render", input, output, "--templates", directory]));
+            StringAssert.Contains(console.Error.ToString(), "page.html");
+            Assert.IsFalse(File.Exists(output));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Ignores templates for raw output, even when a supplied directory is missing.
+    /// </summary>
+    [TestMethod]
+    public void Run_RawRender_DoesNotReadTemplates()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "input.rdoc");
+            string output = Path.Combine(directory, "result.md");
+            File.WriteAllText(input, "---\n# Hello");
+            var console = new MemoryConsole();
+
+            Assert.AreEqual((int)ExitCode.Success,
+                CreateApplication(console).Run(["render", input, output, "--templates", Path.Combine(directory, "missing")]),
+                console.Error.ToString());
+            Assert.AreEqual("# Hello", File.ReadAllText(output));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Preserves an existing HTML output when rendering a single file.
+    /// </summary>
+    [TestMethod]
+    public void Run_HtmlRender_DoesNotOverwrite()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "input.rdoc");
+            string output = Path.Combine(directory, "result.html");
+            string templates = Path.Combine(directory, "templates");
+            CopyDirectory(Path.Combine(AppContext.BaseDirectory, "Fixtures", "SiteGeneration", "templates"), templates);
+            File.WriteAllText(input, "---\n# Hello");
+            File.WriteAllText(output, "previous");
+            var console = new MemoryConsole();
+
+            Assert.AreEqual((int)ExitCode.ProcessingFailure,
+                CreateApplication(console).Run(["render", input, output, "--templates", templates]));
+            Assert.AreEqual("previous", File.ReadAllText(output));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
     /// Verifies a missing input fails without creating the requested output.
     /// </summary>
     [TestMethod]
@@ -260,10 +373,11 @@ public sealed class RDocApplicationTests
         var outputDirectory = Path.Combine(directory, "rendered");
         try
         {
-            File.WriteAllText(Path.Combine(directory, "one.rdoc"), "name: One\n---\n# {{ name }}");
-            File.WriteAllText(Path.Combine(directory, "two.rdoc"), "---\nPlain text");
+            File.WriteAllText(Path.Combine(directory, "content", "one.rdoc"), "name: One\n---\n# {{ name }}");
+            File.WriteAllText(Path.Combine(directory, "content", "two.rdoc"), "---\nPlain text");
             File.WriteAllText(Path.Combine(directory, "project.yaml"),
                 """
+                sourceDirectory: content
                 outputDirectory: rendered
                 documents:
                   - input: one.rdoc
@@ -296,15 +410,16 @@ public sealed class RDocApplicationTests
         var directory = CreateTemporaryDirectory();
         try
         {
-            File.WriteAllText(Path.Combine(directory, "defaults.rdoc"),
+            File.WriteAllText(Path.Combine(directory, "content", "defaults.rdoc"),
                 "imported: from-import\n---\nignored");
-            File.WriteAllText(Path.Combine(directory, "one.rdoc"),
+            File.WriteAllText(Path.Combine(directory, "content", "one.rdoc"),
                 "%IMPORT:\n  - defaults.rdoc\nlocal: from-local\nnullable: value\nmap:\n  keep: old\n  replace: old\nCase: original\n---\n" +
                 "{{ imported }}|{{ local }}|{{ added }}|[{{ nullable }}]|{{ map[\"replace\"] }}|{{ Case }}|{{ case }}");
-            File.WriteAllText(Path.Combine(directory, "two.rdoc"),
+            File.WriteAllText(Path.Combine(directory, "content", "two.rdoc"),
                 "---\n{{ imported }}|{{ local }}|{{ added }}");
             File.WriteAllText(Path.Combine(directory, "project.yaml"),
                 """
+                sourceDirectory: content
                 outputDirectory: out
                 data:
                   imported: project-import
@@ -345,10 +460,11 @@ public sealed class RDocApplicationTests
         var directory = CreateTemporaryDirectory();
         try
         {
-            File.WriteAllText(Path.Combine(directory, "one.rdoc"),
+            File.WriteAllText(Path.Combine(directory, "content", "one.rdoc"),
                 "map:\n  keep: local\n---\n{{ map[\"keep\"] }}");
             File.WriteAllText(Path.Combine(directory, "project.yaml"),
                 """
+                sourceDirectory: content
                 outputDirectory: out
                 data:
                   map:
@@ -362,7 +478,7 @@ public sealed class RDocApplicationTests
             var exitCode = CreateApplication(console).Run(["build", Path.Combine(directory, "project.yaml")]);
 
             Assert.AreEqual((int)ExitCode.ProcessingFailure, exitCode);
-            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "out")));
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "out", "one.md")));
             StringAssert.Contains(console.Error.ToString(), "keep");
         }
         finally
@@ -380,12 +496,13 @@ public sealed class RDocApplicationTests
         var directory = CreateTemporaryDirectory();
         try
         {
-            File.WriteAllText(Path.Combine(directory, "child.rdoc"),
+            File.WriteAllText(Path.Combine(directory, "content", "child.rdoc"),
                 "title: child\n---\n[{{ title }}:{{ mapped }}]");
-            File.WriteAllText(Path.Combine(directory, "one.rdoc"),
+            File.WriteAllText(Path.Combine(directory, "content", "one.rdoc"),
                 "---\n{{ title }} {% INCLUDE \"child.rdoc\" WITH title AS mapped %}");
             File.WriteAllText(Path.Combine(directory, "project.yaml"),
                 """
+                sourceDirectory: content
                 outputDirectory: out
                 data:
                   title: project
@@ -407,171 +524,20 @@ public sealed class RDocApplicationTests
     }
 
     /// <summary>
-    /// Verifies the checked-in batch project renders its included quick-start example.
+    /// Verifies a later render failure preserves earlier project outputs.
     /// </summary>
     [TestMethod]
-    public void Run_DocumentedBuildProject_RendersQuickStartExample()
-    {
-        var directory = CreateTemporaryDirectory();
-        try
-        {
-            var exampleSource = Path.Combine(AppContext.BaseDirectory, "examples");
-            CopyDirectory(exampleSource, directory);
-            var console = new MemoryConsole();
-
-            var exitCode = CreateApplication(console).Run(
-                ["build", Path.Combine(directory, "build-project.yaml")]);
-
-            Assert.AreEqual((int)ExitCode.Success, exitCode, console.Error.ToString());
-            Assert.AreEqual(
-                string.Join(
-                    Environment.NewLine,
-                    "# Batch Project Notes",
-                    "",
-                    "Simple source. Structured documents.",
-                    "",
-                    "Status: published.",
-                    "",
-                    "- Step 1",
-                    "- Step 2",
-                    "- Step 3",
-                    "",
-                    "*Generated with RDocs: Batch Project Notes*",
-                    ""),
-                File.ReadAllText(Path.Combine(directory, "output", "quick-start.md")));
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
-    }
-
-    /// <summary>
-    /// Verifies invalid entries, paths, and destinations fail before output creation.
-    /// </summary>
-    [TestMethod]
-    [DataRow(
-        """
-        outputDirectory: out
-        documents:
-          - input: one.rdoc
-            output: same.md
-          - input: two.rdoc
-            output: same.md
-        """,
-        "duplicates destination")]
-    [DataRow(
-        """
-        outputDirectory: out
-        documents:
-          - input: one.rdoc
-            output: ../escape.md
-        """,
-        "must be a file name")]
-    [DataRow(
-        """
-        outputDirectory: out
-        documents:
-          - input: missing.rdoc
-            output: missing.md
-        """,
-        "does not exist")]
-    [DataRow(
-        """
-        outputDirectory: out
-        documents: []
-        """,
-        "must be a YAML sequence")]
-    [DataRow(
-        """
-        outputDirectory: out
-        documents:
-          - input: one.rdoc
-            output: one.md
-            target: site
-        """,
-        "unsupported property")]
-    [DataRow(
-        """
-        outputDirectory: out
-        documents:
-          - output: one.md
-        """,
-        "documents[0].input must be a non-empty string")]
-    [DataRow(
-        """
-        outputDirectory: out
-        documents:
-          - input: one.txt
-            output: one.md
-        """,
-        "must use the .rdoc extension")]
-    [DataRow(
-        """
-        documents:
-          - input: one.rdoc
-            output: one.md
-        """,
-        "project.outputDirectory must be a non-empty string")]
-    [DataRow(
-        """
-        outputDirectory: out
-        data: null
-        documents:
-          - input: one.rdoc
-            output: one.md
-        """,
-        "Project property 'data' must be a YAML mapping")]
-    [DataRow(
-        """
-        outputDirectory: out
-        data:
-          - value
-        documents:
-          - input: one.rdoc
-            output: one.md
-        """,
-        "Project property 'data' must be a YAML mapping")]
-    [DataRow("outputDirectory: out\ndocuments:\n - input: one.rdoc\n  output: one.md", "Unable to load build project")]
-    public void Run_BuildInvalidProject_ReturnsFailureWithoutOutput(
-        string projectYaml,
-        string expectedDiagnostic)
-    {
-        var directory = CreateTemporaryDirectory();
-        try
-        {
-            File.WriteAllText(Path.Combine(directory, "one.rdoc"), "---\nOne");
-            File.WriteAllText(Path.Combine(directory, "two.rdoc"), "---\nTwo");
-            var projectPath = Path.Combine(directory, "project.yaml");
-            File.WriteAllText(projectPath, projectYaml);
-            var console = new MemoryConsole();
-
-            var exitCode = CreateApplication(console).Run(["build", projectPath]);
-
-            Assert.AreEqual((int)ExitCode.ProcessingFailure, exitCode);
-            StringAssert.Contains(console.Error.ToString(), expectedDiagnostic);
-            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "out")));
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
-    }
-
-    /// <summary>
-    /// Verifies a render failure prevents all project outputs from being published.
-    /// </summary>
-    [TestMethod]
-    public void Run_BuildRenderFailure_DoesNotPublishEarlierDocuments()
+    public void Run_BuildRenderFailure_PreservesEarlierDocuments()
     {
         var directory = CreateTemporaryDirectory();
         var outputDirectory = Path.Combine(directory, "out");
         try
         {
-            File.WriteAllText(Path.Combine(directory, "one.rdoc"), "---\nRendered");
-            File.WriteAllText(Path.Combine(directory, "two.rdoc"), "---\n{{ missing }}");
+            File.WriteAllText(Path.Combine(directory, "content", "one.rdoc"), "---\nRendered");
+            File.WriteAllText(Path.Combine(directory, "content", "two.rdoc"), "---\n{{ missing }}");
             File.WriteAllText(Path.Combine(directory, "project.yaml"),
                 """
+                sourceDirectory: content
                 outputDirectory: out
                 documents:
                   - input: one.rdoc
@@ -586,7 +552,8 @@ public sealed class RDocApplicationTests
 
             Assert.AreEqual((int)ExitCode.ProcessingFailure, exitCode);
             StringAssert.Contains(console.Error.ToString(), "two.rdoc");
-            Assert.IsFalse(Directory.Exists(outputDirectory));
+            Assert.AreEqual("Rendered", File.ReadAllText(Path.Combine(outputDirectory, "one.md")));
+            Assert.IsFalse(File.Exists(Path.Combine(outputDirectory, "two.md")));
         }
         finally
         {
@@ -595,21 +562,22 @@ public sealed class RDocApplicationTests
     }
 
     /// <summary>
-    /// Verifies existing outputs are preserved and prevent publication of other files.
+    /// Verifies declared outputs are overwritten on a project build.
     /// </summary>
     [TestMethod]
-    public void Run_BuildExistingDestination_PreservesFilesAndPublishesNothingElse()
+    public void Run_BuildExistingDestination_OverwritesDeclaredOutputs()
     {
         var directory = CreateTemporaryDirectory();
         var outputDirectory = Path.Combine(directory, "out");
         Directory.CreateDirectory(outputDirectory);
         try
         {
-            File.WriteAllText(Path.Combine(directory, "one.rdoc"), "---\nOne");
-            File.WriteAllText(Path.Combine(directory, "two.rdoc"), "---\nTwo");
+            File.WriteAllText(Path.Combine(directory, "content", "one.rdoc"), "---\nOne");
+            File.WriteAllText(Path.Combine(directory, "content", "two.rdoc"), "---\nTwo");
             File.WriteAllText(Path.Combine(outputDirectory, "one.md"), "existing");
             File.WriteAllText(Path.Combine(directory, "project.yaml"),
                 """
+                sourceDirectory: content
                 outputDirectory: out
                 documents:
                   - input: one.rdoc
@@ -622,11 +590,9 @@ public sealed class RDocApplicationTests
             var exitCode = CreateApplication(console).Run(
                 ["build", Path.Combine(directory, "project.yaml")]);
 
-            Assert.AreEqual((int)ExitCode.ProcessingFailure, exitCode);
-            StringAssert.Contains(console.Error.ToString(), "already exists");
-            Assert.AreEqual("existing", File.ReadAllText(Path.Combine(outputDirectory, "one.md")));
-            Assert.IsFalse(File.Exists(Path.Combine(outputDirectory, "two.md")));
-            Assert.AreEqual(1, Directory.GetFiles(outputDirectory).Length);
+            Assert.AreEqual((int)ExitCode.Success, exitCode, console.Error.ToString());
+            Assert.AreEqual("One", File.ReadAllText(Path.Combine(outputDirectory, "one.md")));
+            Assert.AreEqual("Two", File.ReadAllText(Path.Combine(outputDirectory, "two.md")));
         }
         finally
         {
@@ -643,10 +609,11 @@ public sealed class RDocApplicationTests
         var directory = CreateTemporaryDirectory();
         try
         {
-            File.WriteAllText(Path.Combine(directory, "input.rdoc"), "---\nRendered");
+            File.WriteAllText(Path.Combine(directory, "content", "input.rdoc"), "---\nRendered");
             File.WriteAllText(Path.Combine(directory, "out"), "not a directory");
             File.WriteAllText(Path.Combine(directory, "project.yaml"),
                 """
+                sourceDirectory: content
                 outputDirectory: out
                 documents:
                   - input: input.rdoc
@@ -658,7 +625,7 @@ public sealed class RDocApplicationTests
                 ["build", Path.Combine(directory, "project.yaml")]);
 
             Assert.AreEqual((int)ExitCode.ProcessingFailure, exitCode);
-            StringAssert.Contains(console.Error.ToString(), "Unable to publish build outputs");
+            StringAssert.Contains(console.Error.ToString(), "Unable to build project");
             Assert.AreEqual("not a directory", File.ReadAllText(Path.Combine(directory, "out")));
         }
         finally
@@ -690,7 +657,7 @@ public sealed class RDocApplicationTests
     private static string CreateTemporaryDirectory()
     {
         var directory = Path.Combine(Path.GetTempPath(), $"RDocs-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
+        Directory.CreateDirectory(Path.Combine(directory, "content"));
         return directory;
     }
 

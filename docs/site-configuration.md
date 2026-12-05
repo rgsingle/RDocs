@@ -1,66 +1,82 @@
-# Site configuration
+# Project configuration
 
-`RDocs.Core.SiteGenerator.SiteConfigurationLoader` loads a site manifest and
-validates its inputs. `SiteGenerator` uses this configuration to generate a site,
-and the CLI exposes the same pipeline as `generate`.
+The `build` command uses one project file for document rendering and asset
+copying. The same schema supports Markdown/raw outputs and HTML pages, replacing
+the former separate batch-project and site-manifest examples.
 
-The loader requires four paths: a manifest file, document source directory,
-flat template directory, and output directory. Relative arguments are
-resolved against the current working directory. Paths inside the manifest
-are relative to their designated roots, not to the manifest file:
+The project file declares `sourceDirectory` and `outputDirectory`. If any
+document output has a case-insensitive `.html` extension, it must also declare
+`templateDirectory`; otherwise, it is optional. Those directory paths are resolved
+relative to the project file. Optional `data` is a YAML mapping of values
+applied to each top-level document after its local and imported values.
+
+Each document entry has an `input` relative to `sourceDirectory` and an `output`
+relative to `outputDirectory`. Inputs are `.rdoc` files. The output extension
+determines rendering: `.html` outputs parse the evaluated RDoc result as
+Markdown and render HTML; all other extensions receive the evaluated result
+as raw text. HTML documents may specify an optional `template` filename.
+The optional `assets` mapping declares a source directory relative to
+`sourceDirectory` and a destination directory relative to `outputDirectory`;
+files and directories are copied recursively with their bytes preserved.
 
 ```yaml
-pages:
-  - source: guide/start.rdoc
-    destination: guide/index.html
-  - source: about.rdoc
-    destination: about.html
-    template: custom-page.html
+sourceDirectory: content
+templateDirectory: templates
+outputDirectory: output
+data:
+  edition: "Example build"
+documents:
+  - input: guide/start.rdoc
+    output: guide/index.html
+    template: page.html
+  - input: notes.rdoc
+    output: notes.md
 assets:
   source: static
   destination: assets
 ```
 
-`pages` is a non-empty sequence. Each `source` is an existing `.rdoc` file
-under the document source directory, and each `destination` is an `.html`
-path under the output directory. An optional `template` is a filename in the
-template directory; when omitted, it selects `page.html`.
+`template` must be a lowercase `.html` filename directly inside
+`templateDirectory`; when omitted, `page.html` is selected. Every required
+component template is also read directly from that directory. The canonical
+HTML templates are in `src/RDocs.Core/Rendering/HTML/Templates`; the
+application build and publish outputs include them in a `templates` directory
+beside the application. This checkout has no root `templates/` directory.
+For portability, the checked-in example bundles the canonical page and
+component templates it uses in `docs/examples/templates`; its directory
+settings are all relative to the project file.
+The project file uses the same YAML subset as [document data](yaml-data.md);
+unknown keys, directives, and invalid declarations are errors.
 
-The optional `assets` mapping declares exactly one source folder and one
-destination folder. Its `source` is relative to the document source directory;
-its `destination` is relative to the output directory. Generation copies files
-and directories recursively, preserving file bytes.
+## Migration
 
-```csharp
-var site = SiteConfigurationLoader.Load(
-    "site.yaml", "content", "templates", "output");
-new SiteGenerator(site).Generate();
-```
+The old batch schema must add `sourceDirectory`; its document inputs are now
+relative to that directory. For an old site manifest, move the source, template,
+and output directory arguments into `sourceDirectory`, `templateDirectory`,
+and `outputDirectory`, rename `pages` to `documents`, and rename each page's
+`source` and `destination` to `input` and `output`. Asset keys are unchanged.
+Invoke `build project.yaml`; `generate` is no longer available.
 
-The loader returns absolute paths, an ordered read-only list of pages, and an
-optional asset folder. It validates page-template filenames but does not read
-or require template files; it does not create the output directory. The
-manifest uses the existing [YAML subset](yaml-data.md), but site manifests do
-not support YAML directives. Unknown keys and invalid declarations are errors.
-
-From the repository root, build and run the checked-in example with:
+The checked-in [`project.yaml`](examples/project.yaml) demonstrates Markdown
+and HTML documents, project data, a selected page template, and copied assets.
+From the repository root, build and run it with:
 
 ```console
-dotnet run --project src\RDocs -- generate docs\examples\site.yaml docs\examples\site-content src\RDocs\bin\Debug\net10.0\templates docs\examples\site-output
+dotnet run --project src\RDocs -- build docs\examples\project.yaml
 ```
 
-The output contains two HTML pages and `assets/notice.txt`. The four paths
-are always supplied explicitly and resolve relative to the working directory.
-Each page is evaluated as an RDoc (including its data and includes) before
-Markdown-to-HTML rendering; a failed evaluation is never used as raw Markdown.
-HTML content is escaped and URLs follow the renderer's default safety policy.
-Templates are trusted HTML.
+The example keeps its `site-content`, `templates`, and `output` roots separate,
+so the source and output trees do not overlap. It writes `index.md`, `index.html`, `about/index.html`, and
+`assets/notice.txt` beneath `docs/examples/output/`. All documents are evaluated
+as RDoc before extension-based output rendering; a failed evaluation is never
+used as raw Markdown. HTML content is escaped and URLs follow the renderer's
+default safety policy. Templates are trusted HTML.
 
-Generation replaces existing files at declared page and asset destinations
-without deleting unrelated files. It checks paths and collisions before writing,
-then publishes each file individually. A later error can leave earlier outputs
-in place; rerunning replaces those destinations again. Remove stale outputs
-manually if declarations have been removed.
+Build replaces existing files at declared document and asset destinations
+without deleting unrelated files. It produces outputs as it proceeds, so a
+later error can leave earlier outputs in place; rerunning replaces those
+destinations again. Remove stale outputs manually if declarations have been
+removed.
 
 ## Flat templates
 
@@ -87,15 +103,18 @@ This folder can be passed as the template directory.
 
 ## Path safety
 
-Manifest paths cannot be rooted or contain `..` segments. Input files and
-directories must exist. The output directory may be absent, but it must not
-overlap the document source, template, or asset source trees. Page destinations
-must not overlap one another or the asset destination directory. Comparisons
-use the operating system's path casing rules.
+The source directory and declared input and asset-source paths must exist; the
+output directory may be absent. The source and output directories must not
+overlap, nor may the template and output directories. Document inputs and
+outputs, plus asset source and destination paths, must be relative to their
+declared roots and cannot contain `..` segments. Document output paths must not
+overlap one another or asset destinations. Comparisons use the operating
+system's path casing rules.
 
-The loader's checks are lexical. Generation additionally rejects symbolic links
-and junctions in configured paths, asset entries, and output path components,
-and checks output conflicts before writing. This deliberately conservative policy
-also rejects linked ancestors of the supplied roots. It does not guard against
-concurrent filesystem changes between checking and use; generate only in a
-trusted workspace that other processes cannot modify during the run.
+Project validation checks paths lexically. Build additionally rejects symbolic
+links and junctions in configured paths, asset entries, and output path
+components, and checks output conflicts before writing. This deliberately
+conservative policy also rejects linked ancestors of the supplied roots. It
+does not guard against concurrent filesystem changes between checking and use;
+build only in a trusted workspace that other processes cannot modify during
+the run.

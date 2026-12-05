@@ -25,6 +25,8 @@ public sealed class DiagnosticPresenterTests
             "Usage: RDocs <command> [arguments] [options]");
         StringAssert.Contains(help, "Commands:");
         StringAssert.Contains(help, "render");
+        StringAssert.Contains(help, "build");
+        Assert.IsFalse(help.Contains("generate", StringComparison.OrdinalIgnoreCase));
         StringAssert.Contains(help, "help");
         StringAssert.Contains(help, "Compatibility usage:");
         Assert.AreEqual(string.Empty, console.Error.ToString());
@@ -45,6 +47,7 @@ public sealed class DiagnosticPresenterTests
             help,
             "Usage: RDocs render <input> [output] [options]");
         StringAssert.Contains(help, "-o, --output <value>");
+        StringAssert.Contains(help, "--templates <value>");
         StringAssert.Contains(help, "-h, --help");
     }
 

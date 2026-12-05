@@ -13,12 +13,12 @@ namespace RDocs.CLI
         public CommandKind Kind { get; }
 
         /// <summary>
-        /// Gets the source document path for render or source directory for generate.
+        /// Gets the source document path for render.
         /// </summary>
         public string? InputPath { get; }
 
         /// <summary>
-        /// Gets the destination path for render or output directory for generate.
+        /// Gets the destination path for render.
         /// </summary>
         public string? OutputPath { get; }
 
@@ -28,12 +28,12 @@ namespace RDocs.CLI
         public string? HelpTarget { get; }
 
         /// <summary>
-        /// Gets the build project file or site manifest path.
+        /// Gets the build project file path.
         /// </summary>
         public string? ProjectFilePath { get; }
 
         /// <summary>
-        /// Gets the template directory for a generate command.
+        /// Gets the template directory for an HTML render.
         /// </summary>
         public string? TemplateDirectory { get; }
 
@@ -59,12 +59,12 @@ namespace RDocs.CLI
         /// <summary>
         /// Creates a command that renders an input document to an output path.
         /// </summary>
-        public static CliCommand Render(string inputPath, string outputPath)
+        public static CliCommand Render(string inputPath, string outputPath, string? templateDirectory = null)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(inputPath);
             ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
-            return new(CommandKind.Render, inputPath, outputPath, null, null);
+            return new(CommandKind.Render, inputPath, outputPath, null, null, templateDirectory);
         }
 
         /// <summary>
@@ -77,16 +77,5 @@ namespace RDocs.CLI
             return new(CommandKind.Build, null, null, null, projectFilePath);
         }
 
-        /// <summary>
-        /// Creates a command that generates a site from four explicit paths.
-        /// </summary>
-        public static CliCommand Generate(string manifest, string sourceDirectory, string templateDirectory, string outputDirectory)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(manifest);
-            ArgumentException.ThrowIfNullOrWhiteSpace(sourceDirectory);
-            ArgumentException.ThrowIfNullOrWhiteSpace(templateDirectory);
-            ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
-            return new(CommandKind.Generate, sourceDirectory, outputDirectory, null, manifest, templateDirectory);
-        }
     }
 }

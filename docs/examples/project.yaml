@@ -1,0 +1,17 @@
+sourceDirectory: site-content
+templateDirectory: templates
+outputDirectory: output
+data:
+  subtitle: "Built with one project file."
+documents:
+  - input: index.rdoc
+    output: index.md
+  - input: index.rdoc
+    output: index.html
+    template: page.html
+  - input: about.rdoc
+    output: about/index.html
+    template: page.html
+assets:
+  source: static
+  destination: assets

@@ -44,7 +44,7 @@ properties expose that configuration; nested override objects remain shared with
 the caller. `Render()` copies document data and applies overrides, replacing
 same-named values (including null) and adding new keys without modifying document data.
 
-`string Render()` traverses template sections in order, preserving literal text, omitting comments, and evaluating expressions against the merged data. Results are formatted with invariant culture, with null emitted as empty text. Expression failures are reported as source-located `RDocRenderException` instances. Conditionals and loops follow the linked section targets. Loop bindings shadow outer values until the loop ends, and enumerators are disposed. Empty templates return an empty string. INCLUDE resolves paths relative to the containing document and renders the child using its own data and explicitly mapped overrides; circular INCLUDE references are rejected. The CLI loads and renders an `.rdoc` file, then writes the output without replacing an existing destination.
+`string Render()` traverses template sections in order, preserving literal text, omitting comments, and evaluating expressions against the merged data. Results are formatted with invariant culture, with null emitted as empty text. Expression failures are reported as source-located `RDocRenderException` instances. Conditionals and loops follow the linked section targets. Loop bindings shadow outer values until the loop ends, and enumerators are disposed. Empty templates return an empty string. INCLUDE resolves paths relative to the containing document and renders the child using its own data and explicitly mapped overrides; circular INCLUDE references are rejected. The CLI's single-file `render` command writes output without replacing an existing destination. The `build` command applies project overrides and selects raw output or Markdown-to-HTML rendering from each declared output extension; it replaces declared destinations and may leave completed outputs in place after a failure.
 
 YAML `%IMPORT` cycles are not detected, and recursive loading can exhaust the
 process stack. Counted `FOR` loops have no maximum iteration limit.
@@ -60,8 +60,8 @@ cells carry their alignment in `Info`, and the first table row is the header.
 one-based line and column, measured in UTF-16 code units in the original
 source. Container spans can include original quote or list prefixes. Each
 parse has independent state and the parser can be reused concurrently.
-There is no Markdown parsing package or integration into document rendering
-or the CLI.
+There is no Markdown parsing package, and Markdown parsing is separate from RDoc
+template evaluation. Both CLI commands use it when an output is HTML.
 
 This is a **subset, not CommonMark or full Markdown Guide compliance**:
 

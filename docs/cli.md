@@ -2,7 +2,7 @@
 
 ## Render
 
-The `render` command requires one input `.rdoc` path and one output path:
+The `render` command takes one input `.rdoc` path and one output path:
 
 ```console
 RDocs.exe render example.rdoc --output out.md
@@ -15,79 +15,87 @@ RDocs.exe render example.rdoc out.md
 RDocs.exe render example.rdoc -o out.md
 ```
 
-The original two-path form remains supported for compatibility:
+The original two-path command form remains supported:
 
 ```console
 RDocs.exe example.rdoc out.md
 ```
 
-The command loads and parses the input document, renders its template, and
-writes the result as UTF-8 without a byte-order mark. Existing output files are
-never overwritten. Rendering completes before output is written, and output is
-published only after the temporary file has been fully written; input, parse,
-render, and output failures return a processing failure.
+The input is evaluated as an RDoc before output is written. An output path with
+a case-insensitive `.html` extension is rendered as HTML: the RDoc result is
+parsed as Markdown and rendered with the HTML templates. Select the flat HTML
+template directory with `--templates`; this option applies only to `.html`
+output:
 
-The rendered template is written as-is: Markdown stays Markdown, HTML stays
-HTML, and expression values are not escaped. Use `generate` for an HTML site.
+```console
+RDocs.exe render example.rdoc --output out.html --templates path\to\templates
+```
+
+Other output extensions receive the rendered RDoc text as raw UTF-8 without a
+byte-order mark; Markdown, HTML, and expression values are not escaped or
+converted in this mode. A single `render` never overwrites an existing output
+file. Rendering completes before output is written, and the output is published
+only after it has been fully written.
 
 ## Batch Build
 
-Use `RDocs.exe build project.yaml` to render several `.rdoc` files into one
-directory. The YAML project file contains an `outputDirectory` and a non-empty
-`documents` sequence; every entry declares an `input` and an `output` file name:
+Use `RDocs.exe build project.yaml` to render documents and copy assets from one
+project configuration. The project file declares source and output directories,
+and optionally an HTML template directory, project data, documents, and assets:
 
 ```yaml
+sourceDirectory: content
+templateDirectory: templates
 outputDirectory: output
 data:
-  title: "Batch Project Notes"
+  edition: "Example build"
 documents:
-  - input: quick-start.rdoc
-    output: quick-start.md
+  - input: guide.rdoc
+    output: guide.md
+  - input: index.rdoc
+    output: index.html
+    template: page.html
+assets:
+  source: static
+  destination: assets
 ```
 
-See [`docs/examples/build-project.yaml`](examples/build-project.yaml) for a
-runnable project. Relative input paths and the output directory are resolved
-from the project file's directory. Each output must be a file name (not a path)
-inside that directory. The output directory is created if needed. Project keys
-and entries are validated strictly; inputs must exist and use the `.rdoc`
-extension, output names must be unique, and existing destinations are never
-overwritten.
+See [`docs/examples/project.yaml`](examples/project.yaml) for a runnable
+mixed-output project. Project directory paths are relative to the project file;
+document `input` paths are relative to `sourceDirectory`, while document
+`output` paths and asset destinations are relative to `outputDirectory`.
+Document inputs must be `.rdoc` files. The output extension selects the
+behavior: `.html` (case-insensitive) invokes Markdown-to-HTML rendering, while
+other extensions receive the rendered RDoc text unchanged. An optional
+document `template` selects a page shell and is valid only for `.html` outputs;
+it must be a lowercase `.html` filename in `templateDirectory`.
 
-Optional `data` is a YAML mapping applied to each listed document after its
-imported and local YAML data. Keys are case-sensitive, and matching values are
-replaced shallowly, including by null. Project data is scoped to each top-level
-document: included documents receive their own data and only values explicitly
-passed with `INCLUDE ... WITH`. Omit `data` to apply no overrides. The project
-uses the same YAML subset as [document data](yaml-data.md); `data`, when
-present, must be a mapping.
+`templateDirectory` is required when the project declares an HTML output and
+optional otherwise. `data`, when present, is a YAML mapping applied to
+each listed document after its imported and local YAML data. Keys are
+case-sensitive, and matching values are replaced shallowly, including by null.
+Project data is scoped to each top-level document: included documents receive
+their own data and only values explicitly passed with `INCLUDE ... WITH`.
+Omit `data` to apply no overrides. The project uses the same YAML subset as
+[document data](yaml-data.md).
 
-All inputs are loaded and rendered before output files are staged, so an input
-or render failure publishes no outputs. Files are staged in the destination
-directory before publication. A filesystem failure during publication triggers
-cleanup of staged and already-published files; any cleanup failure is included
-in the diagnostic.
-
-## Generate a site
-
-`RDocs.exe generate <manifest> <source-directory> <template-directory> <output-directory>`
-requires all four paths. It evaluates each `.rdoc` document, parses the resulting
-Markdown, renders HTML using the configured page and component templates, and
-recursively copies assets. Existing declared output files are overwritten;
-unrelated output files are left untouched. A failure can leave earlier pages or
-assets in place. See the [site configuration guide](site-configuration.md) for
-the manifest, a runnable example, and path safety limitations.
+Build creates the output directory if needed and replaces files at declared
+document and asset destinations. It does not remove unrelated output files.
+Outputs are produced as the build proceeds; a failure can leave already
+completed outputs in place. See the [project configuration guide](site-configuration.md)
+for path restrictions and the complete HTML template requirements.
 
 ## Help
 
 Use `RDocs.exe --help` for root help, `RDocs.exe render --help` for render
-help, `RDocs.exe build --help` for build help, and `RDocs.exe generate --help`
-for site help. `RDocs.exe help <command>` is equivalent.
+help, and `RDocs.exe build --help` for build help. `RDocs.exe help <command>`
+is equivalent.
 
 ## Diagnostics and Exit Codes
 
 Invalid arguments produce a usage diagnostic. Input, parsing, rendering, and
-output failures produce a processing diagnostic. Existing destinations are
-rejected by `render` and `build`, but replaced by `generate` as described above.
+output failures produce a processing diagnostic. A single `render` rejects an
+existing destination; `build` replaces destinations declared in the project.
 
 | Exit code | Meaning |
 | --- | --- |
