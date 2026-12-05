@@ -7,7 +7,9 @@ using System.Text.RegularExpressions;
 
 namespace RDocs.Core.Parsing.Markdown
 {
+    /// <summary>
     /// Parses the documented Markdown subset into an RDocs-owned syntax tree.
+    /// </summary>
     public sealed class MarkdownParser
     {
         private const int MaxDepth = 64;
@@ -23,12 +25,16 @@ namespace RDocs.Core.Parsing.Markdown
         private static readonly Regex Definition = new(@"^ {0,3}:[ \t]+(.*)$", RegexOptions.CultureInvariant);
         private static readonly Regex TableSeparator = new(@"^:?-{3,}:?$", RegexOptions.CultureInvariant);
 
+        /// <summary>
         /// Creates a reusable Markdown parser.
+        /// </summary>
         public MarkdownParser() : this(string.Empty)
         {
         }
 
+        /// <summary>
         /// Parses source using independent per-call state.
+        /// </summary>
         public MarkdownDocument Parse(string source)
         {
             ArgumentNullException.ThrowIfNull(source);
@@ -36,7 +42,9 @@ namespace RDocs.Core.Parsing.Markdown
             return new MarkdownDocument(source, parser.ParseBlocks(parser.Lines, 0));
         }
 
+        /// <summary>
         /// Creates per-call state while retaining original line offsets and endings.
+        /// </summary>
         private MarkdownParser(string source)
         {
             this.source = source;
@@ -57,7 +65,9 @@ namespace RDocs.Core.Parsing.Markdown
         /// Gets the source lines used by the block parser.
         private List<MarkdownLine> Lines { get; }
 
+        /// <summary>
         /// Parses consecutive blocks, recursively parsing quoted and list content.
+        /// </summary>
         private List<MarkdownNode> ParseBlocks(List<MarkdownLine> lines, int depth)
         {
             var result = new List<MarkdownNode>();
@@ -182,7 +192,9 @@ namespace RDocs.Core.Parsing.Markdown
             return result;
         }
 
+        /// <summary>
         /// Parses a run of same-kind list items and their indented child blocks.
+        /// </summary>
         private MarkdownNode ParseList(List<MarkdownLine> lines, ref int i, int depth)
         {
             int start = i;
@@ -223,7 +235,9 @@ namespace RDocs.Core.Parsing.Markdown
                 lines[start].Start, lines[i - 1].End, items, level: level);
         }
 
+        /// <summary>
         /// Parses inline constructs, leaving unmatched or unsupported syntax as text.
+        /// </summary>
         private List<MarkdownNode> ParseInline(int start, int end, int depth)
         {
             var result = new List<MarkdownNode>();
@@ -313,17 +327,23 @@ namespace RDocs.Core.Parsing.Markdown
             ("~", MarkdownKind.Subscript), ("^", MarkdownKind.Superscript)
         };
 
+        /// <summary>
         /// Recognizes the ASCII punctuation characters eligible for backslash escaping.
+        /// </summary>
         private static bool IsAsciiPunctuation(char character) =>
             (character >= '!' && character <= '/') || (character >= ':' && character <= '@') ||
             (character >= '[' && character <= '`') || (character >= '{' && character <= '~');
 
+        /// <summary>
         /// Recognizes the supported ASCII emoji shortcode characters.
+        /// </summary>
         private static bool IsShortcodeCharacter(char character) =>
             (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z') ||
             (character >= '0' && character <= '9') || character == '_' || character == '+' || character == '-';
 
+        /// <summary>
         /// Finds an unescaped closing delimiter, accounting for nested single emphasis.
+        /// </summary>
         private int FindDelimiter(string token, int start, int end)
         {
             for (int i = start; i + token.Length <= end; i++)
@@ -337,7 +357,9 @@ namespace RDocs.Core.Parsing.Markdown
             return -1;
         }
 
+        /// <summary>
         /// Finds a matching unescaped punctuation character.
+        /// </summary>
         private int FindUnescaped(char target, int start, int end)
         {
             for (int i = start; i < end; i++)
@@ -348,7 +370,9 @@ namespace RDocs.Core.Parsing.Markdown
             return -1;
         }
 
+        /// <summary>
         /// Finds a delimiter run of exactly the requested length.
+        /// </summary>
         private int FindRun(int start, int end, char character, int length)
         {
             for (int i = start; i < end;)
@@ -361,7 +385,9 @@ namespace RDocs.Core.Parsing.Markdown
             return -1;
         }
 
+        /// <summary>
         /// Counts consecutive copies of a delimiter.
+        /// </summary>
         private int RunLength(int start, int end, char character)
         {
             int i = start;
@@ -369,14 +395,18 @@ namespace RDocs.Core.Parsing.Markdown
             return i - start;
         }
 
+        /// <summary>
         /// Checks whether a line closes a fence of the same kind and length.
+        /// </summary>
         private static bool IsClosingFence(string text, string marker)
         {
             string trimmed = text.Trim();
             return trimmed.Length >= marker.Length && trimmed.All(character => character == marker[0]);
         }
 
+        /// <summary>
         /// Determines whether a line starts a new block instead of continuing a paragraph.
+        /// </summary>
         private bool StartsBlock(List<MarkdownLine> lines, int i, int depth)
         {
             string text = Text(lines[i]);
@@ -386,7 +416,9 @@ namespace RDocs.Core.Parsing.Markdown
                     (TryTable(lines[i + 1], out var alignment) && SplitCells(lines[i]).Count == alignment.Count)));
         }
 
+        /// <summary>
         /// Reads table alignment markers when every separator cell is valid.
+        /// </summary>
         private bool TryTable(MarkdownLine line, out List<string> alignments)
         {
             alignments = new List<string>();
@@ -401,7 +433,9 @@ namespace RDocs.Core.Parsing.Markdown
             return alignments.Count > 0;
         }
 
+        /// <summary>
         /// Splits a table row on unescaped pipes and trims cell whitespace.
+        /// </summary>
         private List<MarkdownLine> SplitCells(MarkdownLine line)
         {
             var cells = new List<MarkdownLine>();
@@ -425,7 +459,9 @@ namespace RDocs.Core.Parsing.Markdown
             return cells;
         }
 
+        /// <summary>
         /// Parses a table row and its inline cell contents.
+        /// </summary>
         private MarkdownNode ParseRow(MarkdownLine line, List<string> alignments)
         {
             var cells = new List<MarkdownNode>();
@@ -438,7 +474,9 @@ namespace RDocs.Core.Parsing.Markdown
             return Node(MarkdownKind.TableRow, line.Start, line.End, cells);
         }
 
+        /// <summary>
         /// Creates a node with a source offset and one-based line and column.
+        /// </summary>
         private MarkdownNode Node(MarkdownKind kind, int start, int end, IEnumerable<MarkdownNode>? children = null, string? value = null, string? info = null, int level = 0, bool? isChecked = null)
         {
             int line = lineStarts.BinarySearch(start);
@@ -447,7 +485,9 @@ namespace RDocs.Core.Parsing.Markdown
                 start - lineStarts[line] + 1), children, value, info, level, isChecked);
         }
 
+        /// <summary>
         /// Returns the original text within a line slice.
+        /// </summary>
         private string Text(MarkdownLine line) => source.Substring(line.Start, line.End - line.Start);
     }
 }

@@ -4,10 +4,14 @@ using System.Collections.ObjectModel;
 
 namespace RDocs.Core.Parsing.Markdown
 {
+    /// <summary>
     /// Represents one immutable Markdown syntax node.
+    /// </summary>
     public sealed class MarkdownNode
     {
+        /// <summary>
         /// Creates a node with immutable children and optional syntax-specific metadata.
+        /// </summary>
         internal MarkdownNode(MarkdownKind kind, MarkdownSpan span, IEnumerable<MarkdownNode>? children = null, string? value = null, string? info = null, int level = 0, bool? isChecked = null)
         {
             Kind = kind;
