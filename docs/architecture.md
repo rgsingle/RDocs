@@ -48,3 +48,57 @@ same-named values (including null) and adding new keys without modifying documen
 
 YAML `%IMPORT` cycles are not detected, and recursive loading can exhaust the
 process stack. Counted `FOR` loops have no maximum iteration limit.
+
+## Markdown Parsing
+
+`RDocs.Core.Parsing.Markdown.MarkdownParser.Parse(string)` parses independently
+into an RDocs-owned, read-only `MarkdownDocument` containing `MarkdownNode`
+blocks and nested inline nodes. `Kind` identifies the syntax; `Value`, `Info`,
+`Level`, and `IsChecked` expose the applicable content and metadata. Table
+cells carry their alignment in `Info`, and the first table row is the header.
+`Span` is a half-open character range with a zero-based offset and length and
+one-based line and column, measured in UTF-16 code units in the original
+source. Container spans can include original quote or list prefixes. Each
+parse has independent state and the parser can be reused concurrently.
+There is no Markdown parsing package, HTML generation, or integration into
+document rendering or the CLI.
+
+This is a **subset, not CommonMark or full Markdown Guide compliance**:
+
+- ATX headings require a space after one to six `#` characters. A trailing
+  `{#id}` is recognized for ASCII letters, digits, underscores, and hyphens;
+  heading IDs are not generated. Setext headings are not supported.
+- Consecutive `>` lines form a blockquote. Lists use `-`, `+`, `*`, or up to
+  nine digits followed by `.` or `)` and whitespace; nested blocks require
+  spaces equal to the parent marker's full prefix. Blank lines end a list.
+  Task markers `[ ]` and `[x]`/`[X]` followed by a space are recognized at
+  the beginning of an item. Lazy continuation and tab indentation are not
+  supported.
+- Thematic breaks use three or more matching `*`, `-`, or `_` characters
+  with optional spaces. Fences use at least three backticks or tildes; the
+  closing fence must use the same character at least as many times. Fenced
+  contents are literal, and an unclosed fence runs to the end of its container.
+  Indented code blocks are not supported.
+- Pipe tables require a header and a separator with at least three dashes per
+  column. Separator colons provide left, right, or center alignment; escaped
+  pipes are supported. Body rows retain their actual cell count, including
+  extra or missing cells, rather than being padded or truncated.
+- Footnotes use `[^label]` and single-line `[^label]: text` definitions, with
+  ASCII alphanumeric, underscore, or hyphen labels. References are syntactic:
+  no definition lookup, resolution, or duplicate checking is performed.
+  Definition lists consist of one term line followed by one or more
+  single-line `: description` lines.
+- Inline syntax supports `**`/`__` bold, `*`/`_` italic, matching backtick
+  runs for code, `[text](target)` links, `![alt](target)` images, `~~` strike,
+  `==` highlight, `~` subscript, and `^` superscript. Delimiters must have
+  nonempty content. Backslash escapes ASCII punctuation. `:shortcode:` is
+  represented as an emoji node without checking a registry or converting it;
+  smileys are not recognized.
+
+Inline matching is intentionally simple: it does not implement CommonMark's
+delimiter-flanking rules, nested brackets or parentheses in link destinations,
+link titles, reference links, entity decoding, automatic links, or raw HTML
+parsing. Unsupported markup remains text. Unmatched delimiters remain text;
+malformed table separators do not start a table. Quotes, lists, and inline
+constructs stop nesting after 64 levels and treat the remaining content as
+literal text. Nodes retain source syntax rather than rendering it.
