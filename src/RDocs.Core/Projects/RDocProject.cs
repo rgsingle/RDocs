@@ -135,14 +135,6 @@ namespace RDocs.Core.Projects
             return new RDocProject(path, source, templates, output, documents, data, assets);
         }
 
-        /// <summary>Copies the validated declarations for an independent compatibility build.</summary>
-        internal RDocProject CreateBuildCopy()
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            return new RDocProject(ProjectPath, SourceDirectory, TemplateDirectory, OutputDirectory,
-                new List<RDocProjectDocument>(Documents), new Dictionary<string, object?>(Data, StringComparer.Ordinal), Assets);
-        }
-
         /// <summary>Renders every declared document into this project's temporary directory.</summary>
         /// <remarks>Project operations and workspace paths must not be changed concurrently.</remarks>
         /// <param name="writeOutput">Optional callback invoked after each staged document is complete.</param>
