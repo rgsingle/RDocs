@@ -41,6 +41,26 @@ public sealed class ExpressionParserTests
     }
 
     /// <summary>
+    /// Verifies mixed signed and unsigned bitwise operands follow C# promotion rules.
+    /// </summary>
+    [TestMethod]
+    public void Parse_MixedSignedUnsignedBitwiseOperands_UsesCSharpPromotion()
+    {
+        var result = Evaluate<object>("-1 | 0U");
+        var nonNegativeConstant = Evaluate<object>("1 | 0U");
+        var variables = new Dictionary<string, object?> { ["signed"] = -1 };
+        var signedVariable = Evaluate<object>("signed | 0U", variables);
+
+        Assert.AreEqual(typeof(long), result.GetType());
+        Assert.AreEqual(-1L, result);
+        Assert.AreEqual(typeof(uint), nonNegativeConstant.GetType());
+        Assert.AreEqual(1U, nonNegativeConstant);
+        Assert.AreEqual(typeof(long), signedVariable.GetType());
+        Assert.AreEqual(-1L, signedVariable);
+        Assert.ThrowsExactly<ExpressionParseException>(() => Evaluate<object>("-1 | 0UL"));
+    }
+
+    /// <summary>
     /// Verifies boolean bitwise precedence relative to comparisons and short-circuit operators.
     /// </summary>
     [TestMethod]
@@ -169,6 +189,48 @@ public sealed class ExpressionParserTests
         var actual = Evaluate<int>("values[\"answer\"]", variables);
 
         Assert.AreEqual(42, actual);
+    }
+
+    /// <summary>
+    /// Verifies nested built-in collection lookups retain their runtime types for operations.
+    /// </summary>
+    [TestMethod]
+    public void Parse_NestedCollectionLookups_ResolveRuntimeMemberAndNumericOperations()
+    {
+        var variables = new Dictionary<string, object?>
+        {
+            ["chapter"] = new Dictionary<string, object?>
+            {
+                ["title"] = "RDocs",
+                ["count"] = 4,
+                ["parts"] = new List<object?> { "first" },
+            },
+        };
+
+        Assert.AreEqual("RDOCS", Evaluate<string>("chapter[\"title\"].ToUpper()", variables));
+        Assert.AreEqual(5, Evaluate<int>("chapter[\"count\"] + 1", variables));
+        Assert.AreEqual("FIRST", Evaluate<string>("chapter[\"parts\"][0].ToUpper()", variables));
+    }
+
+    /// <summary>
+    /// Verifies collection Count remains available without exposing restricted members.
+    /// </summary>
+    [TestMethod]
+    public void Parse_CollectionCount_AllowedWhileRestrictedMembersRemainBlocked()
+    {
+        var variables = new Dictionary<string, object?>
+        {
+            ["items"] = new List<int> { 2, 4 },
+            ["chapter"] = new Dictionary<string, object?>
+            {
+                ["parts"] = new List<object?> { "first", "second" },
+            },
+        };
+
+        Assert.AreEqual(2, Evaluate<int>("items.Count", variables));
+        Assert.AreEqual(2, Evaluate<int>("chapter[\"parts\"].Count", variables));
+        Assert.ThrowsExactly<ExpressionParseException>(() => Evaluate<object>("DateTime.Now"));
+        Assert.ThrowsExactly<ExpressionParseException>(() => Evaluate<object>("Guid.NewGuid()"));
     }
 
     /// <summary>
@@ -377,6 +439,8 @@ public sealed class ExpressionParserTests
     [DataRow("File.ReadAllText(\"secret\")", "File")]
     [DataRow("DateTime.Now", "Now")]
     [DataRow("Guid.NewGuid()", "NewGuid")]
+    [DataRow("Guid.newguid()", "NewGuid")]
+    [DataRow("DateTime.get_now()", "get_Now")]
     [DataRow("probe.Run()", "Run")]
     public void Parse_UnsafeMemberAccess_ThrowsExpressionParseException(string expression, string member)
     {

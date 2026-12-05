@@ -57,6 +57,16 @@ public sealed class NumberParserTests
     }
 
     /// <summary>
+    /// Verifies an explicit decimal suffix rejects values outside the decimal range.
+    /// </summary>
+    [TestMethod]
+    public void ParseRealLiteral_DecimalQualifierOutOfRange_ThrowsExpressionParseException()
+    {
+        Assert.ThrowsExactly<ExpressionParseException>(() =>
+            NumberParser.ParseRealLiteral(6, "79228162514264337593543950336", false, 'm'));
+    }
+
+    /// <summary>
     /// Parses and validates real literal qualified literal strips suffix.
     /// </summary>
     [TestMethod]

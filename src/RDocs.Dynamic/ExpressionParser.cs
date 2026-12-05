@@ -37,6 +37,10 @@ namespace RDocs.Dynamic
         /// </summary>
         private readonly IReadOnlyDictionary<string, object?> _variables;
         /// <summary>
+        /// Stores values known from safe built-in collection lookups during parsing.
+        /// </summary>
+        private readonly Dictionary<Expression, object?> _knownValues = new();
+        /// <summary>
         /// Stores the internal keywords state.
         /// </summary>
         private readonly IReadOnlyDictionary<string, object> _internalKeywords;
@@ -175,17 +179,26 @@ namespace RDocs.Dynamic
                 switch (op.Id)
                 {
                     case TokenId.Ampersand:
-                        ExpressionHelper.ConvertNumericTypeToBiggestCommonTypeForBinaryOperator(ref left, ref right);
+                        if (!ExpressionHelper.TryPromoteBitwiseOperands(ref left, ref right))
+                            throw new ExpressionParseException(
+                                $"Operator '{op.Text}' is incompatible with operand types '{TypeHelper.GetTypeName(left.Type)}' and '{TypeHelper.GetTypeName(right.Type)}'",
+                                op.Pos);
                         left = Expression.And(left, right);
                         break;
 
                     case TokenId.Caret:
-                        ExpressionHelper.ConvertNumericTypeToBiggestCommonTypeForBinaryOperator(ref left, ref right);
+                        if (!ExpressionHelper.TryPromoteBitwiseOperands(ref left, ref right))
+                            throw new ExpressionParseException(
+                                $"Operator '{op.Text}' is incompatible with operand types '{TypeHelper.GetTypeName(left.Type)}' and '{TypeHelper.GetTypeName(right.Type)}'",
+                                op.Pos);
                         left = Expression.ExclusiveOr(left, right);
                         break;
 
                     case TokenId.Bar:
-                        ExpressionHelper.ConvertNumericTypeToBiggestCommonTypeForBinaryOperator(ref left, ref right);
+                        if (!ExpressionHelper.TryPromoteBitwiseOperands(ref left, ref right))
+                            throw new ExpressionParseException(
+                                $"Operator '{op.Text}' is incompatible with operand types '{TypeHelper.GetTypeName(left.Type)}' and '{TypeHelper.GetTypeName(right.Type)}'",
+                                op.Pos);
                         left = Expression.Or(left, right);
                         break;
                 }
@@ -564,6 +577,8 @@ namespace RDocs.Dynamic
                 if (expr == null)
                 {
                     expr = Expression.Constant(value);
+                    if (value != null)
+                        _knownValues[expr] = value;
                 }
 
                 NextToken();
@@ -620,6 +635,11 @@ namespace RDocs.Dynamic
 
                     case 1:
                         var method = (MethodInfo)methodBase!;
+                        if (!TypeFinder.IsSafeResolvedMethod(type!, method))
+                            throw new ExpressionParseException(
+                                string.Format(CultureInfo.CurrentCulture, "Member '{0}' is not available on type '{1}'", method.Name, TypeHelper.GetTypeName(type)),
+                                errorPos);
+
                         MethodInfo methodToCall = method;
 
                         if (method.IsGenericMethod)
@@ -645,6 +665,11 @@ namespace RDocs.Dynamic
             // Property or Field Access
             if (TypeHelper.TryFindPropertyOrField(type!, id, expression, out var propertyOrFieldExpression))
             {
+                if (!TypeFinder.IsSafeResolvedMember(type!, ((MemberExpression)propertyOrFieldExpression).Member))
+                    throw new ExpressionParseException(
+                        string.Format(CultureInfo.CurrentCulture, "Member '{0}' is not available on type '{1}'", id, TypeHelper.GetTypeName(type)),
+                        errorPos);
+
                 return propertyOrFieldExpression;
             }
 
@@ -728,9 +753,10 @@ namespace RDocs.Dynamic
             ValidateToken(TokenId.CloseBracket, "']' or ',' expected");
             NextToken();
 
+            Expression access;
             if (expr.Type == typeof(object))
             {
-                return Expression.Call(
+                access = Expression.Call(
                     typeof(ExpressionParser),
                     nameof(AccessObjectIndex),
                     null,
@@ -738,8 +764,80 @@ namespace RDocs.Dynamic
                     Expression.NewArrayInit(typeof(object), args.Select(arg => Expression.Convert(arg, typeof(object)))),
                     Expression.Constant(errorPos));
             }
+            else
+            {
+                access = CreateElementAccess(expr, args, errorPos);
+            }
 
-            return CreateElementAccess(expr, args, errorPos);
+            if (access.Type == typeof(object) && TryGetKnownIndexedValue(expr, args, out var value) && value != null)
+            {
+                var typedAccess = Expression.Convert(access, value.GetType());
+                _knownValues[typedAccess] = value;
+                return typedAccess;
+            }
+
+            return access;
+        }
+
+        /// <summary>
+        /// Finds a value in an exact built-in collection without invoking user-defined indexers.
+        /// </summary>
+        private bool TryGetKnownIndexedValue(Expression collectionExpression, Expression[] args, out object? value)
+        {
+            value = null;
+            if (args.Length != 1 ||
+                args[0] is not ConstantExpression { Value: not null } index ||
+                !TryGetKnownValue(collectionExpression, out var collection) ||
+                collection == null)
+            {
+                return false;
+            }
+
+            if (collection is Array array && index.Value is int arrayIndex &&
+                array.Rank == 1 && arrayIndex >= 0 && arrayIndex < array.Length)
+            {
+                value = array.GetValue(arrayIndex);
+                return true;
+            }
+
+            var collectionType = collection.GetType();
+            if (!collectionType.IsGenericType)
+                return false;
+
+            var definition = collectionType.GetGenericTypeDefinition();
+            if (definition == typeof(Dictionary<,>) && collection is System.Collections.IDictionary dictionary &&
+                dictionary.Contains(index.Value))
+            {
+                value = dictionary[index.Value];
+                return true;
+            }
+
+            if (definition == typeof(List<>) && collection is System.Collections.IList list &&
+                index.Value is int listIndex && listIndex >= 0 && listIndex < list.Count)
+            {
+                value = list[listIndex];
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Retrieves a known constant or a value from a previously resolved safe lookup.
+        /// </summary>
+        private bool TryGetKnownValue(Expression expression, out object? value)
+        {
+            if (_knownValues.TryGetValue(expression, out value))
+                return true;
+
+            if (expression is ConstantExpression constant)
+            {
+                value = constant.Value;
+                return true;
+            }
+
+            value = null;
+            return false;
         }
 
         /// <summary>

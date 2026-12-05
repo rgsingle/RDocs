@@ -21,7 +21,7 @@ Parenthetical expressions are evaluated before non-grouped expressions. Place ex
 The simplest form of expressions are literals. Literals are representations for values such as strings and numbers. The following literals exist:
 
 `"Hello World"`
-Everything between two double quotes is a string. Strings support C#-style common and Unicode escape sequences, including eight-digit escapes such as `"\U0001F600"`. Strings are useful whenever you need text in the template (e.g. as arguments to function calls and filters, or just to extend or include a template).
+Everything between two double quotes is a string. Strings support C#-style common and Unicode escape sequences, including variable-width hexadecimal escapes such as `"\x41Z"` (`AZ`) and eight-digit escapes such as `"\U0001F600"`. An explicit decimal suffix (`m` or `M`) must fit in the `decimal` range; an out-of-range value is invalid rather than being treated as a `double`. Strings are useful whenever you need text in the template (e.g. as arguments to function calls and filters, or just to extend or include a template).
 
 `'A'`
 Everything between two single quotes is a C#-style `char` literal, supports C#-style escapes, and must contain exactly one UTF-16 code unit. Supplementary Unicode characters require a string rather than a `char`.
@@ -39,7 +39,7 @@ Boolean values
 
 Arithmetic operators include `+`, `-`, `*`, `/`, `%`, `<<`, and `>>`.
 
-The `&`, `|`, and `^` operators perform C#-style bitwise AND, OR, and exclusive OR for compatible integral operands. They support logical AND, OR, and exclusive OR respectively when applied to boolean operands. Their precedence, highest to lowest, is `&`, `^`, then `|`; operators at the same level associate left to right. Integer arithmetic is checked and throws a render-time expression error when overflow occurs.
+The `&`, `|`, and `^` operators perform C#-style bitwise AND, OR, and exclusive OR for compatible integral operands, including C# signed/unsigned promotion (for example, `-1 | 0U` produces a `long`). They support logical AND, OR, and exclusive OR respectively when applied to boolean operands. Their precedence, highest to lowest, is `&`, `^`, then `|`; operators at the same level associate left to right. Integer arithmetic is checked and throws a render-time expression error when overflow occurs.
 
 ### Logic & Comparisons
 
@@ -54,7 +54,7 @@ Logical operators, such as `and` (aliased `&&`), `or` (aliased `||`), and `not` 
 Allows calling certain C# primitive type's member functions. Example: `textString.ToUpper()` calls the `String.ToUpper()` member function.
 
 `.`/`[]`
-Allows access only to members declared by RDocs' explicit safe-type/member allowlist. Array elements are accessed using `[index]`, and dictionaries are accessed using `["memberName"]`. Nondeterministic and side-effecting operations, including time construction, random values, filesystem access, and process access, are not exposed. Unsupported member or method access produces an expression parsing error.
+Allows access only to members declared by RDocs' explicit safe-type/member allowlist. Array elements are accessed using `[index]`, and dictionaries are accessed using `["memberName"]`. When a built-in collection lookup returns `object`, subsequent supported operations use the looked-up value's runtime type while remaining subject to the same member allowlist. Nondeterministic and side-effecting operations, including time construction, random values, filesystem access, and process access, are not exposed. Unsupported member or method access produces an expression parsing error.
 
 ## Statements
 
@@ -110,7 +110,7 @@ Example:
 
 # Reusable Template Components
 
-The `INCLUDE` statement renders another `.rdoc` file, using a non-empty path relative to the containing document. It optionally accepts comma-separated `WITH source [AS target]` mappings. Each source expression is evaluated in the caller's current scope, including loop bindings, and passed as an override to the included document under the target name. Without `AS`, the source must be an identifier and is used as the target name. Included documents otherwise use their own data and imports; caller variables are not implicitly inherited. Mapped values override included data, including with null. Circular INCLUDE references are rejected, while repeated non-circular includes are allowed. Unlike YAML `%IMPORT`, `INCLUDE` renders the target template into the current output; `%IMPORT` only merges YAML data and does not render the imported template.
+The `INCLUDE` statement renders another `.rdoc` file, using a non-empty C#-style quoted path relative to the containing document. String escapes, including variable-width `\x` hexadecimal escapes, are decoded in the target just as they are in expression strings. It optionally accepts comma-separated `WITH source [AS target]` mappings. Each source expression is evaluated in the caller's current scope, including loop bindings, and passed as an override to the included document under the target name. Without `AS`, the source must be an identifier and is used as the target name. Included documents otherwise use their own data and imports; caller variables are not implicitly inherited. Mapped values override included data, including with null. Circular INCLUDE references are rejected, while repeated non-circular includes are allowed. Unlike YAML `%IMPORT`, `INCLUDE` renders the target template into the current output; `%IMPORT` only merges YAML data and does not render the imported template.
 
 ```
 {% INCLUDE "header.rdoc" WITH title AS documentTitle %}

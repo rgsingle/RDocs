@@ -177,49 +177,91 @@ namespace RDocs.Dynamic.Helpers
         }
 
         /// <summary>
-        /// Converts numeric type to biggest common type for binary operator.
+        /// Promotes integral operands using C# binary numeric promotion for bitwise operators.
         /// </summary>
-        public static void ConvertNumericTypeToBiggestCommonTypeForBinaryOperator(ref Expression left, ref Expression right)
+        public static bool TryPromoteBitwiseOperands(ref Expression left, ref Expression right)
         {
-            if (left.Type != right.Type)
+            var leftType = TypeHelper.GetNonNullableType(left.Type);
+            var rightType = TypeHelper.GetNonNullableType(right.Type);
+            if (leftType == typeof(bool) && rightType == typeof(bool))
             {
-                if (left.Type == typeof(ulong) || right.Type == typeof(ulong))
+                if (TypeHelper.IsNullableType(left.Type) || TypeHelper.IsNullableType(right.Type))
                 {
-                    right = right.Type != typeof(ulong) ? Expression.Convert(right, typeof(ulong)) : right;
-                    left = left.Type != typeof(ulong) ? Expression.Convert(left, typeof(ulong)) : left;
+                    var nullableBoolean = typeof(bool?);
+                    if (left.Type != nullableBoolean)
+                        left = Expression.Convert(left, nullableBoolean);
+                    if (right.Type != nullableBoolean)
+                        right = Expression.Convert(right, nullableBoolean);
                 }
-                else if (left.Type == typeof(long) || right.Type == typeof(long))
-                {
-                    right = right.Type != typeof(long) ? Expression.Convert(right, typeof(long)) : right;
-                    left = left.Type != typeof(long) ? Expression.Convert(left, typeof(long)) : left;
-                }
-                else if (left.Type == typeof(uint) || right.Type == typeof(uint))
-                {
-                    right = right.Type != typeof(uint) ? Expression.Convert(right, typeof(uint)) : right;
-                    left = left.Type != typeof(uint) ? Expression.Convert(left, typeof(uint)) : left;
-                }
-                else if (left.Type == typeof(int) || right.Type == typeof(int))
-                {
-                    right = right.Type != typeof(int) ? Expression.Convert(right, typeof(int)) : right;
-                    left = left.Type != typeof(int) ? Expression.Convert(left, typeof(int)) : left;
-                }
-                else if (left.Type == typeof(ushort) || right.Type == typeof(ushort))
-                {
-                    right = right.Type != typeof(ushort) ? Expression.Convert(right, typeof(ushort)) : right;
-                    left = left.Type != typeof(ushort) ? Expression.Convert(left, typeof(ushort)) : left;
-                }
-                else if (left.Type == typeof(short) || right.Type == typeof(short))
-                {
-                    right = right.Type != typeof(short) ? Expression.Convert(right, typeof(short)) : right;
-                    left = left.Type != typeof(short) ? Expression.Convert(left, typeof(short)) : left;
-                }
-                else if (left.Type == typeof(byte) || right.Type == typeof(byte))
-                {
-                    right = right.Type != typeof(byte) ? Expression.Convert(right, typeof(byte)) : right;
-                    left = left.Type != typeof(byte) ? Expression.Convert(left, typeof(byte)) : left;
-                }
+
+                return true;
             }
+
+            if (!IsBitwiseIntegralType(leftType) || !IsBitwiseIntegralType(rightType))
+                return false;
+
+            var promotedType = GetBitwisePromotionType(left, right, leftType, rightType);
+            if (promotedType == null)
+                return false;
+
+            if (TypeHelper.IsNullableType(left.Type) || TypeHelper.IsNullableType(right.Type))
+                promotedType = typeof(Nullable<>).MakeGenericType(promotedType);
+
+            if (left.Type != promotedType)
+                left = Expression.Convert(left, promotedType);
+            if (right.Type != promotedType)
+                right = Expression.Convert(right, promotedType);
+
+            return true;
         }
+
+        /// <summary>
+        /// Selects the promoted integral type, including the non-negative int constant conversion to uint.
+        /// </summary>
+        private static Type? GetBitwisePromotionType(Expression left, Expression right, Type leftType, Type rightType)
+        {
+            if (leftType == typeof(ulong) || rightType == typeof(ulong))
+            {
+                var otherType = leftType == typeof(ulong) ? rightType : leftType;
+                return otherType == typeof(sbyte) || otherType == typeof(short) ||
+                    otherType == typeof(int) || otherType == typeof(long)
+                    ? null
+                    : typeof(ulong);
+            }
+
+            if (leftType == typeof(long) || rightType == typeof(long))
+                return typeof(long);
+
+            if (leftType == typeof(uint) || rightType == typeof(uint))
+            {
+                var otherType = leftType == typeof(uint) ? rightType : leftType;
+                if (otherType == typeof(sbyte) || otherType == typeof(short))
+                    return typeof(long);
+
+                if (otherType == typeof(int))
+                {
+                    var signedOperand = leftType == typeof(int) ? left : right;
+                    if (signedOperand is ConstantExpression { Value: int value } && value >= 0)
+                        return typeof(uint);
+
+                    return typeof(long);
+                }
+
+                return typeof(uint);
+            }
+
+            return typeof(int);
+        }
+
+        /// <summary>
+        /// Determines whether a type participates in integral bitwise operations.
+        /// </summary>
+        private static bool IsBitwiseIntegralType(Type type) =>
+            type == typeof(sbyte) || type == typeof(byte) ||
+            type == typeof(short) || type == typeof(ushort) ||
+            type == typeof(char) || type == typeof(int) ||
+            type == typeof(uint) || type == typeof(long) ||
+            type == typeof(ulong);
 
         /// <summary>
         /// Converts any array to object array.

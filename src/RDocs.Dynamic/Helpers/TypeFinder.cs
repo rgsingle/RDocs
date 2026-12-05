@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Reflection;
 
 namespace RDocs.Dynamic.Helpers
 {
@@ -87,6 +88,52 @@ namespace RDocs.Dynamic.Helpers
                     candidate.GetGenericTypeDefinition() is var definition &&
                     (definition == typeof(ICollection<>) ||
                      definition == typeof(IReadOnlyCollection<>)));
+        }
+
+        /// <summary>
+        /// Authorizes the actual member selected by reflection rather than the source spelling.
+        /// </summary>
+        public static bool IsSafeResolvedMember(Type receiverType, MemberInfo member)
+        {
+            if (member is PropertyInfo property)
+            {
+                if (!IsSafeMember(receiverType, property.Name))
+                    return false;
+
+                var getter = property.GetGetMethod();
+                return getter == null || IsSafeResolvedMethod(receiverType, getter);
+            }
+
+            return IsSafeMember(receiverType, member.Name);
+        }
+
+        /// <summary>
+        /// Authorizes a resolved method and applies its property's restrictions to accessor calls.
+        /// </summary>
+        public static bool IsSafeResolvedMethod(Type receiverType, MethodInfo method)
+        {
+            var property = FindAccessorProperty(method, receiverType);
+            return IsSafeMember(receiverType, property?.Name ?? method.Name);
+        }
+
+        /// <summary>
+        /// Finds the property associated with a resolved getter or setter method.
+        /// </summary>
+        private static PropertyInfo? FindAccessorProperty(MethodInfo method, Type receiverType)
+        {
+            if (!method.IsSpecialName ||
+                !(method.Name.StartsWith("get_", StringComparison.Ordinal) ||
+                  method.Name.StartsWith("set_", StringComparison.Ordinal)))
+            {
+                return null;
+            }
+
+            var accessorName = method.Name.Substring(4);
+            var declaringType = method.DeclaringType ?? receiverType;
+            return declaringType.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static)
+                .FirstOrDefault(candidate =>
+                    candidate.Name == accessorName &&
+                    candidate.GetAccessors().Any(accessor => accessor.Name == method.Name));
         }
 
         /// <summary>
