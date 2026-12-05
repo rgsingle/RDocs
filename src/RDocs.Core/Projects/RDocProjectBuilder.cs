@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Runtime.ExceptionServices;
 using System.Security;
-using System.Text;
-using RDocs.Core.Rendering;
 
 namespace RDocs.Core.Projects
 {
@@ -20,16 +18,17 @@ namespace RDocs.Core.Projects
             _project = project ?? throw new ArgumentNullException(nameof(project));
         }
 
-        /// <summary>Preflights all paths, then publishes each output in order.</summary>
-        /// <remarks>Workspace paths are trusted and must not be changed concurrently during a build. A later failure leaves earlier outputs in place.</remarks>
+        /// <summary>Renders all project documents to a temporary directory, then publishes documents and assets.</summary>
+        /// <remarks>Workspace paths are trusted and must not be changed concurrently during a build. A later publication failure leaves earlier outputs in place.</remarks>
         public void Build()
         {
             try
             {
-                BuildCore(null);
+                BuildPipeline(null);
             }
             catch (RDocProjectBuildException exception)
             {
+                CopyCleanupDetails(exception, exception.InnerException!);
                 ExceptionDispatchInfo.Capture(exception.InnerException!).Throw();
             }
         }
@@ -39,11 +38,69 @@ namespace RDocs.Core.Projects
         public void Build(Action<string, string, string, string?> writeOutput)
         {
             ArgumentNullException.ThrowIfNull(writeOutput);
-            BuildCore(writeOutput);
+            BuildPipeline(writeOutput);
         }
 
-        /// <summary>Runs a build once, wrapping expected processing failures with their current stage and paths.</summary>
-        private void BuildCore(Action<string, string, string, string?>? writeOutput)
+        /// <summary>Publishes previously rendered documents and copies declared assets.</summary>
+        internal void BuildRendered(RDocProjectRender render, Action<string, string, string, string?>? writeOutput)
+        {
+            ArgumentNullException.ThrowIfNull(render);
+            BuildCore(render, writeOutput);
+        }
+
+        /// <summary>Runs both project stages and preserves the primary error if workspace cleanup also fails.</summary>
+        private void BuildPipeline(Action<string, string, string, string?>? writeOutput)
+        {
+            RDocProjectRender render = _project.Render(writeOutput);
+            Exception? primary = null;
+            try
+            {
+                _project.Build(render, writeOutput);
+            }
+            catch (Exception exception)
+            {
+                primary = exception;
+                throw;
+            }
+            finally
+            {
+                try
+                {
+                    render.Dispose();
+                }
+                catch (Exception cleanupException)
+                {
+                    if (primary is null)
+                        throw new RDocProjectBuildException(
+                            "temporary render cleanup",
+                            _project.ProjectPath,
+                            render.TemporaryDirectory,
+                            cleanupException,
+                            cleanupException,
+                            render.TemporaryDirectory);
+                    primary.Data["RDocs.TemporaryPath"] = render.TemporaryDirectory;
+                    primary.Data["RDocs.CleanupError"] = cleanupException;
+                }
+            }
+        }
+
+        /// <summary>Copies temporary cleanup details onto the original failure for legacy callers.</summary>
+        private static void CopyCleanupDetails(RDocProjectBuildException exception, Exception original)
+        {
+            if (exception.CleanupError is not null)
+            {
+                original.Data["RDocs.TemporaryPath"] = exception.TemporaryPath!;
+                original.Data["RDocs.CleanupError"] = exception.CleanupError;
+            }
+            else if (exception.Data["RDocs.CleanupError"] is Exception cleanup)
+            {
+                original.Data["RDocs.TemporaryPath"] = exception.Data["RDocs.TemporaryPath"];
+                original.Data["RDocs.CleanupError"] = cleanup;
+            }
+        }
+
+        /// <summary>Copies staged documents and assets, wrapping expected failures with operation context.</summary>
+        private void BuildCore(RDocProjectRender render, Action<string, string, string, string?>? writeOutput)
         {
             string stage = "preflight";
             string? source = _project.ProjectPath;
@@ -73,14 +130,10 @@ namespace RDocs.Core.Projects
                     stage = "preflight";
                     source = document.InputPath;
                     destination = document.OutputPath;
-                    ProjectPaths.CheckPath(document.InputPath);
-                    if (!File.Exists(document.InputPath))
-                        throw new FileNotFoundException($"Input file '{document.InputPath}' does not exist.", document.InputPath);
-                    if (document.Template is not null)
-                    {
-                        ProjectPaths.CheckPath(_project.TemplateDirectory!);
-                        ProjectPaths.CheckPath(Path.Combine(_project.TemplateDirectory!, document.Template));
-                    }
+                    string renderedPath = render.GetRenderedPath(document.OutputPath);
+                    if (!File.Exists(renderedPath))
+                        throw new FileNotFoundException($"Rendered document '{renderedPath}' does not exist.", renderedPath);
+                    ProjectPaths.CheckPath(renderedPath);
                     ValidateDestination(document.OutputPath, destinations);
                 }
                 foreach (var directory in directories)
@@ -103,19 +156,14 @@ namespace RDocs.Core.Projects
 
                 foreach (var document in _project.Documents)
                 {
-                    stage = "document render";
+                    stage = "document publication";
                     source = document.InputPath;
                     destination = document.OutputPath;
-                    ProjectPaths.CheckPath(document.InputPath);
-                    string assetBasePath = document.Template is not null && _project.Assets is not null
-                        ? GetAssetBasePath(Path.GetDirectoryName(document.OutputPath)!, _project.Assets.DestinationDirectory)
-                        : string.Empty;
-                    string rendered = RDocOutputRenderer.Render(document.InputPath, document.OutputPath, _project.Data, _project.TemplateDirectory, document.Template, assetBasePath);
-                    stage = "document publication";
+                    string renderedPath = render.GetRenderedPath(document.OutputPath);
                     Publish(document.OutputPath, stream =>
                     {
-                        using var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, true);
-                        writer.Write(rendered);
+                        using var input = File.OpenRead(renderedPath);
+                        input.CopyTo(stream);
                     }, ref cleanupError, ref temporaryPath, () =>
                         writeOutput?.Invoke("published document", document.InputPath, document.OutputPath, document.Template is null ? "raw" : "HTML"));
                 }

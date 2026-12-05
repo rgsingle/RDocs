@@ -69,6 +69,47 @@ namespace RDocs.Tests.CLI
             Assert.AreEqual("keep", File.ReadAllText(Path.Combine(Output, "unrelated.txt")));
         }
 
+        /// <summary>Renders into temporary storage before the final build copies outputs into place.</summary>
+        [TestMethod]
+        public void Project_RenderThenBuild_SeparatesTemporaryAndFinalOutputs()
+        {
+            var project = RDocProject.Load(ProjectPath);
+            var renderedMessages = new List<string>();
+            var copiedMessages = new List<string>();
+            RDocProjectRender render = project.Render((operation, source, destination, mode) => renderedMessages.Add(operation));
+            string stagedDocument = Path.Combine(render.TemporaryDirectory, "guide", "index.html");
+            try
+            {
+                Assert.IsTrue(File.Exists(stagedDocument));
+                Assert.IsFalse(Directory.Exists(Output));
+                Assert.AreEqual(3, renderedMessages.Count);
+                Assert.IsTrue(renderedMessages.All(message => message == "rendered document"));
+
+                project.Build(render, (operation, source, destination, mode) => copiedMessages.Add(operation));
+
+                Assert.IsTrue(File.Exists(Path.Combine(Output, "guide", "index.html")));
+                Assert.AreEqual(3, copiedMessages.Count(message => message == "published document"));
+                Assert.IsTrue(copiedMessages.Any(message => message == "copied asset"));
+            }
+            finally
+            {
+                render.Dispose();
+            }
+
+            Assert.IsFalse(Directory.Exists(render.TemporaryDirectory));
+        }
+
+        /// <summary>Rejects a rendered workspace from a different loaded project instance.</summary>
+        [TestMethod]
+        public void Project_Build_RejectsWorkspaceFromDifferentProjectInstance()
+        {
+            var project = RDocProject.Load(ProjectPath);
+            var otherProject = RDocProject.Load(ProjectPath);
+            using RDocProjectRender render = project.Render();
+
+            Assert.ThrowsExactly<ArgumentException>(() => otherProject.Build(render));
+        }
+
         /// <summary>Emits an asset-directory success even when the asset tree contains no files.</summary>
         [TestMethod]
         public void Build_EmptyAssets_ReportsPreparedDirectory()
@@ -100,13 +141,14 @@ namespace RDocs.Tests.CLI
 
             Assert.AreEqual(1, Run(console, Path.Combine(_root, "missing.yaml")));
             Assert.AreEqual(string.Empty, console.Out.ToString());
+            StringAssert.Contains(console.Error.ToString(), "Project load stage failed");
             StringAssert.Contains(console.Error.ToString(), "output root and document and asset totals are unknown");
             StringAssert.Contains(console.Error.ToString(), "No outputs were published");
         }
 
-        /// <summary>Reports asset enumeration failure before any output operation starts.</summary>
+        /// <summary>Reports rendered documents before an asset enumeration failure without publishing outputs.</summary>
         [TestMethod]
-        public void Build_IncompleteAssetEnumeration_ReportsFailureWithoutOutputLines()
+        public void Build_IncompleteAssetEnumeration_ReportsRenderedDocumentsWithoutPublication()
         {
             var project = RDocProject.Load(ProjectPath);
             Directory.Delete(Path.Combine(_root, "content", "static"), true);
@@ -116,7 +158,8 @@ namespace RDocs.Tests.CLI
             var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => builder.Build((operation, source, destination, mode) => lines.Add(operation)));
 
             Assert.AreEqual("asset enumeration", error.Stage);
-            Assert.AreEqual(0, lines.Count);
+            Assert.AreEqual(3, lines.Count);
+            Assert.IsTrue(lines.All(line => line == "rendered document"));
             StringAssert.Contains(error.Message, "asset enumeration failed");
             Assert.IsFalse(Directory.Exists(Output));
         }
@@ -131,7 +174,7 @@ namespace RDocs.Tests.CLI
 
             Assert.AreEqual(1, Run(console, ProjectPath), console.Out.ToString() + console.Error.ToString());
             StringAssert.Contains(console.Out.ToString(), $"Building project: {ProjectPath}");
-            StringAssert.Contains(console.Error.ToString(), "failed during preflight");
+            StringAssert.Contains(console.Error.ToString(), "Project build stage failed during preflight");
             StringAssert.Contains(console.Error.ToString(), Path.Combine(Output, "about.html"));
             Assert.IsFalse(File.Exists(Path.Combine(Output, "guide", "index.html")));
         }
@@ -153,7 +196,7 @@ namespace RDocs.Tests.CLI
             StringAssert.Contains(error, Path.Combine(_root, "content", "two.rdoc"));
             StringAssert.Contains(error, Path.Combine(Output, "about.html"));
             StringAssert.Contains(error, "[HTML]");
-            StringAssert.Contains(error, "remaining operations were not attempted");
+            StringAssert.Contains(error, "later documents were not rendered");
             Assert.AreEqual("previous", File.ReadAllText(Path.Combine(Output, "about.html")));
             Assert.IsFalse(File.Exists(Path.Combine(Output, "reference.txt")));
         }
@@ -168,7 +211,7 @@ namespace RDocs.Tests.CLI
             var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => builder.Build((operation, source, destination, mode) =>
             {
                 lines.Add($"{operation}: {destination}");
-                if (destination == Path.Combine(Output, "reference.txt"))
+                if (operation == "published document" && destination == Path.Combine(Output, "reference.txt"))
                     Directory.Delete(Path.Combine(_root, "content", "static"), true);
             }));
 
@@ -192,7 +235,7 @@ namespace RDocs.Tests.CLI
             var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => builder.Build((operation, source, destination, mode) =>
             {
                 lines.Add(operation);
-                if (destination == Path.Combine(Output, "reference.txt"))
+                if (operation == "published document" && destination == Path.Combine(Output, "reference.txt"))
                     File.WriteAllText(Path.Combine(Output, "assets"), "blocking file");
             }));
 
@@ -207,20 +250,24 @@ namespace RDocs.Tests.CLI
         public void Build_DestinationBecomesDirectory_ReportsEarlierPublicationAndCleansStaging()
         {
             var console = new MemoryConsole();
-            var builder = new RDocProjectBuilder(RDocProject.Load(ProjectPath));
+            var project = RDocProject.Load(ProjectPath);
+            using RDocProjectRender render = project.Render();
+            string temporaryDirectory = render.TemporaryDirectory;
 
-            var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => builder.Build((operation, source, destination, mode) =>
+            var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => project.Build(render, (operation, source, destination, mode) =>
             {
-                if (destination == Path.Combine(Output, "guide", "index.html"))
+                if (operation == "published document" && destination == Path.Combine(Output, "guide", "index.html"))
                     Directory.CreateDirectory(Path.Combine(Output, "about.html"));
                 console.Out.WriteLine($"{operation}: {destination}");
             }));
 
             Assert.AreEqual("document publication", error.Stage);
             Assert.IsTrue(console.Out.ToString().Contains(Path.Combine(Output, "guide", "index.html"), StringComparison.Ordinal));
-            Assert.IsFalse(console.Out.ToString().Contains(Path.Combine(Output, "about.html"), StringComparison.Ordinal));
+            Assert.IsFalse(console.Out.ToString().Contains($"published document: {Path.Combine(_root, "content", "two.rdoc")} -> {Path.Combine(Output, "about.html")}", StringComparison.Ordinal));
             Assert.IsTrue(Directory.Exists(Path.Combine(Output, "about.html")));
-            Assert.AreEqual(0, Directory.GetFiles(Output, ".rdocs-*.tmp", SearchOption.AllDirectories).Length);
+
+            render.Dispose();
+            Assert.IsFalse(Directory.Exists(temporaryDirectory));
         }
 
         /// <summary>Reports a locked destination's publication failure through the CLI on Windows.</summary>

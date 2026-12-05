@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using RDocs.Core.Parsing.Yaml;
+using RDocs.Core.Rendering;
 using RDocs.Core.Rendering.HTML;
 
 namespace RDocs.Core.Projects
@@ -124,6 +125,23 @@ namespace RDocs.Core.Projects
                 assets = new RDocProjectAssetFolder(assetSource, assetDestination);
             }
             return new RDocProject(path, source, templates, output, documents, data, assets);
+        }
+
+        /// <summary>Renders every declared document into a temporary directory.</summary>
+        /// <param name="writeOutput">Optional callback invoked after each staged document is complete.</param>
+        /// <returns>An owned temporary render workspace that must be disposed.</returns>
+        public RDocProjectRender Render(Action<string, string, string, string?>? writeOutput = null) =>
+            RDocProjectRenderer.Render(this, writeOutput);
+
+        /// <summary>Publishes previously rendered documents and copies declared assets.</summary>
+        /// <param name="render">The temporary render workspace created by this project.</param>
+        /// <param name="writeOutput">Optional callback invoked after each output operation completes.</param>
+        public void Build(RDocProjectRender render, Action<string, string, string, string?>? writeOutput = null)
+        {
+            ArgumentNullException.ThrowIfNull(render);
+            if (!ReferenceEquals(this, render.Project))
+                throw new ArgumentException("The render workspace belongs to a different project.", nameof(render));
+            new RDocProjectBuilder(this).BuildRendered(render, writeOutput);
         }
 
         /// <summary>Rejects unknown keys.</summary>

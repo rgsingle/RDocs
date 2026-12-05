@@ -551,10 +551,10 @@ public sealed class RDocApplicationTests
     }
 
     /// <summary>
-    /// Verifies a later render failure preserves earlier project outputs.
+    /// Verifies a render-stage failure publishes no project outputs.
     /// </summary>
     [TestMethod]
-    public void Run_BuildRenderFailure_PreservesEarlierDocuments()
+    public void Run_BuildRenderFailure_PublishesNoDocuments()
     {
         var directory = CreateTemporaryDirectory();
         var outputDirectory = Path.Combine(directory, "out");
@@ -578,8 +578,11 @@ public sealed class RDocApplicationTests
                 ["build", Path.Combine(directory, "project.yaml")]);
 
             Assert.AreEqual((int)ExitCode.ProcessingFailure, exitCode);
+            StringAssert.Contains(console.Error.ToString(), "Project render stage failed");
             StringAssert.Contains(console.Error.ToString(), "two.rdoc");
-            Assert.AreEqual("Rendered", File.ReadAllText(Path.Combine(outputDirectory, "one.md")));
+            StringAssert.Contains(console.Out.ToString(), "rendered document:");
+            Assert.IsFalse(console.Out.ToString().Contains("published document:", StringComparison.Ordinal));
+            Assert.IsFalse(Directory.Exists(outputDirectory));
             Assert.IsFalse(File.Exists(Path.Combine(outputDirectory, "two.md")));
         }
         finally
@@ -652,7 +655,7 @@ public sealed class RDocApplicationTests
                 ["build", Path.Combine(directory, "project.yaml")]);
 
             Assert.AreEqual((int)ExitCode.ProcessingFailure, exitCode);
-            StringAssert.Contains(console.Error.ToString(), "Unable to build project");
+            StringAssert.Contains(console.Error.ToString(), "Project load stage failed");
             Assert.AreEqual("not a directory", File.ReadAllText(Path.Combine(directory, "out")));
         }
         finally

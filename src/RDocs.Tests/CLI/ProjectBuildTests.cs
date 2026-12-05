@@ -103,7 +103,7 @@ namespace RDocs.Tests.CLI
             Assert.AreEqual("project|[]|[child:project]", File.ReadAllText(Path.Combine(Output, "result.txt")));
         }
 
-        /// <summary>Leaves earlier outputs published when a later selected shell is missing.</summary>
+        /// <summary>Publishes no project outputs when rendering a later selected shell fails.</summary>
         [TestMethod]
         public void Build_MissingLaterTemplate_LeavesEarlierDocumentPublished()
         {
@@ -111,8 +111,9 @@ namespace RDocs.Tests.CLI
 
             Assert.ThrowsExactly<FileNotFoundException>(() => Build());
 
-            Assert.IsTrue(File.Exists(Path.Combine(Output, "guide", "index.html")));
+            Assert.IsFalse(File.Exists(Path.Combine(Output, "guide", "index.html")));
             Assert.IsFalse(File.Exists(Path.Combine(Output, "about.html")));
+            Assert.IsFalse(Directory.Exists(Output));
         }
 
         /// <summary>Preserves the destination when document evaluation fails.</summary>
@@ -390,9 +391,8 @@ namespace RDocs.Tests.CLI
 
             Assert.ThrowsExactly<FormatException>(() => Build());
 
-            Assert.IsTrue(File.Exists(Path.Combine(Output, "guide", "index.html")));
+            Assert.IsFalse(File.Exists(Path.Combine(Output, "guide", "index.html")));
             Assert.AreEqual("previous", File.ReadAllText(destination));
-            Assert.AreEqual(0, Directory.GetFiles(Output, ".rdocs-*.tmp", SearchOption.AllDirectories).Length);
         }
 
         /// <summary>Removes a staging file when replacement of a locked destination fails.</summary>

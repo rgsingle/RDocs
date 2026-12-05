@@ -81,27 +81,36 @@ as RDoc before extension-based output rendering; a failed evaluation is never
 used as raw Markdown. HTML content is escaped and URLs follow the renderer's
 default safety policy. Templates are trusted HTML.
 
-Build replaces existing files at declared document and asset destinations
-without deleting unrelated files. It produces outputs as it proceeds, so a
-later error can leave earlier outputs in place; rerunning replaces those
-destinations again. Remove stale outputs manually if declarations have been
-removed.
+Build first renders all declared documents into an isolated temporary
+directory, then copies the rendered documents and declared assets into the
+final output directory. A render error occurs before publication and leaves
+final outputs untouched. During final publication, a later error can leave
+earlier completed outputs in place. Declared file destinations are replaced;
+unrelated files are preserved. Temporary rendered files are cleaned up after
+success or failure.
 
 The build writes its resolved roots first, then reports each document after
-publication and each asset file or directory as its operation completes. On a
-later failure, earlier success messages remain visible and the error on stderr
-identifies the failing stage and paths; remaining operations are not attempted.
-These messages describe this invocation, not the entire output tree. See the
-[CLI guide](cli.md#diagnostics-and-exit-codes) for streams and exit codes.
+temporary rendering and again after publication, and each asset file or
+directory as its operation completes. On failure, stderr identifies whether
+project loading, document rendering, or final publication failed. A render
+failure does not publish final outputs; a publication failure can leave
+earlier completed outputs. These messages describe this invocation, not the
+entire output tree. See the [CLI guide](cli.md#diagnostics-and-exit-codes)
+for streams and exit codes.
 
-Core callers can retain `RDocProjectBuilder.Build()`, which throws the original
-processing error. The reporting overload accepts a callback and invokes it
-immediately after each document, asset-file, or asset-directory operation
-succeeds. If publication
-and staging cleanup both fail, the original error and cleanup error and
-temporary path are all available from the contextual build exception. The
-legacy API still throws the original error with cleanup details in its `Data`
-entries `RDocs.CleanupError` and `RDocs.TemporaryPath`, rather than masking it.
+Core callers can retain `RDocProjectBuilder.Build()`, which runs both stages
+and throws the original processing error. For explicit stage control,
+`RDocProject.Render()` returns a disposable temporary render workspace and
+`RDocProject.Build(render)` copies its documents and assets to the configured
+output root. Dispose the render workspace after publication. A workspace can
+only be used with the same loaded project instance that created it. The
+reporting callbacks run immediately after each document render, document
+publication, asset-file copy, or asset-directory preparation succeeds. If
+publication and staging cleanup both fail, the original error and cleanup
+error and temporary path are all available from the contextual build
+exception. The legacy API still throws the original error with cleanup details
+in its `Data` entries `RDocs.CleanupError` and `RDocs.TemporaryPath`, rather
+than masking it.
 
 ## Flat templates
 

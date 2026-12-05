@@ -11,9 +11,9 @@ namespace RDocs.Core.Projects
         public string? InputPath { get; }
         /// <summary>Gets the destination path, if known.</summary>
         public string? Destination { get; }
-        /// <summary>Gets an error that occurred while removing the staging file.</summary>
+        /// <summary>Gets an error that occurred while removing temporary staging output.</summary>
         public Exception? CleanupError { get; }
-        /// <summary>Gets the staging path whose cleanup failed.</summary>
+        /// <summary>Gets the temporary staging path whose cleanup failed.</summary>
         public string? TemporaryPath { get; }
 
         /// <summary>Creates a build failure with its operation and cleanup context.</summary>
