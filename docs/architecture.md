@@ -106,26 +106,24 @@ literal text. Nodes retain source syntax rather than rendering it.
 ## Markdown HTML Rendering
 
 `RDocs.Core.Rendering.HTML.MarkdownNodeRenderer.Render(node)` renders one
-`MarkdownNode` and its descendants as an HTML fragment. An optional override
-directory is loaded and validated when the node renderer is constructed; its
-templates are a snapshot, so later file changes do not affect that instance.
-The same instance can be reused concurrently across nodes and documents.
-Default component files live in
-`src/RDocs.Core/Rendering/HTML/Templates` and are embedded as assembly resources;
-deployment needs no adjacent template files. Their exact contents are rendered,
-including any whitespace. Missing embedded resources are reported explicitly.
+`MarkdownNode` and its descendants as an HTML fragment. Its constructor requires
+a template directory. Each render reads and validates the explicitly named files
+needed for those nodes; it neither scans the directory nor uses embedded
+fallbacks. Unused files are ignored, and missing or invalid required files report
+their paths. The same renderer can be reused concurrently and observes later file
+changes. Changes during a render can affect later reads within that render.
 For example:
 
 ```csharp
 var document = new MarkdownParser().Parse("# Hello\n\nA **fragment**.");
-var nodes = new MarkdownNodeRenderer();
+var nodes = new MarkdownNodeRenderer(templateDirectory);
 string fragment = nodes.Render(document.Blocks[0]);
-string page = new MarkdownRenderer(document, nodeRenderer: nodes).Render();
+string page = new MarkdownRenderer(document, templateDirectory).Render();
 ```
 
 `MarkdownRenderer` owns one parsed document and composes its blocks through a
-node renderer into a complete HTML page. The embedded default shell is
-`src/RDocs.Core/Rendering/HTML/Templates/Page.html`; it is a page template,
+node renderer into a complete HTML page. The example default shell is
+`src/RDocs.Core/Rendering/HTML/Templates/page.html`; it is a page template,
 not a node component. It supplies the HTML doctype, `lang="en"`, UTF-8 charset,
 viewport, title, and body. An
 explicit constructor title (including an empty string) takes precedence;
@@ -133,20 +131,23 @@ otherwise the first heading in document order is flattened to plain text and
 trimmed. With no heading or an empty first heading, the title is `Untitled`.
 No heading IDs, footnotes, or emoji are resolved by the page renderer.
 
-An optional `pageTemplatePath` selects a trusted UTF-8 page file read and
-validated once at construction. Its only placeholders are `{{title}}`
+The required template directory and optional `pageTemplateFilename` select a
+trusted UTF-8 page file, defaulting to `page.html`. The filename must be a
+single `.html` filename, not a path. Each `Render()` reads and validates the
+selected file. Its only placeholders are `{{title}}`
 (escaped text) and `{{body}}` (rendered node HTML), both required. Placeholder
 syntax and single-pass substitution follow the component rules below. A custom
 shell is responsible for providing its own complete document structure.
 
-An override is a UTF-8 `<component>.html` file directly in the directory.
-Names and placeholders are case-sensitive; unknown `.html` component names,
-unknown placeholders, unclosed placeholders, and stray `}}` are errors that
-identify the file. Other files are ignored. Missing components use defaults.
+Each required component is a UTF-8 `<component>.html` file directly in the
+directory. The renderer requests the fixed filenames below; filename matching
+follows the filesystem's case rules. Unknown placeholders, unclosed
+placeholders, and stray `}}` in a required file are errors that identify the
+file. Other files are ignored. A missing component fails only when needed.
 Placeholders use the exact form `{{name}}`, and substitution is single-pass.
 Each component may use only the following placeholders (and may omit any):
 
-| Component file name | Placeholders | Default element |
+| Component file name | Placeholders | Example element |
 |---|---|---|
 | `paragraph`, `blockquote`, `unordered-list`, `list-item`, `definition-list`, `definition-term`, `definition-description`, `bold`, `italic`, `strikethrough`, `highlight`, `subscript`, `superscript`, `table-row` | `children` | `p`, `blockquote`, `ul`, `li`, `dl`, `dt`, `dd`, `strong`, `em`, `del`, `mark`, `sub`, `sup`, `tr` respectively |
 | `heading` | `level`, `idAttribute`, `children` | `h1` through `h6` |
@@ -167,10 +168,10 @@ are HTML-escaped source data. `level` and `start` are decimal numbers. The
 `*Attribute` placeholders are complete, escaped attributes including their
 leading space, or empty when absent. Place scalar placeholders in text or
 quoted attribute contexts, and complete attributes in an element's opening tag.
-Overrides are **trusted developer HTML**, not sanitized; a malicious override
+Templates are **trusted developer HTML**, not sanitized; a malicious template
 can introduce executable markup or misuse placeholder contexts.
 
-Default rendering escapes source text, code and attributes, including raw HTML.
+Rendering escapes source text, code and attributes, including raw HTML.
 Destinations with whitespace, control characters, or backslashes are rejected;
 relative and protocol-relative URLs are accepted, as are HTTP and HTTPS URLs,
 and `mailto:` links (not images). Other explicit schemes are rejected and the

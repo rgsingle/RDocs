@@ -8,67 +8,35 @@ using RDocs.Core.Parsing.Markdown;
 
 namespace RDocs.Core.Rendering.HTML
 {
-    /// <summary>Renders parsed Markdown as an HTML fragment with optional trusted component overrides.</summary>
+    /// <summary>Renders parsed Markdown as an HTML fragment using trusted component templates.</summary>
     public sealed class MarkdownNodeRenderer
     {
-        private readonly Dictionary<string, string> _defaults;
-        private readonly Dictionary<string, string[]> _placeholders = new(StringComparer.Ordinal)
+        private readonly string _templateDirectory;
+        private static readonly Dictionary<string, string[]> _placeholders = new(StringComparer.Ordinal)
         {
-            ["paragraph"] = new[] { "children" }, ["heading"] = new[] { "level", "idAttribute", "children" },
-            ["blockquote"] = new[] { "children" }, ["ordered-list"] = new[] { "start", "children" },
-            ["unordered-list"] = new[] { "children" }, ["list-item"] = new[] { "children" },
-            ["task-item"] = new[] { "checkedAttribute", "children" }, ["thematic-break"] = Array.Empty<string>(),
-            ["fenced-code"] = new[] { "languageAttribute", "text" }, ["table"] = new[] { "head", "body" },
-            ["table-row"] = new[] { "children" }, ["table-header-cell"] = new[] { "alignmentAttribute", "children" },
-            ["table-cell"] = new[] { "alignmentAttribute", "children" }, ["footnote-definition"] = new[] { "label", "children" },
-            ["definition-list"] = new[] { "children" }, ["definition-term"] = new[] { "children" },
-            ["definition-description"] = new[] { "children" }, ["text"] = new[] { "text" },
-            ["bold"] = new[] { "children" }, ["italic"] = new[] { "children" },
-            ["inline-code"] = new[] { "text" }, ["link"] = new[] { "destinationAttribute", "children" },
-            ["image"] = new[] { "destinationAttribute", "alt" }, ["footnote-reference"] = new[] { "label" },
-            ["strikethrough"] = new[] { "children" }, ["highlight"] = new[] { "children" },
-            ["subscript"] = new[] { "children" }, ["superscript"] = new[] { "children" },
-            ["emoji"] = new[] { "text" }
+            ["paragraph.html"] = new[] { "children" }, ["heading.html"] = new[] { "level", "idAttribute", "children" },
+            ["blockquote.html"] = new[] { "children" }, ["ordered-list.html"] = new[] { "start", "children" },
+            ["unordered-list.html"] = new[] { "children" }, ["list-item.html"] = new[] { "children" },
+            ["task-item.html"] = new[] { "checkedAttribute", "children" }, ["thematic-break.html"] = Array.Empty<string>(),
+            ["fenced-code.html"] = new[] { "languageAttribute", "text" }, ["table.html"] = new[] { "head", "body" },
+            ["table-row.html"] = new[] { "children" }, ["table-header-cell.html"] = new[] { "alignmentAttribute", "children" },
+            ["table-cell.html"] = new[] { "alignmentAttribute", "children" }, ["footnote-definition.html"] = new[] { "label", "children" },
+            ["definition-list.html"] = new[] { "children" }, ["definition-term.html"] = new[] { "children" },
+            ["definition-description.html"] = new[] { "children" }, ["text.html"] = new[] { "text" },
+            ["bold.html"] = new[] { "children" }, ["italic.html"] = new[] { "children" },
+            ["inline-code.html"] = new[] { "text" }, ["link.html"] = new[] { "destinationAttribute", "children" },
+            ["image.html"] = new[] { "destinationAttribute", "alt" }, ["footnote-reference.html"] = new[] { "label" },
+            ["strikethrough.html"] = new[] { "children" }, ["highlight.html"] = new[] { "children" },
+            ["subscript.html"] = new[] { "children" }, ["superscript.html"] = new[] { "children" },
+            ["emoji.html"] = new[] { "text" }
         };
 
-        /// <summary>Loads and validates component templates once for reuse.</summary>
-        /// <param name="templateDirectory">Optional directory of trusted component overrides.</param>
-        public MarkdownNodeRenderer(string? templateDirectory = null)
+        /// <summary>Configures the directory containing trusted component templates.</summary>
+        /// <param name="templateDirectory">Directory containing the component files.</param>
+        public MarkdownNodeRenderer(string templateDirectory)
         {
-            _defaults = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var component in _placeholders)
-            {
-                string template = LoadDefaultTemplate(component.Key);
-                ValidateTemplate(template, component.Value, $"embedded component '{component.Key}'");
-                _defaults.Add(component.Key, template);
-            }
-            if (templateDirectory != null)
-            {
-                if (!Directory.Exists(templateDirectory))
-                    throw new DirectoryNotFoundException($"Markdown HTML template directory not found: {templateDirectory}");
-                foreach (string path in Directory.EnumerateFiles(templateDirectory, "*.html"))
-                {
-                    string name = Path.GetFileNameWithoutExtension(path);
-                    if (!_placeholders.TryGetValue(name, out string[]? allowed))
-                        throw new FormatException($"Unknown Markdown HTML component override: {path}");
-                    string template;
-                    try { template = File.ReadAllText(path); }
-                    catch (IOException ex) { throw new IOException($"Could not read Markdown HTML component override '{path}'.", ex); }
-                    catch (UnauthorizedAccessException ex) { throw new UnauthorizedAccessException($"Could not read Markdown HTML component override '{path}'.", ex); }
-                    ValidateTemplate(template, allowed, path);
-                    _defaults[name] = template;
-                }
-            }
-        }
-
-        /// <summary>Loads one default component, reporting a missing assembly resource.</summary>
-        internal static string LoadDefaultTemplate(string component)
-        {
-            string resource = $"RDocs.Core.Rendering.HTML.Templates.{component}.html";
-            using Stream stream = typeof(MarkdownNodeRenderer).Assembly.GetManifestResourceStream(resource)
-                ?? throw new InvalidOperationException($"Missing embedded Markdown HTML component resource '{resource}'.");
-            using var reader = new StreamReader(stream, Encoding.UTF8, true);
-            return reader.ReadToEnd();
+            ArgumentException.ThrowIfNullOrWhiteSpace(templateDirectory);
+            _templateDirectory = Path.GetFullPath(templateDirectory);
         }
 
         /// <summary>Renders one node and its descendants without a page wrapper.</summary>
@@ -77,7 +45,7 @@ namespace RDocs.Core.Rendering.HTML
         public string Render(MarkdownNode node)
         {
             ArgumentNullException.ThrowIfNull(node);
-            return RenderNode(node, _defaults);
+            return RenderNode(node, _templateDirectory);
         }
 
         /// <summary>Validates placeholder syntax and component-specific names.</summary>
@@ -101,8 +69,8 @@ namespace RDocs.Core.Rendering.HTML
             }
         }
 
-        /// <summary>Renders nodes in source order using the call's component set.</summary>
-        private static string RenderNodes(IEnumerable<MarkdownNode> nodes, Dictionary<string, string> templates)
+        /// <summary>Renders nodes in source order using the configured directory.</summary>
+        private static string RenderNodes(IEnumerable<MarkdownNode> nodes, string templates)
         {
             var result = new StringBuilder();
             foreach (MarkdownNode node in nodes) result.Append(RenderNode(node, templates));
@@ -110,25 +78,25 @@ namespace RDocs.Core.Rendering.HTML
         }
 
         /// <summary>Renders one syntax node and its nested nodes.</summary>
-        private static string RenderNode(MarkdownNode node, Dictionary<string, string> templates)
+        private static string RenderNode(MarkdownNode node, string templates)
         {
             string children = node.Kind == MarkdownKind.Table || node.Kind == MarkdownKind.Image
                 ? string.Empty : RenderNodes(node.Children, templates);
             string text = Escape(node.Value ?? string.Empty);
             switch (node.Kind)
             {
-                case MarkdownKind.Paragraph: return Component(templates, "paragraph", ("children", children));
-                case MarkdownKind.Heading: return Component(templates, "heading", ("level", node.Level.ToString(CultureInfo.InvariantCulture)), ("idAttribute", Attribute("id", node.Info)), ("children", children));
-                case MarkdownKind.BlockQuote: return Component(templates, "blockquote", ("children", children));
-                case MarkdownKind.OrderedList: return Component(templates, "ordered-list", ("start", node.Level.ToString(CultureInfo.InvariantCulture)), ("children", children));
-                case MarkdownKind.UnorderedList: return Component(templates, "unordered-list", ("children", children));
+                case MarkdownKind.Paragraph: return Component(templates, "paragraph.html", ("children", children));
+                case MarkdownKind.Heading: return Component(templates, "heading.html", ("level", node.Level.ToString(CultureInfo.InvariantCulture)), ("idAttribute", Attribute("id", node.Info)), ("children", children));
+                case MarkdownKind.BlockQuote: return Component(templates, "blockquote.html", ("children", children));
+                case MarkdownKind.OrderedList: return Component(templates, "ordered-list.html", ("start", node.Level.ToString(CultureInfo.InvariantCulture)), ("children", children));
+                case MarkdownKind.UnorderedList: return Component(templates, "unordered-list.html", ("children", children));
                 case MarkdownKind.ListItem:
                     return node.IsChecked.HasValue
-                        ? Component(templates, "task-item", ("checkedAttribute", node.IsChecked.Value ? " checked" : ""), ("children", children))
-                        : Component(templates, "list-item", ("children", children));
-                case MarkdownKind.ThematicBreak: return Component(templates, "thematic-break");
+                        ? Component(templates, "task-item.html", ("checkedAttribute", node.IsChecked.Value ? " checked" : ""), ("children", children))
+                        : Component(templates, "list-item.html", ("children", children));
+                case MarkdownKind.ThematicBreak: return Component(templates, "thematic-break.html");
                 case MarkdownKind.FencedCode:
-                    return Component(templates, "fenced-code", ("languageAttribute", Attribute("class", string.IsNullOrEmpty(node.Info) ? null : "language-" + node.Info)), ("text", text));
+                    return Component(templates, "fenced-code.html", ("languageAttribute", Attribute("class", string.IsNullOrEmpty(node.Info) ? null : "language-" + node.Info)), ("text", text));
                 case MarkdownKind.Table:
                     var head = new StringBuilder();
                     var body = new StringBuilder();
@@ -137,37 +105,37 @@ namespace RDocs.Core.Rendering.HTML
                         var cells = new StringBuilder();
                         foreach (MarkdownNode cell in node.Children[i].Children)
                             cells.Append(RenderCell(cell, templates, i == 0));
-                        string row = Component(templates, "table-row", ("children", cells.ToString()));
+                        string row = Component(templates, "table-row.html", ("children", cells.ToString()));
                         if (i == 0) head.Append(row); else body.Append(row);
                     }
-                    return Component(templates, "table", ("head", head.ToString()), ("body", body.ToString()));
-                case MarkdownKind.TableRow: return Component(templates, "table-row", ("children", children));
+                    return Component(templates, "table.html", ("head", head.ToString()), ("body", body.ToString()));
+                case MarkdownKind.TableRow: return Component(templates, "table-row.html", ("children", children));
                 case MarkdownKind.TableCell: return RenderCell(node, templates, false);
-                case MarkdownKind.FootnoteDefinition: return Component(templates, "footnote-definition", ("label", text), ("children", children));
-                case MarkdownKind.DefinitionList: return Component(templates, "definition-list", ("children", children));
-                case MarkdownKind.DefinitionTerm: return Component(templates, "definition-term", ("children", children));
-                case MarkdownKind.DefinitionDescription: return Component(templates, "definition-description", ("children", children));
-                case MarkdownKind.Text: return Component(templates, "text", ("text", text));
-                case MarkdownKind.Bold: return Component(templates, "bold", ("children", children));
-                case MarkdownKind.Italic: return Component(templates, "italic", ("children", children));
-                case MarkdownKind.InlineCode: return Component(templates, "inline-code", ("text", text));
-                case MarkdownKind.Link: return Component(templates, "link", ("destinationAttribute", DestinationAttribute("href", node.Value, false)), ("children", children));
-                case MarkdownKind.Image: return Component(templates, "image", ("destinationAttribute", DestinationAttribute("src", node.Value, true)), ("alt", Escape(PlainText(node.Children))));
-                case MarkdownKind.FootnoteReference: return Component(templates, "footnote-reference", ("label", text));
-                case MarkdownKind.Strikethrough: return Component(templates, "strikethrough", ("children", children));
-                case MarkdownKind.Highlight: return Component(templates, "highlight", ("children", children));
-                case MarkdownKind.Subscript: return Component(templates, "subscript", ("children", children));
-                case MarkdownKind.Superscript: return Component(templates, "superscript", ("children", children));
-                case MarkdownKind.Emoji: return Component(templates, "emoji", ("text", text));
+                case MarkdownKind.FootnoteDefinition: return Component(templates, "footnote-definition.html", ("label", text), ("children", children));
+                case MarkdownKind.DefinitionList: return Component(templates, "definition-list.html", ("children", children));
+                case MarkdownKind.DefinitionTerm: return Component(templates, "definition-term.html", ("children", children));
+                case MarkdownKind.DefinitionDescription: return Component(templates, "definition-description.html", ("children", children));
+                case MarkdownKind.Text: return Component(templates, "text.html", ("text", text));
+                case MarkdownKind.Bold: return Component(templates, "bold.html", ("children", children));
+                case MarkdownKind.Italic: return Component(templates, "italic.html", ("children", children));
+                case MarkdownKind.InlineCode: return Component(templates, "inline-code.html", ("text", text));
+                case MarkdownKind.Link: return Component(templates, "link.html", ("destinationAttribute", DestinationAttribute("href", node.Value, false)), ("children", children));
+                case MarkdownKind.Image: return Component(templates, "image.html", ("destinationAttribute", DestinationAttribute("src", node.Value, true)), ("alt", Escape(PlainText(node.Children))));
+                case MarkdownKind.FootnoteReference: return Component(templates, "footnote-reference.html", ("label", text));
+                case MarkdownKind.Strikethrough: return Component(templates, "strikethrough.html", ("children", children));
+                case MarkdownKind.Highlight: return Component(templates, "highlight.html", ("children", children));
+                case MarkdownKind.Subscript: return Component(templates, "subscript.html", ("children", children));
+                case MarkdownKind.Superscript: return Component(templates, "superscript.html", ("children", children));
+                case MarkdownKind.Emoji: return Component(templates, "emoji.html", ("text", text));
                 default: throw new InvalidOperationException($"Unsupported Markdown node kind: {node.Kind}");
             }
         }
 
         /// <summary>Renders a table cell using the header or body component.</summary>
-        private static string RenderCell(MarkdownNode node, Dictionary<string, string> templates, bool header)
+        private static string RenderCell(MarkdownNode node, string templates, bool header)
         {
             string? alignment = node.Info == "left" || node.Info == "right" || node.Info == "center" ? node.Info : null;
-            return Component(templates, header ? "table-header-cell" : "table-cell",
+            return Component(templates, header ? "table-header-cell.html" : "table-cell.html",
                 ("alignmentAttribute", Attribute("align", alignment)), ("children", RenderNodes(node.Children, templates)));
         }
 
@@ -208,10 +176,23 @@ namespace RDocs.Core.Rendering.HTML
             return Attribute(name, destination);
         }
 
-        /// <summary>Substitutes validated placeholders once, without reinterpreting inserted values.</summary>
-        private static string Component(Dictionary<string, string> templates, string name, params (string Name, string Value)[] values)
+        /// <summary>Loads and substitutes a required component template.</summary>
+        private static string Component(string templates, string filename, params (string Name, string Value)[] values)
         {
-            return Substitute(templates[name], values);
+            string path = Path.Combine(templates, filename);
+            string template = ReadTemplate(path, $"component '{filename}'");
+            ValidateTemplate(template, _placeholders[filename], path);
+            return Substitute(template, values);
+        }
+
+        /// <summary>Reads a required template and preserves its path in I/O errors.</summary>
+        internal static string ReadTemplate(string path, string role)
+        {
+            try { return File.ReadAllText(path); }
+            catch (FileNotFoundException ex) { throw new FileNotFoundException($"Markdown HTML {role} template '{path}' was not found.", path, ex); }
+            catch (DirectoryNotFoundException ex) { throw new DirectoryNotFoundException($"Markdown HTML {role} template directory for '{path}' was not found.", ex); }
+            catch (IOException ex) { throw new IOException($"Could not read Markdown HTML {role} template '{path}'.", ex); }
+            catch (UnauthorizedAccessException ex) { throw new UnauthorizedAccessException($"Could not read Markdown HTML {role} template '{path}'.", ex); }
         }
 
         /// <summary>Substitutes placeholders without reinterpreting inserted values.</summary>

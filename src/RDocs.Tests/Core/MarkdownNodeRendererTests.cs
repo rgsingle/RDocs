@@ -3,44 +3,38 @@ using RDocs.Core.Rendering.HTML;
 
 namespace RDocs.Tests.Core
 {
-    /// <summary>Exercises Markdown fragment rendering and trusted component overrides.</summary>
+    /// <summary>Exercises Markdown fragment rendering and required component templates.</summary>
     [TestClass]
     public sealed class MarkdownNodeRendererTests
     {
-        /// <summary>Renders Markdown using the embedded defaults.</summary>
-        private static string Render(string source) => RenderDocument(new MarkdownNodeRenderer(), new MarkdownParser().Parse(source));
+        private static readonly string _templates = Path.Combine(AppContext.BaseDirectory, "templates");
+
+        /// <summary>Renders Markdown using the supplied example templates.</summary>
+        private static string Render(string source) => RenderDocument(new MarkdownNodeRenderer(_templates), new MarkdownParser().Parse(source));
 
         /// <summary>Renders each top-level node in order for fragment assertions.</summary>
         private static string RenderDocument(MarkdownNodeRenderer renderer, MarkdownDocument document) =>
             string.Concat(document.Blocks.Select(renderer.Render));
 
-        /// <summary>Checks every documented component is available as an embedded resource.</summary>
+        /// <summary>Checks missing templates fail only when their nodes are rendered.</summary>
         [TestMethod]
-        public void EmbeddedDefaults_ContainEveryComponent()
+        public void Render_MissingComponents_FailsOnlyWhenNeeded()
         {
-            string[] components = {
-                "paragraph", "heading", "blockquote", "ordered-list", "unordered-list", "list-item", "task-item",
-                "thematic-break", "fenced-code", "table", "table-row", "table-header-cell", "table-cell",
-                "footnote-definition", "definition-list", "definition-term", "definition-description", "text",
-                "bold", "italic", "inline-code", "link", "image", "footnote-reference", "strikethrough",
-                "highlight", "subscript", "superscript", "emoji"
-            };
-            const string prefix = "RDocs.Core.Rendering.HTML.Templates.";
-            string[] resources = typeof(MarkdownNodeRenderer).Assembly.GetManifestResourceNames()
-                .Where(name => name.StartsWith(prefix, StringComparison.Ordinal) && name != prefix + "Page.html")
-                .OrderBy(name => name, StringComparer.Ordinal).ToArray();
-            CollectionAssert.AreEqual(components.Select(name => prefix + name + ".html")
-                .OrderBy(name => name, StringComparer.Ordinal).ToArray(), resources);
-            Assert.AreEqual("<p>{{children}}</p>", MarkdownNodeRenderer.LoadDefaultTemplate("paragraph"));
-            Assert.AreEqual("<p>plain <strong>bold</strong></p>", Render("plain **bold**"));
-        }
-
-        /// <summary>Checks a missing embedded component reports its resource name.</summary>
-        [TestMethod]
-        public void EmbeddedDefaults_MissingComponent_ReportsResource()
-        {
-            var error = Assert.ThrowsExactly<InvalidOperationException>(() => MarkdownNodeRenderer.LoadDefaultTemplate("missing"));
-            StringAssert.Contains(error.Message, "RDocs.Core.Rendering.HTML.Templates.missing.html");
+            string directory = Path.Combine(Path.GetTempPath(), "rdocs-render-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                var renderer = new MarkdownNodeRenderer(directory);
+                var document = new MarkdownParser().Parse("**hello**");
+                File.WriteAllText(Path.Combine(directory, "text.html"), "{{text}}");
+                File.WriteAllText(Path.Combine(directory, "paragraph.html"), "<p>{{children}}</p>");
+                var error = Assert.ThrowsExactly<FileNotFoundException>(() => renderer.Render(document.Blocks[0]));
+                StringAssert.Contains(error.Message, "bold");
+                StringAssert.Contains(error.Message, Path.Combine(directory, "bold.html"));
+                File.WriteAllText(Path.Combine(directory, "bold.html"), "<strong>{{children}}</strong>");
+                Assert.AreEqual("<p><strong>hello</strong></p>", renderer.Render(document.Blocks[0]));
+            }
+            finally { Directory.Delete(directory, true); }
         }
 
         /// <summary>Checks nested blocks, heading IDs, list starts and task states.</summary>
@@ -98,23 +92,22 @@ namespace RDocs.Tests.Core
                 "<a href=\"../doc#part\">relative</a> <a href=\"//example.com/a\">network</a></p>", html);
         }
 
-        /// <summary>Checks partial overrides, single-pass substitution, and construction-time snapshots.</summary>
+        /// <summary>Checks single-pass substitution and reloading component files between renders.</summary>
         [TestMethod]
-        public void Render_Overrides_ArePartialAndIndependent()
+        public void Render_Components_ReflectFileChanges()
         {
             string directory = Path.Combine(Path.GetTempPath(), "rdocs-render-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
                 File.WriteAllText(Path.Combine(directory, "paragraph.html"), "<section>{{children}}</section>");
+                CopyTemplates(directory, "text.html", "bold.html");
                 var parser = new MarkdownParser();
                 var renderer = new MarkdownNodeRenderer(directory);
                 var document = parser.Parse("**{{text}}**");
                 Assert.AreEqual("<section><strong>{{text}}</strong></section>", renderer.Render(document.Blocks[0]));
-                Assert.AreEqual("<p><strong>{{text}}</strong></p>", new MarkdownNodeRenderer().Render(document.Blocks[0]));
                 File.WriteAllText(Path.Combine(directory, "paragraph.html"), "<article>{{children}}</article>");
-                Assert.AreEqual("<section><strong>{{text}}</strong></section>", renderer.Render(document.Blocks[0]));
-                Assert.AreEqual("<article><strong>{{text}}</strong></article>", new MarkdownNodeRenderer(directory).Render(document.Blocks[0]));
+                Assert.AreEqual("<article><strong>{{text}}</strong></article>", renderer.Render(document.Blocks[0]));
             }
             finally { Directory.Delete(directory, true); }
         }
@@ -131,11 +124,12 @@ namespace RDocs.Tests.Core
                 File.WriteAllText(Path.Combine(directory, "link.html"), "<a{{destinationAttribute}}>{{children}}</a>");
                 File.WriteAllText(Path.Combine(directory, "image.html"), "<img{{destinationAttribute}} alt=\"{{alt}}\">");
                 File.WriteAllText(Path.Combine(directory, "table-header-cell.html"), "<th{{alignmentAttribute}}>{{children}}</th>");
+                CopyTemplates(directory, "text.html", "paragraph.html", "table.html", "table-row.html");
                 var document = new MarkdownParser().Parse("## <title>\n\n[x](javascript:bad) ![a & b](mailto:bad)\n\n| H |\n| ---: |");
                 string html = RenderDocument(new MarkdownNodeRenderer(directory), document);
                 Assert.AreEqual("<h2>&lt;title&gt;</h2><p><a>x</a> <img alt=\"a &amp; b\"></p>" +
                     "<table><thead><tr><th align=\"right\">H</th></tr></thead><tbody></tbody></table>", html);
-                Assert.AreEqual("", RenderDocument(new MarkdownNodeRenderer(), new MarkdownParser().Parse("")));
+                Assert.AreEqual("", RenderDocument(new MarkdownNodeRenderer(directory), new MarkdownParser().Parse("")));
             }
             finally { Directory.Delete(directory, true); }
         }
@@ -149,19 +143,23 @@ namespace RDocs.Tests.Core
             try
             {
                 string path = Path.Combine(directory, "paragraph.html");
+                File.WriteAllText(Path.Combine(directory, "text.html"), "{{text}}");
+                var renderer = new MarkdownNodeRenderer(directory);
+                var node = new MarkdownParser().Parse("hello").Blocks[0];
                 foreach (string value in new[] { "{{unknown}}", "{{children", "}}", "{{ children }}", "{{children}}}}" })
                 {
                     File.WriteAllText(path, value);
-                    var error = Assert.ThrowsExactly<FormatException>(() => new MarkdownNodeRenderer(directory));
+                    var error = Assert.ThrowsExactly<FormatException>(() => renderer.Render(node));
                     StringAssert.Contains(error.Message, path);
                 }
-                File.Delete(path);
-                path = Path.Combine(directory, "unknown.html");
-                File.WriteAllText(path, "value");
-                var unknown = Assert.ThrowsExactly<FormatException>(() => new MarkdownNodeRenderer(directory));
-                StringAssert.Contains(unknown.Message, path);
-                Assert.ThrowsExactly<ArgumentNullException>(() => new MarkdownNodeRenderer().Render(null!));
-                Assert.ThrowsExactly<DirectoryNotFoundException>(() => new MarkdownNodeRenderer(Path.Combine(directory, "missing")));
+                File.WriteAllText(path, "<p>{{children}}</p>");
+                File.WriteAllText(Path.Combine(directory, "unknown.html"), "{{invalid}}");
+                File.WriteAllText(Path.Combine(directory, "bold.html"), "{{invalid}}");
+                Assert.AreEqual("<p>hello</p>", renderer.Render(node));
+                Assert.ThrowsExactly<ArgumentNullException>(() => renderer.Render(null!));
+                var missing = new MarkdownNodeRenderer(Path.Combine(directory, "missing"));
+                var missingError = Assert.ThrowsExactly<DirectoryNotFoundException>(() => missing.Render(node));
+                StringAssert.Contains(missingError.Message, "text.html");
             }
             finally { Directory.Delete(directory, true); }
         }
@@ -175,6 +173,7 @@ namespace RDocs.Tests.Core
             try
             {
                 File.WriteAllText(Path.Combine(directory, "paragraph.html"), "<section>{{children}}</section>");
+                File.WriteAllText(Path.Combine(directory, "text.html"), "{{text}}");
                 var renderer = new MarkdownNodeRenderer(directory);
                 var results = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => Task.Run(() =>
                     renderer.Render(new MarkdownParser().Parse($"hello {i}").Blocks[0]))));
@@ -182,6 +181,13 @@ namespace RDocs.Tests.Core
                     Assert.AreEqual($"<section>hello {i}</section>", results[i]);
             }
             finally { Directory.Delete(directory, true); }
+        }
+
+        /// <summary>Copies required example component templates into a test directory.</summary>
+        private static void CopyTemplates(string directory, params string[] filenames)
+        {
+            foreach (string filename in filenames)
+                File.Copy(Path.Combine(_templates, filename), Path.Combine(directory, filename));
         }
     }
 }

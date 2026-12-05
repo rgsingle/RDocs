@@ -44,5 +44,8 @@ src/
 ```
 
 This checkout does not include a `templates/` directory or a standalone HTML
-site template bundle. See the [CLI guide](docs/cli.md) for invocation forms,
+site generator. The application build includes the example HTML templates from
+`src/RDocs.Core/Rendering/HTML/Templates` in its output `templates/` folder;
+see the [site configuration guide](docs/site-configuration.md) for the library
+API. See the [CLI guide](docs/cli.md) for invocation forms,
 output behavior, diagnostics, and exit codes.
