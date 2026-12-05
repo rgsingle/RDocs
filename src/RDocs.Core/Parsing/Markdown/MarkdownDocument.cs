@@ -17,9 +17,9 @@ namespace RDocs.Core.Parsing.Markdown
             Blocks = new ReadOnlyCollection<MarkdownNode>(new List<MarkdownNode>(blocks));
         }
 
-        /// Gets the original Markdown text.
+        /// <summary>Gets the original Markdown text.</summary>
         public string Source { get; }
-        /// Gets the parsed top-level blocks.
+        /// <summary>Gets the parsed top-level blocks.</summary>
         public IReadOnlyList<MarkdownNode> Blocks { get; }
     }
 }

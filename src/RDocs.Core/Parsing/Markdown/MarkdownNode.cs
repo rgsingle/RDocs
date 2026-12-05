@@ -24,19 +24,19 @@ namespace RDocs.Core.Parsing.Markdown
             IsChecked = isChecked;
         }
 
-        /// Gets the syntax category.
+        /// <summary>Gets the syntax category.</summary>
         public MarkdownKind Kind { get; }
-        /// Gets the node's source-relative span and one-based location.
+        /// <summary>Gets the node's source-relative span and one-based location.</summary>
         public MarkdownSpan Span { get; }
-        /// Gets nested syntax nodes in source order.
+        /// <summary>Gets nested syntax nodes in source order.</summary>
         public IReadOnlyList<MarkdownNode> Children { get; }
-        /// Gets text, code, target, footnote label, or emoji shortcode, where applicable.
+        /// <summary>Gets text, code, target, footnote label, or emoji shortcode, where applicable.</summary>
         public string? Value { get; }
-        /// Gets a heading ID, code-fence info, or table-column alignment, where applicable.
+        /// <summary>Gets a heading ID, code-fence info, or table-column alignment, where applicable.</summary>
         public string? Info { get; }
-        /// Gets a heading level or an ordered list's starting number.
+        /// <summary>Gets a heading level or an ordered list's starting number.</summary>
         public int Level { get; }
-        /// Gets a task-list item's checked state, or null for a normal item.
+        /// <summary>Gets a task-list item's checked state, or null for a normal item.</summary>
         public bool? IsChecked { get; }
     }
 }
