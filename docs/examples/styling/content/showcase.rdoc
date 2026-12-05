@@ -1,0 +1,39 @@
+title: "A field guide to clear docs"
+---
+# A field guide to clear docs
+
+Good documentation uses **clear emphasis**, *gentle emphasis*, ~~outdated wording~~,
+==important details==, H~2~O, and an example^2^. Keep `code` close to the prose.
+Visit the [RDocs project](https://github.com/rgsingle/RDocs) for the source.
+
+## A short checklist
+
+- Keep headings descriptive.
+- Use concise link labels.
+- [ ] Review the rendered page at a narrow width.
+  - Check the table scrolls.
+- [x] Keep the stylesheet optional.
+
+## Data at a glance
+
+| Feature | Why it helps | Status |
+| :--- | :---: | ---: |
+| Measure | Comfortable reading | Ready |
+| Focus | Keyboard navigation | Included |
+| Tables | Narrow-screen access | Scroll when needed |
+
+## A small code sample
+
+```csharp
+var title = "Readable docs";
+Console.WriteLine(title);
+```
+
+## A quiet note
+
+> A modest layout keeps the content in focus.
+> Prefer clarity over decoration.
+
+Footnotes stay readable as plain references[^sample].
+
+[^sample]: This sample styles the markup the current renderer emits.

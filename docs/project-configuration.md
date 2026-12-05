@@ -48,6 +48,11 @@ that relative layout or update `templateDirectory` to the canonical files.
 The project file uses the same YAML subset as [document data](yaml-data.md);
 unknown keys, directives, and invalid declarations are errors.
 
+The supplied `page.html` links `rdocs.css` relative to the generated HTML file.
+Build does not copy it automatically: copy the stylesheet from the template
+directory beside each generated page, including pages in nested directories, or
+deploy it separately. Custom page shells may omit or replace the link.
+
 ## Migration
 
 The old batch schema must add `sourceDirectory`; its document inputs are now

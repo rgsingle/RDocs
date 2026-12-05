@@ -31,6 +31,11 @@ output:
 RDocs.exe render example.rdoc --output out.html --templates path\to\templates
 ```
 
+The supplied `page.html` links `rdocs.css` beside the generated page. Copy
+`rdocs.css` from the selected template directory to that destination; `render`
+does not copy it automatically. Custom page templates can omit or replace the
+link. For pages in different directories, place the stylesheet beside each page.
+
 Other output extensions receive the rendered RDoc text as raw UTF-8 without a
 byte-order mark; Markdown, HTML, and expression values are not escaped or
 converted in this mode. A single `render` never overwrites an existing output
