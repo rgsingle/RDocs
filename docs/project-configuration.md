@@ -98,19 +98,18 @@ earlier completed outputs. These messages describe this invocation, not the
 entire output tree. See the [CLI guide](cli.md#diagnostics-and-exit-codes)
 for streams and exit codes.
 
-Core callers can retain `RDocProjectBuilder.Build()`, which runs both stages
-and throws the original processing error. For explicit stage control,
-`RDocProject.Render()` returns a disposable temporary render workspace and
-`RDocProject.Build(render)` copies its documents and assets to the configured
-output root. Dispose the render workspace after publication. A workspace can
-only be used with the same loaded project instance that created it. The
-reporting callbacks run immediately after each document render, document
-publication, asset-file copy, or asset-directory preparation succeeds. If
-publication and staging cleanup both fail, the original error and cleanup
-error and temporary path are all available from the contextual build
-exception. The legacy API still throws the original error with cleanup details
-in its `Data` entries `RDocs.CleanupError` and `RDocs.TemporaryPath`, rather
-than masking it.
+Core callers load an `RDocProject`, call `Render()` to prepare its documents,
+then call `Build()` on the same instance to publish them and copy assets.
+`Build()` removes the temporary render directory on success or failure; dispose
+the project after use to clean up if the build was not attempted or cleanup
+must be retried. `Build()` requires a successful render; rendering again while
+a workspace exists is rejected. Processing failures carry operation and
+cleanup context in `RDocProjectBuildException`. If publication and temporary
+render cleanup both fail, the publication failure remains primary and the
+cleanup exception and path are in its `Data` entries
+`RDocs.RenderCleanupError` and `RDocs.RenderTemporaryPath`.
+Reporting callbacks run immediately after each document render, document
+publication, asset-file copy, or asset-directory preparation succeeds.
 
 ## Flat templates
 

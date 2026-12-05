@@ -73,41 +73,200 @@ namespace RDocs.Tests.CLI
         [TestMethod]
         public void Project_RenderThenBuild_SeparatesTemporaryAndFinalOutputs()
         {
-            var project = RDocProject.Load(ProjectPath);
+            using var project = RDocProject.Load(ProjectPath);
             var renderedMessages = new List<string>();
             var copiedMessages = new List<string>();
-            RDocProjectRender render = project.Render((operation, source, destination, mode) => renderedMessages.Add(operation));
-            string stagedDocument = Path.Combine(render.TemporaryDirectory, "guide", "index.html");
+            project.Render((operation, source, destination, mode) => renderedMessages.Add(operation));
+            string temporaryDirectory = project.TemporaryDirectory!;
+            Assert.IsTrue(File.Exists(Path.Combine(temporaryDirectory, "guide", "index.html")));
+            Assert.IsFalse(Directory.Exists(Output));
+            Assert.AreEqual(3, renderedMessages.Count);
+            Assert.IsTrue(renderedMessages.All(message => message == "rendered document"));
+
+            project.Build((operation, source, destination, mode) => copiedMessages.Add(operation));
+
+            Assert.IsTrue(File.Exists(Path.Combine(Output, "guide", "index.html")));
+            Assert.AreEqual(3, copiedMessages.Count(message => message == "published document"));
+            Assert.IsTrue(copiedMessages.Any(message => message == "copied asset"));
+            Assert.IsFalse(Directory.Exists(temporaryDirectory));
+            Assert.IsNull(project.TemporaryDirectory);
+            Assert.ThrowsExactly<InvalidOperationException>(() => project.Build());
+            project.Render();
+            string secondTemporaryDirectory = project.TemporaryDirectory!;
+            Assert.AreNotEqual(temporaryDirectory, secondTemporaryDirectory);
+            project.Dispose();
+            Assert.IsFalse(Directory.Exists(temporaryDirectory));
+            Assert.IsFalse(Directory.Exists(secondTemporaryDirectory));
+        }
+
+        /// <summary>Requires each project to render its own documents before publication.</summary>
+        [TestMethod]
+        public void Project_Build_RequiresRenderOnSameInstance()
+        {
+            using var project = RDocProject.Load(ProjectPath);
+            using var otherProject = RDocProject.Load(ProjectPath);
+            Assert.ThrowsExactly<InvalidOperationException>(() => project.Build());
+            project.Render();
+
+            Assert.ThrowsExactly<InvalidOperationException>(() => otherProject.Build());
+            Assert.ThrowsExactly<InvalidOperationException>(() => project.Render());
+            project.Dispose();
+            Assert.ThrowsExactly<ObjectDisposedException>(() => project.Render());
+            Assert.ThrowsExactly<ObjectDisposedException>(() => project.Build());
+        }
+
+        /// <summary>A failed render cleans its workspace and allows a subsequent render.</summary>
+        [TestMethod]
+        public void Project_RenderFailure_CleansWorkspaceAndCanRetry()
+        {
+            using var project = RDocProject.Load(ProjectPath);
+            string? temporaryDirectory = null;
+            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => project.Render((operation, source, destination, mode) =>
+            {
+                temporaryDirectory = project.TemporaryDirectory;
+                throw new IOException("render callback failed");
+            }));
+
+            Assert.AreEqual("render callback failed", failure.InnerException!.Message);
+            Assert.IsNotNull(temporaryDirectory);
+            Assert.IsFalse(Directory.Exists(temporaryDirectory));
+            Assert.IsNull(project.TemporaryDirectory);
+            Assert.ThrowsExactly<InvalidOperationException>(() => project.Build());
+            project.Render();
+            project.Build();
+            Assert.IsTrue(File.Exists(Path.Combine(Output, "guide", "index.html")));
+        }
+
+        /// <summary>Retains the render error and workspace path when temporary cleanup fails.</summary>
+        [TestMethod]
+        public void Project_RenderFailureAndCleanupFailure_PreservesBothAndCanRetryCleanup()
+        {
+            if (!OperatingSystem.IsWindows())
+                return;
+            using var project = RDocProject.Load(ProjectPath);
+            FileStream? locked = null;
+            string? temporaryDirectory = null;
             try
             {
-                Assert.IsTrue(File.Exists(stagedDocument));
-                Assert.IsFalse(Directory.Exists(Output));
-                Assert.AreEqual(3, renderedMessages.Count);
-                Assert.IsTrue(renderedMessages.All(message => message == "rendered document"));
+                var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => project.Render((operation, source, destination, mode) =>
+                {
+                    temporaryDirectory = project.TemporaryDirectory;
+                    locked = new FileStream(Path.Combine(temporaryDirectory!, "guide", "index.html"), FileMode.Open, FileAccess.Read, FileShare.Read);
+                    throw new IOException("original render failure");
+                }));
 
-                project.Build(render, (operation, source, destination, mode) => copiedMessages.Add(operation));
-
-                Assert.IsTrue(File.Exists(Path.Combine(Output, "guide", "index.html")));
-                Assert.AreEqual(3, copiedMessages.Count(message => message == "published document"));
-                Assert.IsTrue(copiedMessages.Any(message => message == "copied asset"));
+                Assert.AreEqual("original render failure", failure.InnerException!.Message);
+                Assert.IsNotNull(failure.CleanupError);
+                Assert.AreEqual(temporaryDirectory, failure.TemporaryPath);
+                Assert.AreEqual(temporaryDirectory, project.TemporaryDirectory);
+                Assert.ThrowsExactly<InvalidOperationException>(() => project.Build());
             }
             finally
             {
-                render.Dispose();
+                locked?.Dispose();
+                project.Dispose();
             }
-
-            Assert.IsFalse(Directory.Exists(render.TemporaryDirectory));
+            Assert.IsFalse(Directory.Exists(temporaryDirectory));
         }
 
-        /// <summary>Rejects a rendered workspace from a different loaded project instance.</summary>
+        /// <summary>A publication error remains primary if render workspace cleanup also fails.</summary>
         [TestMethod]
-        public void Project_Build_RejectsWorkspaceFromDifferentProjectInstance()
+        public void Project_BuildFailureAndCleanupFailure_PreservesBothAndCanRetryCleanup()
         {
-            var project = RDocProject.Load(ProjectPath);
-            var otherProject = RDocProject.Load(ProjectPath);
-            using RDocProjectRender render = project.Render();
+            if (!OperatingSystem.IsWindows())
+                return;
+            using var project = RDocProject.Load(ProjectPath);
+            project.Render();
+            string temporaryDirectory = project.TemporaryDirectory!;
+            FileStream? locked = null;
+            try
+            {
+                var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => project.Build((operation, source, destination, mode) =>
+                {
+                    if (operation == "published document")
+                    {
+                        locked = new FileStream(Path.Combine(temporaryDirectory, "guide", "index.html"), FileMode.Open, FileAccess.Read, FileShare.Read);
+                        throw new IOException("original publication failure");
+                    }
+                }));
 
-            Assert.ThrowsExactly<ArgumentException>(() => otherProject.Build(render));
+                Assert.AreEqual("original publication failure", failure.InnerException!.Message);
+                Assert.IsInstanceOfType<Exception>(failure.Data["RDocs.RenderCleanupError"]);
+                Assert.AreEqual(temporaryDirectory, failure.Data["RDocs.RenderTemporaryPath"]);
+                Assert.AreEqual(temporaryDirectory, project.TemporaryDirectory);
+                Assert.ThrowsExactly<InvalidOperationException>(() => project.Build());
+            }
+            finally
+            {
+                locked?.Dispose();
+                project.Dispose();
+            }
+            Assert.IsFalse(Directory.Exists(temporaryDirectory));
+        }
+
+        /// <summary>A cleanup-only failure is reported after successful publication and remains retryable.</summary>
+        [TestMethod]
+        public void Project_BuildCleanupFailure_ReportsTemporaryPathAndCanRetryCleanup()
+        {
+            if (!OperatingSystem.IsWindows())
+                return;
+            using var project = RDocProject.Load(ProjectPath);
+            project.Render();
+            string temporaryDirectory = project.TemporaryDirectory!;
+            FileStream? locked = null;
+            try
+            {
+                var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => project.Build((operation, source, destination, mode) =>
+                {
+                    if (operation == "published document" && locked is null)
+                        locked = new FileStream(Path.Combine(temporaryDirectory, "guide", "index.html"), FileMode.Open, FileAccess.Read, FileShare.Read);
+                }));
+
+                Assert.AreEqual("temporary render cleanup", failure.Stage);
+                Assert.AreSame(failure.InnerException, failure.CleanupError);
+                Assert.AreEqual(temporaryDirectory, failure.TemporaryPath);
+                Assert.IsTrue(File.Exists(Path.Combine(Output, "reference.txt")));
+            }
+            finally
+            {
+                locked?.Dispose();
+                project.Dispose();
+            }
+            Assert.IsFalse(Directory.Exists(temporaryDirectory));
+        }
+
+        /// <summary>Unexpected build errors propagate unchanged even if workspace cleanup also fails.</summary>
+        [TestMethod]
+        public void Project_UnexpectedBuildFailureAndCleanupFailure_PreservesOriginal()
+        {
+            if (!OperatingSystem.IsWindows())
+                return;
+            using var project = RDocProject.Load(ProjectPath);
+            project.Render();
+            string temporaryDirectory = project.TemporaryDirectory!;
+            var original = new InvalidOperationException("unexpected failure");
+            FileStream? locked = null;
+            try
+            {
+                var failure = Assert.ThrowsExactly<InvalidOperationException>(() => project.Build((operation, source, destination, mode) =>
+                {
+                    if (operation == "published document")
+                    {
+                        locked = new FileStream(Path.Combine(temporaryDirectory, "guide", "index.html"), FileMode.Open, FileAccess.Read, FileShare.Read);
+                        throw original;
+                    }
+                }));
+
+                Assert.AreSame(original, failure);
+                Assert.IsInstanceOfType<Exception>(failure.Data["RDocs.RenderCleanupError"]);
+                Assert.AreEqual(temporaryDirectory, failure.Data["RDocs.RenderTemporaryPath"]);
+            }
+            finally
+            {
+                locked?.Dispose();
+                project.Dispose();
+            }
+            Assert.IsFalse(Directory.Exists(temporaryDirectory));
         }
 
         /// <summary>Emits an asset-directory success even when the asset tree contains no files.</summary>
@@ -150,12 +309,12 @@ namespace RDocs.Tests.CLI
         [TestMethod]
         public void Build_IncompleteAssetEnumeration_ReportsRenderedDocumentsWithoutPublication()
         {
-            var project = RDocProject.Load(ProjectPath);
+            using var project = RDocProject.Load(ProjectPath);
             Directory.Delete(Path.Combine(_root, "content", "static"), true);
             var lines = new List<string>();
-            var builder = new RDocProjectBuilder(project);
+            project.Render((operation, source, destination, mode) => lines.Add(operation));
 
-            var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => builder.Build((operation, source, destination, mode) => lines.Add(operation)));
+            var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => project.Build((operation, source, destination, mode) => lines.Add(operation)));
 
             Assert.AreEqual("asset enumeration", error.Stage);
             Assert.AreEqual(3, lines.Count);
@@ -205,10 +364,10 @@ namespace RDocs.Tests.CLI
         [TestMethod]
         public void Build_AssetSourceRemovedAfterDocuments_ReportsPriorOperations()
         {
-            var project = RDocProject.Load(ProjectPath);
-            var builder = new RDocProjectBuilder(project);
+            using var project = RDocProject.Load(ProjectPath);
             var lines = new List<string>();
-            var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => builder.Build((operation, source, destination, mode) =>
+            project.Render();
+            var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => project.Build((operation, source, destination, mode) =>
             {
                 lines.Add($"{operation}: {destination}");
                 if (operation == "published document" && destination == Path.Combine(Output, "reference.txt"))
@@ -229,10 +388,10 @@ namespace RDocs.Tests.CLI
         [TestMethod]
         public void Build_AssetDirectoryFailure_ReportsPublishedDocuments()
         {
-            var project = RDocProject.Load(ProjectPath);
-            var builder = new RDocProjectBuilder(project);
+            using var project = RDocProject.Load(ProjectPath);
             var lines = new List<string>();
-            var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => builder.Build((operation, source, destination, mode) =>
+            project.Render();
+            var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => project.Build((operation, source, destination, mode) =>
             {
                 lines.Add(operation);
                 if (operation == "published document" && destination == Path.Combine(Output, "reference.txt"))
@@ -250,11 +409,11 @@ namespace RDocs.Tests.CLI
         public void Build_DestinationBecomesDirectory_ReportsEarlierPublicationAndCleansStaging()
         {
             var console = new MemoryConsole();
-            var project = RDocProject.Load(ProjectPath);
-            using RDocProjectRender render = project.Render();
-            string temporaryDirectory = render.TemporaryDirectory;
+            using var project = RDocProject.Load(ProjectPath);
+            project.Render();
+            string temporaryDirectory = project.TemporaryDirectory!;
 
-            var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => project.Build(render, (operation, source, destination, mode) =>
+            var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => project.Build((operation, source, destination, mode) =>
             {
                 if (operation == "published document" && destination == Path.Combine(Output, "guide", "index.html"))
                     Directory.CreateDirectory(Path.Combine(Output, "about.html"));
@@ -263,10 +422,13 @@ namespace RDocs.Tests.CLI
 
             Assert.AreEqual("document publication", error.Stage);
             Assert.IsTrue(console.Out.ToString().Contains(Path.Combine(Output, "guide", "index.html"), StringComparison.Ordinal));
-            Assert.IsFalse(console.Out.ToString().Contains($"published document: {Path.Combine(_root, "content", "two.rdoc")} -> {Path.Combine(Output, "about.html")}", StringComparison.Ordinal));
+            Assert.IsFalse(console.Out.ToString().Contains($"published document: {Path.Combine(Output, "about.html")}", StringComparison.Ordinal));
             Assert.IsTrue(Directory.Exists(Path.Combine(Output, "about.html")));
+            Assert.IsFalse(Directory.Exists(temporaryDirectory));
+            Assert.IsNull(project.TemporaryDirectory);
+            Assert.ThrowsExactly<InvalidOperationException>(() => project.Build());
 
-            render.Dispose();
+            project.Dispose();
             Assert.IsFalse(Directory.Exists(temporaryDirectory));
         }
 
@@ -292,20 +454,21 @@ namespace RDocs.Tests.CLI
             Assert.AreEqual(0, Directory.GetFiles(Output, ".rdocs-*.tmp", SearchOption.AllDirectories).Length);
         }
 
-        /// <summary>The legacy API preserves a locked destination and removes staging files.</summary>
+        /// <summary>The project API preserves a locked destination and removes staging files.</summary>
         [TestMethod]
-        public void Build_LegacyApi_LockedDestinationThrowsAndCleansStaging()
+        public void Build_ProjectApi_LockedDestinationThrowsAndCleansStaging()
         {
             if (!OperatingSystem.IsWindows())
                 return;
             Directory.CreateDirectory(Output);
             string destination = Path.Combine(Output, "about.html");
             File.WriteAllText(destination, "previous");
-            var builder = new RDocProjectBuilder(RDocProject.Load(ProjectPath));
+            using var project = RDocProject.Load(ProjectPath);
+            project.Render();
             using (var locked = new FileStream(destination, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             {
-                var error = Assert.Throws<Exception>(() => builder.Build());
-                Assert.IsTrue(error is IOException or UnauthorizedAccessException);
+                var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => project.Build());
+                Assert.IsTrue(error.InnerException is IOException or UnauthorizedAccessException);
             }
 
             Assert.AreEqual("previous", File.ReadAllText(destination));

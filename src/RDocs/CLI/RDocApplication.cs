@@ -95,64 +95,63 @@ namespace RDocs.CLI
             }
             _console.Out.WriteLine($"Building project: {project.ProjectPath}");
             _console.Out.WriteLine($"Output root: {project.OutputDirectory}");
-            RDocProjectRender rendered;
-            try
-            {
-                rendered = project.Render((operation, source, destination, mode) =>
-                {
-                    string selectedMode = mode is null ? string.Empty : $" [{mode}]";
-                    _console.Out.WriteLine($"  {operation}: {source} -> {destination}{selectedMode}");
-                });
-            }
-            catch (RDocProjectBuildException exception)
-            {
-                WriteBuildStageError("Render", exception);
-                return (int)ExitCode.ProcessingFailure;
-            }
-
             int exitCode = (int)ExitCode.Success;
-            RDocProjectBuildException? buildFailure = null;
+            Exception? primaryFailure = null;
             try
             {
-                project.Build(rendered, (operation, source, destination, mode) =>
+                try
                 {
-                    string selectedMode = mode is null ? string.Empty : $" [{mode}]";
-                    _console.Out.WriteLine($"  {operation}: {source} -> {destination}{selectedMode}");
-                });
-            }
-            catch (RDocProjectBuildException exception)
-            {
-                buildFailure = exception;
-                exitCode = (int)ExitCode.ProcessingFailure;
-                WriteBuildStageError("Build", exception);
+                    project.Render((operation, source, destination, mode) =>
+                    {
+                        string selectedMode = mode is null ? string.Empty : $" [{mode}]";
+                        _console.Out.WriteLine($"  {operation}: {source} -> {destination}{selectedMode}");
+                    });
+                }
+                catch (RDocProjectBuildException exception)
+                {
+                    primaryFailure = exception;
+                    exitCode = (int)ExitCode.ProcessingFailure;
+                    WriteBuildStageError("Render", exception);
+                }
+
+                if (primaryFailure is null)
+                {
+                    try
+                    {
+                        project.Build((operation, source, destination, mode) =>
+                        {
+                            string selectedMode = mode is null ? string.Empty : $" [{mode}]";
+                            _console.Out.WriteLine($"  {operation}: {source} -> {destination}{selectedMode}");
+                        });
+                    }
+                    catch (RDocProjectBuildException exception)
+                    {
+                        primaryFailure = exception;
+                        exitCode = (int)ExitCode.ProcessingFailure;
+                        WriteBuildStageError("Build", exception);
+                    }
+                }
             }
             catch (Exception exception)
             {
-                exitCode = (int)ExitCode.ProcessingFailure;
-                _console.Error.WriteLine($"Error: Build stage failed: {exception.Message}");
+                primaryFailure = exception;
                 throw;
             }
             finally
             {
+                string? temporaryDirectory = project.TemporaryDirectory;
                 try
                 {
-                    rendered.Dispose();
+                    project.Dispose();
                 }
                 catch (Exception cleanupException)
                 {
-                    if (buildFailure is not null)
-                    {
-                        _console.Error.WriteLine($"  Temporary render cleanup also failed: {rendered.TemporaryDirectory}: {cleanupException.Message}");
-                        _console.Error.WriteLine("  The temporary render directory may remain; inspect it before removing it.");
-                        buildFailure.Data["RDocs.TemporaryPath"] = rendered.TemporaryDirectory;
-                        buildFailure.Data["RDocs.CleanupError"] = cleanupException;
-                    }
-                    else
-                    {
-                        exitCode = (int)ExitCode.ProcessingFailure;
-                        _console.Error.WriteLine($"Error: Temporary render cleanup failed: {rendered.TemporaryDirectory}: {cleanupException.Message}");
-                        _console.Error.WriteLine("  The temporary render directory may remain; inspect it before removing it.");
-                    }
+                    string label = primaryFailure is null ? "Error: Temporary render cleanup failed" : "  Temporary render cleanup also failed";
+                    _console.Error.WriteLine($"{label}: {temporaryDirectory}: {cleanupException.Message}");
+                    _console.Error.WriteLine("  The temporary render directory may remain; inspect it before removing it.");
+                    if (primaryFailure is not null)
+                        primaryFailure.Data["RDocs.DisposeCleanupError"] = cleanupException;
+                    exitCode = (int)ExitCode.ProcessingFailure;
                 }
             }
             return exitCode;
@@ -170,9 +169,11 @@ namespace RDocs.CLI
             string? temporaryPath = exception.TemporaryPath ?? exception.Data["RDocs.TemporaryPath"] as string;
             if (cleanupError is not null)
             {
-                if (string.Equals(exception.Stage, "document render", StringComparison.Ordinal))
+                if (string.Equals(exception.Stage, "document render", StringComparison.Ordinal) ||
+                    string.Equals(exception.Stage, "temporary render cleanup", StringComparison.Ordinal))
                 {
-                    _console.Error.WriteLine($"  Temporary render cleanup also failed: {temporaryPath}: {cleanupError.Message}");
+                    string label = ReferenceEquals(cleanupError, exception.InnerException) ? "failed" : "also failed";
+                    _console.Error.WriteLine($"  Temporary render cleanup {label}: {temporaryPath}: {cleanupError.Message}");
                     _console.Error.WriteLine("  The temporary render directory may remain; inspect it before removing it.");
                 }
                 else
@@ -181,8 +182,15 @@ namespace RDocs.CLI
                     _console.Error.WriteLine("  The temporary file may remain; inspect it before removing it.");
                 }
             }
+            if (exception.Data["RDocs.RenderCleanupError"] is Exception renderCleanup)
+            {
+                _console.Error.WriteLine($"  Temporary render cleanup also failed: {exception.Data["RDocs.RenderTemporaryPath"]}: {renderCleanup.Message}");
+                _console.Error.WriteLine("  The temporary render directory may remain; inspect it before removing it.");
+            }
             if (string.Equals(stage, "Render", StringComparison.Ordinal))
                 _console.Error.WriteLine("  Render stopped; later documents were not rendered. No final outputs were published.");
+            else if (string.Equals(exception.Stage, "temporary render cleanup", StringComparison.Ordinal))
+                _console.Error.WriteLine("  All output operations completed before temporary render cleanup failed.");
             else
                 _console.Error.WriteLine("  Build stopped; remaining operations were not attempted. Earlier completed outputs and directories remain; the failed destination's state may be unknown.");
         }
