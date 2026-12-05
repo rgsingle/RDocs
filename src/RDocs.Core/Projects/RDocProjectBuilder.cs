@@ -1,12 +1,9 @@
 using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Text;
-using RDocs.Core.Rendering;
+using System.Runtime.ExceptionServices;
 
 namespace RDocs.Core.Projects
 {
-    /// <summary>Builds declared project documents and copies assets.</summary>
+    /// <summary>Provides the original project builder API using the project-owned build pipeline.</summary>
     public sealed class RDocProjectBuilder
     {
         private readonly RDocProject _project;
@@ -18,137 +15,70 @@ namespace RDocs.Core.Projects
             _project = project ?? throw new ArgumentNullException(nameof(project));
         }
 
-        /// <summary>Preflights all paths, then publishes each output in order.</summary>
-        /// <remarks>Workspace paths are trusted and must not be changed concurrently during a build. A later failure leaves earlier outputs in place.</remarks>
+        /// <summary>Renders and publishes the project, throwing the original processing error on failure.</summary>
         public void Build()
         {
-            ProjectPaths.CheckPath(_project.ProjectPath);
-            ProjectPaths.CheckPath(_project.SourceDirectory);
-            ProjectPaths.CheckPath(_project.OutputDirectory);
-            var files = new List<(string Source, string Destination)>();
-            var directories = new List<string>();
-            if (_project.Assets is not null)
-                CollectAssets(_project.Assets.SourceDirectory, _project.Assets.DestinationDirectory, files, directories);
-            var destinations = new HashSet<string>(ProjectPaths.Comparer);
-            foreach (var document in _project.Documents)
-            {
-                ProjectPaths.CheckPath(document.InputPath);
-                if (!File.Exists(document.InputPath))
-                    throw new FileNotFoundException($"Input file '{document.InputPath}' does not exist.", document.InputPath);
-                if (document.Template is not null)
-                {
-                    ProjectPaths.CheckPath(_project.TemplateDirectory!);
-                    ProjectPaths.CheckPath(Path.Combine(_project.TemplateDirectory!, document.Template));
-                }
-                ValidateDestination(document.OutputPath, destinations);
-            }
-            foreach (string directory in directories)
-            {
-                ProjectPaths.CheckPath(directory);
-                if (File.Exists(directory))
-                    throw new IOException($"Asset directory '{directory}' conflicts with an existing file.");
-                ProjectPaths.CheckParents(directory);
-            }
-            foreach (var file in files)
-                ValidateDestination(file.Destination, destinations);
-
-            foreach (var document in _project.Documents)
-            {
-                ProjectPaths.CheckPath(document.InputPath);
-                string assetBasePath = document.Template is not null && _project.Assets is not null
-                    ? GetAssetBasePath(Path.GetDirectoryName(document.OutputPath)!, _project.Assets.DestinationDirectory)
-                    : string.Empty;
-                string rendered = RDocOutputRenderer.Render(document.InputPath, document.OutputPath, _project.Data, _project.TemplateDirectory, document.Template, assetBasePath);
-                Publish(document.OutputPath, stream =>
-                {
-                    using var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, true);
-                    writer.Write(rendered);
-                });
-            }
-            foreach (string directory in directories)
-            {
-                ProjectPaths.CheckPath(directory);
-                Directory.CreateDirectory(directory);
-            }
-            foreach (var file in files)
-            {
-                ProjectPaths.CheckPath(file.Source);
-                Publish(file.Destination, stream =>
-                {
-                    using var input = File.OpenRead(file.Source);
-                    input.CopyTo(stream);
-                });
-            }
-        }
-
-        /// <summary>Builds a relative URL prefix to the declared asset destination.</summary>
-        internal static string GetAssetBasePath(string pageDirectory, string assetDirectory)
-        {
-            string relative = Path.GetRelativePath(pageDirectory, assetDirectory);
-            if (relative == ".")
-                return string.Empty;
-            relative = relative.Replace(Path.DirectorySeparatorChar, '/').Replace(Path.AltDirectorySeparatorChar, '/');
-            string[] segments = relative.Split('/');
-            for (int i = 0; i < segments.Length; i++)
-                if (segments[i] != "." && segments[i] != "..")
-                    segments[i] = Uri.EscapeDataString(segments[i]);
-            return string.Join("/", segments) + "/";
-        }
-
-        /// <summary>Enumerates asset files and directories without following links.</summary>
-        private static void CollectAssets(string source, string destination, List<(string Source, string Destination)> files, List<string> directories)
-        {
-            ProjectPaths.CheckPath(source);
-            directories.Add(destination);
-            foreach (string entry in Directory.EnumerateFileSystemEntries(source))
-            {
-                ProjectPaths.CheckPath(entry);
-                string target = Path.Combine(destination, Path.GetFileName(entry));
-                if ((File.GetAttributes(entry) & FileAttributes.Directory) != 0)
-                    CollectAssets(entry, target, files, directories);
-                else
-                    files.Add((entry, target));
-            }
-        }
-
-        /// <summary>Rejects conflicting destinations and blocked or linked paths.</summary>
-        private void ValidateDestination(string path, HashSet<string> destinations)
-        {
-            ProjectPaths.CheckPath(path);
-            if (ProjectPaths.Comparer.Equals(path, _project.ProjectPath))
-                throw new IOException($"Output path '{path}' conflicts with the project file.");
-            foreach (string existing in destinations)
-                if (ProjectPaths.Overlaps(path, existing))
-                    throw new IOException($"Output path '{path}' conflicts with '{existing}'.");
-            if (Directory.Exists(path))
-                throw new IOException($"Output path '{path}' is an existing directory.");
-            ProjectPaths.CheckParents(path);
-            destinations.Add(path);
-        }
-
-        /// <summary>Stages and replaces one file beside its destination.</summary>
-        private static void Publish(string destination, Action<Stream> write)
-        {
-            ProjectPaths.CheckPath(destination);
-            string directory = Path.GetDirectoryName(destination)!;
-            Directory.CreateDirectory(directory);
-            ProjectPaths.CheckPath(destination);
-            string temporary = Path.Combine(directory, $".rdocs-{Guid.NewGuid():N}.tmp");
-            bool created = false;
             try
             {
-                using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                BuildPipeline(null);
+            }
+            catch (RDocProjectBuildException exception)
+            {
+                Exception original = exception.InnerException!;
+                if (exception.CleanupError is not null)
                 {
-                    created = true;
-                    write(stream);
+                    original.Data["RDocs.CleanupError"] = exception.CleanupError;
+                    original.Data["RDocs.TemporaryPath"] = exception.TemporaryPath;
                 }
-                ProjectPaths.CheckPath(destination);
-                File.Move(temporary, destination, true);
+                foreach (string key in new[] { "RDocs.RenderCleanupError", "RDocs.RenderTemporaryPath", "RDocs.DisposeCleanupError", "RDocs.DisposeTemporaryPath" })
+                    if (exception.Data.Contains(key))
+                        original.Data[key] = exception.Data[key];
+                if (!original.Data.Contains("RDocs.CleanupError") && exception.Data["RDocs.RenderCleanupError"] is Exception renderCleanup)
+                {
+                    original.Data["RDocs.CleanupError"] = renderCleanup;
+                    original.Data["RDocs.TemporaryPath"] = exception.Data["RDocs.RenderTemporaryPath"];
+                }
+                ExceptionDispatchInfo.Capture(original).Throw();
+            }
+        }
+
+        /// <summary>Renders and publishes the project, reporting completed operations immediately.</summary>
+        /// <param name="writeOutput">Receives the operation kind, source, destination, and optional output mode.</param>
+        public void Build(Action<string, string, string, string?> writeOutput)
+        {
+            ArgumentNullException.ThrowIfNull(writeOutput);
+            BuildPipeline(writeOutput);
+        }
+
+        /// <summary>Runs the project stages on an independent snapshot and disposes it without masking failures.</summary>
+        private void BuildPipeline(Action<string, string, string, string?>? writeOutput)
+        {
+            RDocProject project = _project.CreateBuildCopy();
+            Exception? primary = null;
+            try
+            {
+                project.Render(writeOutput);
+                project.Build(writeOutput);
+            }
+            catch (Exception exception)
+            {
+                primary = exception;
+                throw;
             }
             finally
             {
-                if (created && File.Exists(temporary))
-                    File.Delete(temporary);
+                string? temporaryPath = project.TemporaryDirectory;
+                try
+                {
+                    project.Dispose();
+                }
+                catch (Exception cleanupException)
+                {
+                    if (primary is null)
+                        throw new RDocProjectBuildException("temporary render cleanup", project.ProjectPath, temporaryPath, cleanupException, cleanupException, temporaryPath);
+                    primary.Data["RDocs.DisposeCleanupError"] = cleanupException;
+                    primary.Data["RDocs.DisposeTemporaryPath"] = temporaryPath;
+                }
             }
         }
     }

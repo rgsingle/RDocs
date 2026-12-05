@@ -85,11 +85,31 @@ their own data and only values explicitly passed with `INCLUDE ... WITH`.
 Omit `data` to apply no overrides. The project uses the same YAML subset as
 [document data](yaml-data.md).
 
-Build creates the output directory if needed and replaces files at declared
-document and asset destinations. It does not remove unrelated output files.
-Outputs are produced as the build proceeds; a failure can leave already
-completed outputs in place. See the [project configuration guide](project-configuration.md)
-for path restrictions and the complete HTML template requirements.
+Build first renders every document into a temporary directory, then publishes
+those rendered documents and copies declared assets into the output directory.
+The output directory is created if needed; declared files replace existing
+files, and unrelated files are preserved. A document render failure occurs
+before publication, so it leaves final outputs untouched. A later publication
+failure can leave earlier published files in place. See the
+[project configuration guide](project-configuration.md) for path restrictions
+and the complete HTML template requirements.
+
+A build writes its resolved project and output roots to standard output, then
+prints each document after rendering to temporary storage and again after
+publication, with its selected `HTML` or `raw` mode. It prints each asset file
+after it is copied as bytes, regardless of extension,
+and each asset directory after it is prepared. `published` and `copied` do not
+indicate whether a destination previously existed. An empty asset tree still
+reports its prepared directory.
+
+On failure, the diagnostic goes to standard error and identifies whether
+project loading, document rendering, or final publication failed, with paths
+where known. Successful operations already printed to standard output remain
+completed; the failed operation is not reported as successful. A render-stage
+failure leaves final outputs untouched; a publication-stage failure may leave
+earlier outputs in place. Temporary render files are removed after the build
+or on failure. If cleanup fails, the diagnostic also identifies the temporary
+path and says it may remain.
 
 ## Help
 
@@ -102,6 +122,8 @@ is equivalent.
 Invalid arguments produce a usage diagnostic. Input, parsing, rendering, and
 output failures produce a processing diagnostic. A single `render` rejects an
 existing destination; `build` replaces destinations declared in the project.
+Help and build operation messages use stdout; errors use stderr. Successful
+single-document renders remain quiet.
 
 | Exit code | Meaning |
 | --- | --- |

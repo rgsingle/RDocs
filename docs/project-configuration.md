@@ -81,11 +81,38 @@ as RDoc before extension-based output rendering; a failed evaluation is never
 used as raw Markdown. HTML content is escaped and URLs follow the renderer's
 default safety policy. Templates are trusted HTML.
 
-Build replaces existing files at declared document and asset destinations
-without deleting unrelated files. It produces outputs as it proceeds, so a
-later error can leave earlier outputs in place; rerunning replaces those
-destinations again. Remove stale outputs manually if declarations have been
-removed.
+Build first renders all declared documents into an isolated temporary
+directory, then copies the rendered documents and declared assets into the
+final output directory. A render error occurs before publication and leaves
+final outputs untouched. During final publication, a later error can leave
+earlier completed outputs in place. Declared file destinations are replaced;
+unrelated files are preserved. Temporary rendered files are cleaned up after
+success or failure.
+
+The build writes its resolved roots first, then reports each document after
+temporary rendering and again after publication, and each asset file or
+directory as its operation completes. On failure, stderr identifies whether
+project loading, document rendering, or final publication failed. A render
+failure does not publish final outputs; a publication failure can leave
+earlier completed outputs. These messages describe this invocation, not the
+entire output tree. See the [CLI guide](cli.md#diagnostics-and-exit-codes)
+for streams and exit codes.
+
+Core callers load an `RDocProject`, call `Render()` to prepare its documents,
+then call `Build()` on the same instance to publish them and copy assets.
+`Build()` removes the temporary render directory on success or failure; dispose
+the project after use to clean up if the build was not attempted or cleanup
+must be retried. `Build()` requires a successful render; rendering again while
+a workspace exists is rejected. Processing failures carry operation and
+cleanup context in `RDocProjectBuildException`. If publication and temporary
+render cleanup both fail, the publication failure remains primary and the
+cleanup exception and path are in its `Data` entries
+`RDocs.RenderCleanupError` and `RDocs.RenderTemporaryPath`.
+Reporting callbacks run immediately after each document render, document
+publication, asset-file copy, or asset-directory preparation succeeds.
+Existing `RDocProjectBuilder` callers can continue using its `Build()` method;
+it runs both stages using an independent snapshot and throws the underlying
+processing error. Its reporting overload retains contextual failures.
 
 ## Flat templates
 

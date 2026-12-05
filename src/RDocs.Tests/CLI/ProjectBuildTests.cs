@@ -103,7 +103,7 @@ namespace RDocs.Tests.CLI
             Assert.AreEqual("project|[]|[child:project]", File.ReadAllText(Path.Combine(Output, "result.txt")));
         }
 
-        /// <summary>Leaves earlier outputs published when a later selected shell is missing.</summary>
+        /// <summary>Publishes no project outputs when rendering a later selected shell fails.</summary>
         [TestMethod]
         public void Build_MissingLaterTemplate_LeavesEarlierDocumentPublished()
         {
@@ -111,8 +111,9 @@ namespace RDocs.Tests.CLI
 
             Assert.ThrowsExactly<FileNotFoundException>(() => Build());
 
-            Assert.IsTrue(File.Exists(Path.Combine(Output, "guide", "index.html")));
+            Assert.IsFalse(File.Exists(Path.Combine(Output, "guide", "index.html")));
             Assert.IsFalse(File.Exists(Path.Combine(Output, "about.html")));
+            Assert.IsFalse(Directory.Exists(Output));
         }
 
         /// <summary>Preserves the destination when document evaluation fails.</summary>
@@ -193,8 +194,7 @@ namespace RDocs.Tests.CLI
                 """;
             File.WriteAllText(projectPath, yaml);
 
-            var project = RDocProject.Load(projectPath);
-            Assert.ThrowsExactly<IOException>(() => new RDocProjectBuilder(project).Build());
+            Assert.ThrowsExactly<IOException>(() => Build(projectPath));
 
             Assert.AreEqual(yaml, File.ReadAllText(projectPath));
             Assert.IsFalse(File.Exists(Path.Combine(Output, "first.md")));
@@ -336,7 +336,7 @@ namespace RDocs.Tests.CLI
             string root = Path.Combine(_root, "asset-paths");
             CopyDirectory(Path.Combine(AppContext.BaseDirectory, "Fixtures", "AssetPaths"), root);
             CopyDirectory(Path.Combine(AppContext.BaseDirectory, "templates"), Path.Combine(root, "templates"));
-            new RDocProjectBuilder(RDocProject.Load(Path.Combine(root, "without-assets.yaml"))).Build();
+            Build(Path.Combine(root, "without-assets.yaml"));
             foreach (string page in new[] { Path.Combine("nested", "index.html"), "custom.html" })
                 StringAssert.Contains(File.ReadAllText(Path.Combine(root, "no-assets-output", page)), "href=\"rdocs.css\"");
             Assert.IsFalse(File.Exists(Path.Combine(root, "no-assets-output", "rdocs.css")));
@@ -347,9 +347,9 @@ namespace RDocs.Tests.CLI
         public void GetAssetBasePath_EqualAndEscapedDirectories_ProducesRelativeUrl()
         {
             string root = Path.Combine(_root, "url roots");
-            Assert.AreEqual("", RDocProjectBuilder.GetAssetBasePath(root, root));
+            Assert.AreEqual("", RDocProject.GetAssetBasePath(root, root));
             Assert.AreEqual("../bundle%20%23100%25/caf%C3%A9/",
-                RDocProjectBuilder.GetAssetBasePath(Path.Combine(root, "guide"),
+                RDocProject.GetAssetBasePath(Path.Combine(root, "guide"),
                     Path.Combine(root, "bundle #100%", "café")));
         }
 
@@ -390,9 +390,8 @@ namespace RDocs.Tests.CLI
 
             Assert.ThrowsExactly<FormatException>(() => Build());
 
-            Assert.IsTrue(File.Exists(Path.Combine(Output, "guide", "index.html")));
+            Assert.IsFalse(File.Exists(Path.Combine(Output, "guide", "index.html")));
             Assert.AreEqual("previous", File.ReadAllText(destination));
-            Assert.AreEqual(0, Directory.GetFiles(Output, ".rdocs-*.tmp", SearchOption.AllDirectories).Length);
         }
 
         /// <summary>Removes a staging file when replacement of a locked destination fails.</summary>
@@ -417,7 +416,22 @@ namespace RDocs.Tests.CLI
         }
 
         /// <summary>Loads and builds the isolated project using the consolidated core API.</summary>
-        private void Build() => new RDocProjectBuilder(RDocProject.Load(ProjectPath)).Build();
+        private void Build() => Build(ProjectPath);
+
+        /// <summary>Runs both project stages and exposes the underlying processing error to fixture assertions.</summary>
+        private static void Build(string projectPath)
+        {
+            using var project = RDocProject.Load(projectPath);
+            try
+            {
+                project.Render();
+                project.Build();
+            }
+            catch (RDocProjectBuildException exception)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception.InnerException!).Throw();
+            }
+        }
 
         /// <summary>Copies a directory tree without sharing mutable files with the fixture.</summary>
         private static void CopyDirectory(string source, string destination)
