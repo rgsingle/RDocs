@@ -103,12 +103,14 @@ malformed table separators do not start a table. Quotes, lists, and inline
 constructs stop nesting after 64 levels and treat the remaining content as
 literal text. Nodes retain source syntax rather than rendering it.
 
-## Markdown HTML Fragments
+## Markdown HTML Rendering
 
-`RDocs.Core.Rendering.HTML.MarkdownHtmlRenderer.Render(document, templateDirectory)`
-renders a parsed `MarkdownDocument` into a standalone HTML **fragment**, not a
-page. The optional directory is read independently for each call; a reused
-renderer does not retain overrides. Default component files live in
+`RDocs.Core.Rendering.HTML.MarkdownNodeRenderer.Render(node)` renders one
+`MarkdownNode` and its descendants as an HTML fragment. An optional override
+directory is loaded and validated when the node renderer is constructed; its
+templates are a snapshot, so later file changes do not affect that instance.
+The same instance can be reused concurrently across nodes and documents.
+Default component files live in
 `src/RDocs.Core/Rendering/HTML/Templates` and are embedded as assembly resources;
 deployment needs no adjacent template files. Their exact contents are rendered,
 including any whitespace. Missing embedded resources are reported explicitly.
@@ -116,8 +118,24 @@ For example:
 
 ```csharp
 var document = new MarkdownParser().Parse("# Hello\n\nA **fragment**.");
-string html = new MarkdownHtmlRenderer().Render(document);
+var nodes = new MarkdownNodeRenderer();
+string fragment = nodes.Render(document.Blocks[0]);
+string page = new MarkdownRenderer(document, nodeRenderer: nodes).Render();
 ```
+
+`MarkdownRenderer` owns one parsed document and composes its blocks through a
+node renderer into a complete HTML page. The embedded default shell supplies
+the HTML doctype, `lang="en"`, UTF-8 charset, viewport, title, and body. An
+explicit constructor title (including an empty string) takes precedence;
+otherwise the first heading in document order is flattened to plain text and
+trimmed. With no heading or an empty first heading, the title is `Untitled`.
+No heading IDs, footnotes, or emoji are resolved by the page renderer.
+
+An optional `pageTemplatePath` selects a trusted UTF-8 page file read and
+validated once at construction. Its only placeholders are `{{title}}`
+(escaped text) and `{{body}}` (rendered node HTML), both required. Placeholder
+syntax and single-pass substitution follow the component rules below. A custom
+shell is responsible for providing its own complete document structure.
 
 An override is a UTF-8 `<component>.html` file directly in the directory.
 Names and placeholders are case-sensitive; unknown `.html` component names,

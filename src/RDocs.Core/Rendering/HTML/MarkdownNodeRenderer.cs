@@ -9,7 +9,7 @@ using RDocs.Core.Parsing.Markdown;
 namespace RDocs.Core.Rendering.HTML
 {
     /// <summary>Renders parsed Markdown as an HTML fragment with optional trusted component overrides.</summary>
-    public sealed class MarkdownHtmlRenderer
+    public sealed class MarkdownNodeRenderer
     {
         private readonly Dictionary<string, string> _defaults;
         private readonly Dictionary<string, string[]> _placeholders = new(StringComparer.Ordinal)
@@ -31,8 +31,9 @@ namespace RDocs.Core.Rendering.HTML
             ["emoji"] = new[] { "text" }
         };
 
-        /// <summary>Loads and validates the embedded default components.</summary>
-        public MarkdownHtmlRenderer()
+        /// <summary>Loads and validates component templates once for reuse.</summary>
+        /// <param name="templateDirectory">Optional directory of trusted component overrides.</param>
+        public MarkdownNodeRenderer(string? templateDirectory = null)
         {
             _defaults = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var component in _placeholders)
@@ -41,26 +42,6 @@ namespace RDocs.Core.Rendering.HTML
                 ValidateTemplate(template, component.Value, $"embedded component '{component.Key}'");
                 _defaults.Add(component.Key, template);
             }
-        }
-
-        /// <summary>Loads one default component, reporting a missing assembly resource.</summary>
-        internal static string LoadDefaultTemplate(string component)
-        {
-            string resource = $"RDocs.Core.Rendering.HTML.Templates.{component}.html";
-            using Stream stream = typeof(MarkdownHtmlRenderer).Assembly.GetManifestResourceStream(resource)
-                ?? throw new InvalidOperationException($"Missing embedded Markdown HTML component resource '{resource}'.");
-            using var reader = new StreamReader(stream, Encoding.UTF8, true);
-            return reader.ReadToEnd();
-        }
-
-        /// <summary>Renders a document; overrides are loaded afresh for this call only.</summary>
-        /// <param name="document">The parsed Markdown fragment.</param>
-        /// <param name="templateDirectory">Optional directory containing trusted component HTML files.</param>
-        /// <returns>The rendered HTML fragment, without a page wrapper.</returns>
-        public string Render(MarkdownDocument document, string? templateDirectory = null)
-        {
-            ArgumentNullException.ThrowIfNull(document);
-            var templates = new Dictionary<string, string>(_defaults, StringComparer.Ordinal);
             if (templateDirectory != null)
             {
                 if (!Directory.Exists(templateDirectory))
@@ -75,14 +56,32 @@ namespace RDocs.Core.Rendering.HTML
                     catch (IOException ex) { throw new IOException($"Could not read Markdown HTML component override '{path}'.", ex); }
                     catch (UnauthorizedAccessException ex) { throw new UnauthorizedAccessException($"Could not read Markdown HTML component override '{path}'.", ex); }
                     ValidateTemplate(template, allowed, path);
-                    templates[name] = template;
+                    _defaults[name] = template;
                 }
             }
-            return RenderNodes(document.Blocks, templates);
+        }
+
+        /// <summary>Loads one default component, reporting a missing assembly resource.</summary>
+        internal static string LoadDefaultTemplate(string component)
+        {
+            string resource = $"RDocs.Core.Rendering.HTML.Templates.{component}.html";
+            using Stream stream = typeof(MarkdownNodeRenderer).Assembly.GetManifestResourceStream(resource)
+                ?? throw new InvalidOperationException($"Missing embedded Markdown HTML component resource '{resource}'.");
+            using var reader = new StreamReader(stream, Encoding.UTF8, true);
+            return reader.ReadToEnd();
+        }
+
+        /// <summary>Renders one node and its descendants without a page wrapper.</summary>
+        /// <param name="node">The parsed Markdown node.</param>
+        /// <returns>The rendered HTML fragment.</returns>
+        public string Render(MarkdownNode node)
+        {
+            ArgumentNullException.ThrowIfNull(node);
+            return RenderNode(node, _defaults);
         }
 
         /// <summary>Validates placeholder syntax and component-specific names.</summary>
-        private static void ValidateTemplate(string template, string[] allowed, string path)
+        internal static void ValidateTemplate(string template, string[] allowed, string path)
         {
             int position = 0;
             while (position < template.Length)
@@ -173,7 +172,7 @@ namespace RDocs.Core.Rendering.HTML
         }
 
         /// <summary>Collects inline content as text rather than HTML for image alternatives.</summary>
-        private static string PlainText(IEnumerable<MarkdownNode> nodes)
+        internal static string PlainText(IEnumerable<MarkdownNode> nodes)
         {
             var result = new StringBuilder();
             foreach (MarkdownNode node in nodes)
@@ -212,7 +211,12 @@ namespace RDocs.Core.Rendering.HTML
         /// <summary>Substitutes validated placeholders once, without reinterpreting inserted values.</summary>
         private static string Component(Dictionary<string, string> templates, string name, params (string Name, string Value)[] values)
         {
-            string template = templates[name];
+            return Substitute(templates[name], values);
+        }
+
+        /// <summary>Substitutes placeholders without reinterpreting inserted values.</summary>
+        internal static string Substitute(string template, params (string Name, string Value)[] values)
+        {
             var result = new StringBuilder();
             int position = 0;
             while (position < template.Length)
