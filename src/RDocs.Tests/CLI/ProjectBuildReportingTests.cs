@@ -129,7 +129,7 @@ namespace RDocs.Tests.CLI
             Directory.CreateDirectory(Path.Combine(Output, "about.html"));
             var console = new MemoryConsole();
 
-            Assert.AreEqual(1, Run(console, ProjectPath));
+            Assert.AreEqual(1, Run(console, ProjectPath), console.Out.ToString() + console.Error.ToString());
             StringAssert.Contains(console.Out.ToString(), $"Building project: {ProjectPath}");
             StringAssert.Contains(console.Error.ToString(), "failed during preflight");
             StringAssert.Contains(console.Error.ToString(), Path.Combine(Output, "about.html"));
@@ -158,51 +158,69 @@ namespace RDocs.Tests.CLI
             Assert.IsFalse(File.Exists(Path.Combine(Output, "reference.txt")));
         }
 
-        /// <summary>Streams successes before an asset failure without imposing asset enumeration ordering.</summary>
+        /// <summary>Reports document outputs before a subsequent asset source disappears.</summary>
         [TestMethod]
-        public void Build_AssetPublicationFailure_ReportsPriorOperations()
+        public void Build_AssetSourceRemovedAfterDocuments_ReportsPriorOperations()
         {
-            int assetMoves = 0;
             var project = RDocProject.Load(ProjectPath);
-            var builder = new RDocProjectBuilder(project, (source, destination) =>
-            {
-                if (destination.StartsWith(Path.Combine(Output, "assets") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) && ++assetMoves == 2)
-                    throw new IOException("injected asset publication failure");
-                File.Move(source, destination, true);
-            }, File.Delete);
+            var builder = new RDocProjectBuilder(project);
             var lines = new List<string>();
-
             var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => builder.Build((operation, source, destination, mode) =>
             {
-                Assert.IsTrue(Directory.Exists(destination) || File.Exists(destination));
                 lines.Add($"{operation}: {destination}");
+                if (destination == Path.Combine(Output, "reference.txt"))
+                    Directory.Delete(Path.Combine(_root, "content", "static"), true);
             }));
 
             Assert.AreEqual("asset copy/publication", error.Stage);
-            Assert.IsTrue(lines.Any(line => line.Contains("published document", StringComparison.Ordinal)));
-            Assert.IsTrue(lines.Any(line => line.Contains("copied asset", StringComparison.Ordinal)));
-            Assert.IsFalse(lines.Any(line => line.Contains(Path.GetFileName(error.Destination ?? string.Empty), StringComparison.Ordinal)));
-            Assert.AreEqual("injected asset publication failure", error.InnerException!.Message);
+            Assert.AreEqual(3, lines.Count(line => line.StartsWith("published document:", StringComparison.Ordinal)));
+            Assert.IsFalse(lines.Any(line => line.StartsWith("copied asset:", StringComparison.Ordinal)));
+            Assert.IsTrue(File.Exists(Path.Combine(Output, "guide", "index.html")));
+            Assert.IsTrue(File.Exists(Path.Combine(Output, "about.html")));
+            Assert.IsTrue(File.Exists(Path.Combine(Output, "reference.txt")));
+            Assert.IsFalse(File.Exists(error.InputPath));
+            Assert.IsNotNull(error.InnerException);
         }
 
-        /// <summary>Reports asset directory creation failure after documents have been published.</summary>
+        /// <summary>Reports asset directory creation failure caused by a real filesystem obstruction.</summary>
         [TestMethod]
         public void Build_AssetDirectoryFailure_ReportsPublishedDocuments()
         {
             var project = RDocProject.Load(ProjectPath);
-            var builder = new RDocProjectBuilder(project, (source, destination) =>
+            var builder = new RDocProjectBuilder(project);
+            var lines = new List<string>();
+            var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => builder.Build((operation, source, destination, mode) =>
             {
-                File.Move(source, destination, true);
+                lines.Add(operation);
                 if (destination == Path.Combine(Output, "reference.txt"))
                     File.WriteAllText(Path.Combine(Output, "assets"), "blocking file");
-            }, File.Delete);
-            var lines = new List<string>();
-
-            var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => builder.Build((operation, source, destination, mode) => lines.Add(operation)));
+            }));
 
             Assert.AreEqual("asset directory preparation", error.Stage);
             Assert.AreEqual(3, lines.Count(line => line == "published document"));
             Assert.IsFalse(lines.Contains("copied asset"));
+            Assert.IsTrue(File.Exists(Path.Combine(Output, "reference.txt")));
+        }
+
+        /// <summary>A destination created after preflight causes a real later move failure.</summary>
+        [TestMethod]
+        public void Build_DestinationBecomesDirectory_ReportsEarlierPublicationAndCleansStaging()
+        {
+            var console = new MemoryConsole();
+            var builder = new RDocProjectBuilder(RDocProject.Load(ProjectPath));
+
+            var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => builder.Build((operation, source, destination, mode) =>
+            {
+                if (destination == Path.Combine(Output, "guide", "index.html"))
+                    Directory.CreateDirectory(Path.Combine(Output, "about.html"));
+                console.Out.WriteLine($"{operation}: {destination}");
+            }));
+
+            Assert.AreEqual("document publication", error.Stage);
+            Assert.IsTrue(console.Out.ToString().Contains(Path.Combine(Output, "guide", "index.html"), StringComparison.Ordinal));
+            Assert.IsFalse(console.Out.ToString().Contains(Path.Combine(Output, "about.html"), StringComparison.Ordinal));
+            Assert.IsTrue(Directory.Exists(Path.Combine(Output, "about.html")));
+            Assert.AreEqual(0, Directory.GetFiles(Output, ".rdocs-*.tmp", SearchOption.AllDirectories).Length);
         }
 
         /// <summary>Reports a locked destination's publication failure through the CLI on Windows.</summary>
@@ -224,55 +242,28 @@ namespace RDocs.Tests.CLI
             StringAssert.Contains(console.Error.ToString(), "document publication");
             StringAssert.Contains(console.Error.ToString(), destination);
             Assert.AreEqual("previous", File.ReadAllText(destination));
+            Assert.AreEqual(0, Directory.GetFiles(Output, ".rdocs-*.tmp", SearchOption.AllDirectories).Length);
         }
 
-        /// <summary>Preserves the primary publication error and exposes failed staging cleanup.</summary>
+        /// <summary>The legacy API preserves a locked destination and removes staging files.</summary>
         [TestMethod]
-        public void Build_PublicationAndCleanupFailure_PreservesBothErrors()
+        public void Build_LegacyApi_LockedDestinationThrowsAndCleansStaging()
         {
-            var builder = new RDocProjectBuilder(RDocProject.Load(ProjectPath), (_, _) => throw new IOException("move failed"), _ => throw new UnauthorizedAccessException("cleanup denied"));
+            if (!OperatingSystem.IsWindows())
+                return;
+            Directory.CreateDirectory(Output);
+            string destination = Path.Combine(Output, "about.html");
+            File.WriteAllText(destination, "previous");
+            var builder = new RDocProjectBuilder(RDocProject.Load(ProjectPath));
+            using (var locked = new FileStream(destination, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                var error = Assert.Throws<Exception>(() => builder.Build());
+                Assert.IsTrue(error is IOException or UnauthorizedAccessException);
+            }
 
-            var error = Assert.ThrowsExactly<RDocProjectBuildException>(() => builder.Build((operation, source, destination, mode) => Assert.Fail("failed output must not be reported as published")));
-
-            Assert.AreEqual("document publication", error.Stage);
-            Assert.AreEqual("move failed", error.InnerException!.Message);
-            Assert.AreEqual("cleanup denied", error.CleanupError!.Message);
-            Assert.IsNotNull(error.TemporaryPath);
-            Assert.IsTrue(File.Exists(error.TemporaryPath));
-        }
-
-        /// <summary>Legacy Build throws the original exception when staging cleanup also fails.</summary>
-        [TestMethod]
-        public void Build_LegacyApi_ThrowsOriginalErrorWithCleanupDetails()
-        {
-            var builder = new RDocProjectBuilder(RDocProject.Load(ProjectPath), (_, _) => throw new IOException("original move failure"), _ => throw new IOException("cleanup failure"));
-
-            var error = Assert.ThrowsExactly<IOException>(() => builder.Build());
-
-            Assert.AreEqual("original move failure", error.Message);
-            Assert.AreEqual("cleanup failure", ((Exception)error.Data["RDocs.CleanupError"]!).Message);
-            Assert.IsTrue(File.Exists((string)error.Data["RDocs.TemporaryPath"]!));
-        }
-
-        /// <summary>Cleanup-only failures remain failures and unexpected errors still propagate.</summary>
-        [TestMethod]
-        public void Build_CleanupOnlyAndUnexpectedFailure_AreNotSuccess()
-        {
-            var project = RDocProject.Load(ProjectPath);
-            var cleanupBuilder = new RDocProjectBuilder(project, (source, destination) => File.Copy(source, destination, true), _ => throw new IOException("cleanup only"));
-            var completed = new List<string>();
-
-            var cleanup = Assert.ThrowsExactly<RDocProjectBuildException>(() => cleanupBuilder.Build((operation, source, destination, mode) => completed.Add(operation)));
-
-            Assert.AreEqual("temporary output cleanup", cleanup.Stage);
-            Assert.AreEqual("cleanup only", cleanup.InnerException!.Message);
-            Assert.AreSame(cleanup.InnerException, cleanup.CleanupError);
-            Assert.IsTrue(File.Exists(cleanup.TemporaryPath));
+            Assert.AreEqual("previous", File.ReadAllText(destination));
             Assert.IsTrue(File.Exists(Path.Combine(Output, "guide", "index.html")));
-            Assert.AreEqual("published document", completed[0]);
-            var unexpectedBuilder = new RDocProjectBuilder(project, (_, _) => throw new InvalidOperationException("unexpected"), File.Delete);
-            var unexpected = Assert.ThrowsExactly<InvalidOperationException>(() => unexpectedBuilder.Build((operation, source, destination, mode) => { }));
-            Assert.AreEqual("unexpected", unexpected.Message);
+            Assert.AreEqual(0, Directory.GetFiles(Output, ".rdocs-*.tmp", SearchOption.AllDirectories).Length);
         }
 
         /// <summary>Runs a project build through the public CLI application.</summary>

@@ -12,22 +12,12 @@ namespace RDocs.Core.Projects
     public sealed class RDocProjectBuilder
     {
         private readonly RDocProject _project;
-        private readonly Action<string, string> _move;
-        private readonly Action<string> _delete;
 
         /// <summary>Creates a builder for a validated project.</summary>
         /// <param name="project">Project to build.</param>
         public RDocProjectBuilder(RDocProject project)
-            : this(project, (source, destination) => File.Move(source, destination, true), File.Delete)
-        {
-        }
-
-        /// <summary>Creates a builder with replaceable publication operations for tests.</summary>
-        internal RDocProjectBuilder(RDocProject project, Action<string, string> move, Action<string> delete)
         {
             _project = project ?? throw new ArgumentNullException(nameof(project));
-            _move = move ?? throw new ArgumentNullException(nameof(move));
-            _delete = delete ?? throw new ArgumentNullException(nameof(delete));
         }
 
         /// <summary>Preflights all paths, then publishes each output in order.</summary>
@@ -236,7 +226,7 @@ namespace RDocs.Core.Projects
                     write(stream);
                 }
                 ProjectPaths.CheckPath(destination);
-                _move(temporary, destination);
+                File.Move(temporary, destination, true);
                 onPublished();
             }
             catch (Exception exception)
@@ -250,7 +240,7 @@ namespace RDocs.Core.Projects
                 {
                     try
                     {
-                        _delete(temporary);
+                        File.Delete(temporary);
                     }
                     catch (Exception exception)
                     {
