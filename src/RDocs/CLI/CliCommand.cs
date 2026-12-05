@@ -15,13 +15,15 @@ public sealed record CliCommand
         string? inputPath,
         string? outputPath,
         string? helpTarget,
-        string? projectFilePath)
+        string? projectFilePath,
+        string? templateDirectory = null)
     {
         Kind = kind;
         InputPath = inputPath;
         OutputPath = outputPath;
         HelpTarget = helpTarget;
         ProjectFilePath = projectFilePath;
+        TemplateDirectory = templateDirectory;
     }
 
     /// <summary>
@@ -30,12 +32,12 @@ public sealed record CliCommand
     public CommandKind Kind { get; }
 
     /// <summary>
-    /// Gets the source document path for a render command.
+    /// Gets the source document path for render or source directory for generate.
     /// </summary>
     public string? InputPath { get; }
 
     /// <summary>
-    /// Gets the destination path for a render command.
+    /// Gets the destination path for render or output directory for generate.
     /// </summary>
     public string? OutputPath { get; }
 
@@ -45,9 +47,14 @@ public sealed record CliCommand
     public string? HelpTarget { get; }
 
     /// <summary>
-    /// Gets the project file path for a build command.
+    /// Gets the build project file or site manifest path.
     /// </summary>
     public string? ProjectFilePath { get; }
+
+    /// <summary>
+    /// Gets the template directory for a generate command.
+    /// </summary>
+    public string? TemplateDirectory { get; }
 
     /// <summary>
     /// Creates a command that displays help.
@@ -74,5 +81,17 @@ public sealed record CliCommand
         ArgumentException.ThrowIfNullOrWhiteSpace(projectFilePath);
 
         return new(CommandKind.Build, null, null, null, projectFilePath);
+    }
+
+    /// <summary>
+    /// Creates a command that generates a site from four explicit paths.
+    /// </summary>
+    public static CliCommand Generate(string manifest, string sourceDirectory, string templateDirectory, string outputDirectory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(manifest);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceDirectory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(templateDirectory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
+        return new(CommandKind.Generate, sourceDirectory, outputDirectory, null, manifest, templateDirectory);
     }
 }

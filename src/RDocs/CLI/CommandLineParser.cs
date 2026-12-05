@@ -109,10 +109,33 @@ public sealed class CommandLineParser
         {
             "render" => ParseRender(args, 1),
             "build" => ParseBuild(args),
+            "generate" => ParseGenerate(args),
             "help" => ParseHelp(args),
             _ => CommandLineParseResult.Failure(
                 $"Unknown command '{command.Name}'.")
         };
+
+    /// <summary>
+    /// Parses the four explicit site paths.
+    /// </summary>
+    private CommandLineParseResult ParseGenerate(IReadOnlyList<string> args)
+    {
+        var options = _optionParser.Parse(_grammar.Generate, args, 1);
+        if (!options.IsSuccess)
+            return CommandLineParseResult.Failure(options.Error!, _grammar.Generate.Name);
+        if (options.HelpRequested)
+        {
+            if (options.PositionalArguments.Count > 0 || options.Values.Count > 1)
+                return CommandLineParseResult.Failure("Help options cannot be combined with other arguments or options.", _grammar.Generate.Name);
+            return CommandLineParseResult.Success(CliCommand.Help(_grammar.Generate.Name));
+        }
+        var arguments = _argumentParser.Parse(_grammar.Generate, options.PositionalArguments);
+        if (!arguments.IsSuccess)
+            return CommandLineParseResult.Failure(arguments.Error!, _grammar.Generate.Name);
+        return CommandLineParseResult.Success(CliCommand.Generate(
+            arguments.Values["manifest"], arguments.Values["source-directory"],
+            arguments.Values["template-directory"], arguments.Values["output-directory"]));
+    }
 
     /// <summary>
     /// Parses the project-file argument for a batch build.

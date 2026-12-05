@@ -40,6 +40,18 @@ public sealed class CommandLineGrammar
             [new("project-file", "YAML project file path.", true)],
             [HelpOption]);
 
+        Generate = new CommandDefinition(
+            "generate",
+            "Generate a static HTML site from a manifest.",
+            "generate",
+            [
+                new("manifest", "Site manifest YAML path.", true),
+                new("source-directory", "Document source directory.", true),
+                new("template-directory", "HTML template directory.", true),
+                new("output-directory", "Site output directory.", true)
+            ],
+            [HelpOption]);
+
         Help = new CommandDefinition(
             "help",
             "Show help for the CLI or one command.",
@@ -52,7 +64,7 @@ public sealed class CommandLineGrammar
             "RDocs command-line application.",
             "RDocs",
             options: [HelpOption],
-            subcommands: [Render, Build, Help]);
+            subcommands: [Render, Build, Generate, Help]);
     }
 
     /// <summary>
@@ -69,6 +81,11 @@ public sealed class CommandLineGrammar
     /// Gets the batch build command.
     /// </summary>
     public CommandDefinition Build { get; }
+
+    /// <summary>
+    /// Gets the static site generation command.
+    /// </summary>
+    public CommandDefinition Generate { get; }
 
     /// <summary>
     /// Gets the help command.

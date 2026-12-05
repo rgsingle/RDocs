@@ -18,5 +18,10 @@ public enum CommandKind
     /// <summary>
     /// Renders the documents declared by a project file.
     /// </summary>
-    Build
+    Build,
+
+    /// <summary>
+    /// Generates a static HTML site.
+    /// </summary>
+    Generate
 }

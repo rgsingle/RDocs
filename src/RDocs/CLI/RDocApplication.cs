@@ -6,6 +6,7 @@ using System.Linq;
 using System.Security;
 using System.Text;
 using RDocs.Core;
+using RDocs.Core.SiteGenerator;
 
 namespace RDocs.CLI;
 
@@ -59,8 +60,29 @@ public sealed class RDocApplication
         {
             CommandKind.Render => Render(command),
             CommandKind.Build => Build(command),
+            CommandKind.Generate => GenerateSite(command),
             _ => throw new InvalidOperationException($"Unsupported command kind '{command.Kind}'.")
         };
+    }
+
+    /// <summary>
+    /// Generates the configured site and reports processing errors.
+    /// </summary>
+    private int GenerateSite(CliCommand command)
+    {
+        try
+        {
+            var configuration = SiteConfigurationLoader.Load(command.ProjectFilePath!, command.InputPath!, command.TemplateDirectory!, command.OutputPath!);
+            new SiteGenerator(configuration).Generate();
+            return (int)ExitCode.Success;
+        }
+        catch (Exception exception) when (
+            exception is RDocException or InvalidDataException or IOException or UnauthorizedAccessException or
+                ArgumentException or NotSupportedException or SecurityException or FormatException)
+        {
+            _diagnostics.WriteProcessingError(_console, $"Unable to generate site: {exception.Message}");
+            return (int)ExitCode.ProcessingFailure;
+        }
     }
 
     /// <summary>

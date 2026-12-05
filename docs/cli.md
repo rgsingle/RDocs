@@ -28,8 +28,7 @@ published only after the temporary file has been fully written; input, parse,
 render, and output failures return a processing failure.
 
 The rendered template is written as-is: Markdown stays Markdown, HTML stays
-HTML, and expression values are not escaped. The CLI does not convert Markdown
-into HTML or generate a standalone site.
+HTML, and expression values are not escaped. Use `generate` for an HTML site.
 
 ## Batch Build
 
@@ -68,17 +67,27 @@ directory before publication. A filesystem failure during publication triggers
 cleanup of staged and already-published files; any cleanup failure is included
 in the diagnostic.
 
+## Generate a site
+
+`RDocs.exe generate <manifest> <source-directory> <template-directory> <output-directory>`
+requires all four paths. It evaluates each `.rdoc` document, parses the resulting
+Markdown, renders HTML using the configured page and component templates, and
+recursively copies assets. Existing declared output files are overwritten;
+unrelated output files are left untouched. A failure can leave earlier pages or
+assets in place. See the [site configuration guide](site-configuration.md) for
+the manifest, a runnable example, and path safety limitations.
+
 ## Help
 
 Use `RDocs.exe --help` for root help, `RDocs.exe render --help` for render
-help, `RDocs.exe build --help` for build help, or `RDocs.exe help render` /
-`RDocs.exe help build` for equivalent help subcommands.
+help, `RDocs.exe build --help` for build help, and `RDocs.exe generate --help`
+for site help. `RDocs.exe help <command>` is equivalent.
 
 ## Diagnostics and Exit Codes
 
 Invalid arguments produce a usage diagnostic. Input, parsing, rendering, and
-output failures produce a processing diagnostic; an existing destination is
-reported as a failure and is left unchanged.
+output failures produce a processing diagnostic. Existing destinations are
+rejected by `render` and `build`, but replaced by `generate` as described above.
 
 | Exit code | Meaning |
 | --- | --- |
