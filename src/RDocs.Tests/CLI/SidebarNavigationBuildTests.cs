@@ -42,6 +42,8 @@ namespace RDocs.Tests.CLI
             string navigation = GetSidebar(root);
             Assert.AreEqual(navigation, GetSidebar(nested));
             StringAssert.Contains(navigation, "<li><a href=\"/reference/api.html?filter=all&amp;view=&quot;full&quot;\">API &amp; &lt;Reference&gt;</a></li>");
+            StringAssert.Contains(navigation, "<ul class=\"rdocs-sidebar-children\"><li><a href=\"/reference/index.html\">API overview</a></li>");
+            StringAssert.Contains(navigation, "<li><a href=\"/reference/details.html\">API details</a></li>");
             StringAssert.Contains(navigation, "<li><a href=\"/index.html?from=sidebar\">Home</a></li>");
             StringAssert.Contains(navigation, "<li><a>Unsafe scheme</a></li>");
             StringAssert.Contains(navigation, "<li><a>Whitespace URL</a></li>");
@@ -61,6 +63,8 @@ namespace RDocs.Tests.CLI
             Assert.IsTrue(project.Data.ContainsKey("sidebarNavigation"));
             Assert.AreEqual(5, project.SidebarNavigation.Count);
             Assert.AreEqual("API & <Reference>", project.SidebarNavigation[0].Label);
+            Assert.AreEqual(2, project.SidebarNavigation[0].Children.Count);
+            Assert.AreEqual("API overview", project.SidebarNavigation[0].Children[0].Label);
             Assert.ThrowsExactly<NotSupportedException>(() => ((IList<SidebarNavigationItem>)project.SidebarNavigation).Clear());
 
             Build();
@@ -86,6 +90,8 @@ namespace RDocs.Tests.CLI
         [DataRow("sidebarNavigation:\n  - label: Home\n    url: /index.html\n    active: true\n", "project.data.sidebarNavigation[0] contains unsupported property 'active'.")]
         [DataRow("sidebarNavigation:\n  - Home\n", "project.data.sidebarNavigation[0] must be a YAML mapping.")]
         [DataRow("sidebarNavigation:\n  - label: \"\"\n    url: /index.html\n", "project.data.sidebarNavigation[0].label must be a non-empty string.")]
+        [DataRow("sidebarNavigation:\n  - label: Home\n    url: /index.html\n    children: false\n", "project.data.sidebarNavigation[0].children must be a YAML sequence.")]
+        [DataRow("sidebarNavigation:\n  - label: Home\n    url: /index.html\n    children:\n      - label: Child\n        url: /child.html\n        children:\n          - label: Deep\n            url: /deep.html\n", "project.data.sidebarNavigation[0].children[0] contains unsupported property 'children'.")]
         public void Load_InvalidSidebarData_ReportsItsLocation(string sidebarData, string expectedMessage)
         {
             WriteProject("data:\n" + Indent(sidebarData, 2));

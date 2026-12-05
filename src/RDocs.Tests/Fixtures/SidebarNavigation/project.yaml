@@ -6,6 +6,11 @@ data:
   sidebarNavigation:
     - label: "API & <Reference>"
       url: '/reference/api.html?filter=all&view="full"'
+      children:
+        - label: "API overview"
+          url: /reference/index.html
+        - label: "API details"
+          url: /reference/details.html
     - label: Home
       url: /index.html?from=sidebar
     - label: Unsafe scheme

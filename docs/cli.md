@@ -88,7 +88,9 @@ case-sensitive, and matching values are replaced shallowly, including by null.
 Project data is scoped to each top-level document: included documents receive
 their own data and only values explicitly passed with `INCLUDE ... WITH`.
 `data.sidebarNavigation`, when nonempty, is an ordered list of explicit `label`
-and `url` values for the sidebar. It is rendered only for HTML outputs whose
+and `url` values for the top menu. Each top-level entry can include an optional
+`children` sequence of one-level mappings with `label` and `url`; deeper
+children are rejected. It is rendered only for HTML outputs whose
 page shell includes `{{sidebarNavigation}}`; raw outputs and standalone
 `render` do not receive project sidebar data. URLs are emitted as authored,
 subject to the existing HTML link safety policy. Choose URLs that work from

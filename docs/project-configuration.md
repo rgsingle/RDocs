@@ -11,8 +11,10 @@ relative to the project file. Optional `data` is a YAML mapping of values
 applied to each top-level document after its local and imported values. The
 reserved `data.sidebarNavigation` key may hold an ordered sequence of sidebar
 links, each with a `label` and `url`; links and labels are authored explicitly
-and are not inferred from document declarations. An omitted or null value
-produces no sidebar.
+and are not inferred from document declarations. A top-level entry may also
+have a `children` sequence containing one level of child mappings with `label`
+and `url`. Child mappings cannot contain further children. An omitted or null
+value produces no menu.
 
 Each document entry has an `input` relative to `sourceDirectory` and an `output`
 relative to `outputDirectory`. Inputs are `.rdoc` files. The output extension
@@ -99,19 +101,20 @@ as RDoc before extension-based output rendering; a failed evaluation is never
 used as raw Markdown. HTML content is escaped and URLs follow the renderer's
 default safety policy. Templates are trusted HTML.
 
-## Sidebar example
+## Menu example
 
-The checked-in example renders the same authored `Home` and `About` links on
-both HTML pages. The default `page.html` shell places the optional
-`{{sidebarNavigation}}` output before the page body.
+The checked-in example renders the same authored top-level `Home` and `About`
+entries on both HTML pages. `Home` includes one child entry, `Welcome`. The
+default `page.html` shell places the optional `{{sidebarNavigation}}` menu at
+the top of the page before the document content.
 
 ![Home page rendered with project-authored sidebar navigation](screenshots/sidebar-navigation-home.png)
 
-*The home page shows the two links in authored order.*
+*The home page shows the top-level menu and one nested child link.*
 
 ![About page rendered with the same project-authored sidebar navigation](screenshots/sidebar-navigation-about.png)
 
-*The About page uses the same shared sidebar list while rendering its own
+*The About page uses the same shared menu list while rendering its own
 page content.*
 
 Build replaces existing files at declared document and asset destinations
@@ -129,7 +132,8 @@ own fixed filename, such as `paragraph.html`; no embedded fallback is used.
 The fixed sidebar component files are `sidebar-navigation.html` and
 `sidebar-navigation-item.html`; they are required only when a nonempty
 `data.sidebarNavigation` is supplied and the selected shell contains
-`{{sidebarNavigation}}`. The default shell includes the optional slot; existing
+`{{sidebarNavigation}}`. The item component also requires `{{children}}` to
+support the one-level child list. The default shell includes the optional slot; existing
 custom shells remain valid with only `{{title}}` and `{{body}}`, and opt in by
 adding the slot. Standalone `render` has no project data and does not render a
 sidebar. The renderers do not scan the directory. Unrelated or unused files

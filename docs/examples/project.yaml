@@ -6,6 +6,9 @@ data:
   sidebarNavigation:
     - label: Home
       url: /index.html
+      children:
+        - label: Welcome
+          url: /index.html
     - label: About
       url: /about/index.html
 documents:

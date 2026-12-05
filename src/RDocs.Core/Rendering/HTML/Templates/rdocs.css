@@ -262,6 +262,19 @@ hr {
 }
 
 @media (max-width: 42rem) {
+  .rdocs-sidebar-menu {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .rdocs-sidebar-menu > li {
+    width: 100%;
+  }
+
+  .rdocs-sidebar-children {
+    padding-inline-start: 1rem;
+  }
+
   .rdoc-content {
     padding: 1.25rem 1rem;
   }
