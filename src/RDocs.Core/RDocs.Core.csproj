@@ -18,9 +18,6 @@
     <EmbeddedResource Include="Rendering\HTML\Templates\*.html">
       <LogicalName>RDocs.Core.Rendering.HTML.Templates.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
-    <EmbeddedResource Include="Rendering\HTML\Page.html">
-      <LogicalName>RDocs.Core.Rendering.HTML.Page.html</LogicalName>
-    </EmbeddedResource>
   </ItemGroup>
 
 </Project>

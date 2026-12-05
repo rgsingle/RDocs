@@ -27,7 +27,7 @@ namespace RDocs.Tests.Core
             };
             const string prefix = "RDocs.Core.Rendering.HTML.Templates.";
             string[] resources = typeof(MarkdownNodeRenderer).Assembly.GetManifestResourceNames()
-                .Where(name => name.StartsWith(prefix, StringComparison.Ordinal))
+                .Where(name => name.StartsWith(prefix, StringComparison.Ordinal) && name != prefix + "Page.html")
                 .OrderBy(name => name, StringComparer.Ordinal).ToArray();
             CollectionAssert.AreEqual(components.Select(name => prefix + name + ".html")
                 .OrderBy(name => name, StringComparer.Ordinal).ToArray(), resources);

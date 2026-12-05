@@ -11,6 +11,8 @@ namespace RDocs.Tests.Core
         [TestMethod]
         public void Render_DefaultPage_ComposesDocumentAndHeadingTitle()
         {
+            CollectionAssert.Contains(typeof(MarkdownRenderer).Assembly.GetManifestResourceNames(),
+                "RDocs.Core.Rendering.HTML.Templates.Page.html");
             var document = new MarkdownParser().Parse("> ## **Hello** & `world`\n\n[link](javascript:bad)");
             string html = new MarkdownRenderer(document).Render();
             Assert.AreEqual("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n" +

@@ -124,8 +124,10 @@ string page = new MarkdownRenderer(document, nodeRenderer: nodes).Render();
 ```
 
 `MarkdownRenderer` owns one parsed document and composes its blocks through a
-node renderer into a complete HTML page. The embedded default shell supplies
-the HTML doctype, `lang="en"`, UTF-8 charset, viewport, title, and body. An
+node renderer into a complete HTML page. The embedded default shell is
+`src/RDocs.Core/Rendering/HTML/Templates/Page.html`; it is a page template,
+not a node component. It supplies the HTML doctype, `lang="en"`, UTF-8 charset,
+viewport, title, and body. An
 explicit constructor title (including an empty string) takes precedence;
 otherwise the first heading in document order is flattened to plain text and
 trimmed. With no heading or an empty first heading, the title is `Untitled`.

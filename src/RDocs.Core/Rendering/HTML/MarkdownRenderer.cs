@@ -28,7 +28,7 @@ namespace RDocs.Core.Rendering.HTML
             _title = title ?? FindTitle(document.Blocks) ?? "Untitled";
             if (pageTemplatePath == null)
             {
-                const string resource = "RDocs.Core.Rendering.HTML.Page.html";
+                const string resource = "RDocs.Core.Rendering.HTML.Templates.Page.html";
                 using Stream stream = typeof(MarkdownRenderer).Assembly.GetManifestResourceStream(resource)
                     ?? throw new InvalidOperationException($"Missing embedded Markdown HTML page resource '{resource}'.");
                 using var reader = new StreamReader(stream, Encoding.UTF8, true);
