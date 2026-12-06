@@ -46,19 +46,8 @@ public sealed class RDocRenderer
         ArgumentNullException.ThrowIfNull(overrides);
 
         Document = document;
-        Overrides = new ReadOnlyDictionary<string, object?>(
-            new Dictionary<string, object?>(overrides, StringComparer.Ordinal));
+        Overrides = new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>(overrides, StringComparer.Ordinal));
     }
-
-    /// <summary>
-    /// Renders the document and its includes as evaluated Markdown or other raw text.
-    /// </summary>
-    /// <returns>The evaluated document text.</returns>
-    /// <exception cref="RDocRenderException">
-    /// An expression, control statement, or include cannot be evaluated.
-    /// </exception>
-    public string RenderMarkdown() => RenderMarkdown(new HashSet<string>(
-        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal));
 
     /// <summary>
     /// Renders the evaluated Markdown as a complete HTML page.
@@ -78,9 +67,17 @@ public sealed class RDocRenderer
             assetBasePath: assetBasePath).Render();
     }
 
-    /// <summary>Renders text while tracking active documents for circular includes.</summary>
-    private string RenderMarkdown(HashSet<string> activeIncludes)
+    /// <summary>
+    /// Renders the document and its includes as evaluated Markdown or other raw text.
+    /// </summary>
+    /// <param name="activeIncludes">A set of active include file paths to prevent circular includes.</param>
+    /// <returns>The evaluated document text.</returns>
+    /// <exception cref="RDocRenderException">
+    /// An expression, control statement, or include cannot be evaluated.
+    /// </exception>
+    public string RenderMarkdown(HashSet<string>? activeIncludes = null)
     {
+        activeIncludes ??= new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         var path = Path.GetFullPath(Document.FilePath);
         activeIncludes.Add(path);
         try
