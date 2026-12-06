@@ -288,10 +288,7 @@ public sealed class RDocYamlDeserializerTests
     [TestMethod]
     [DataRow("root:\n\tchild: value\n", 2, 1)]
     [DataRow("root:\n \tchild: value\n", 2, 2)]
-    public void Deserialize_TabIndentation_ThrowsLocatedDocumentParseException(
-        string yaml,
-        int line,
-        int column)
+    public void Deserialize_TabIndentation_ThrowsLocatedDocumentParseException(string yaml, int line, int column)
     {
         var exception = Assert.ThrowsExactly<DocumentParseException>(() => Deserialize(yaml));
 
@@ -460,5 +457,7 @@ public sealed class RDocYamlDeserializerTests
     /// <summary>
     /// Gets a copied YAML fixture path.
     /// </summary>
-    private static string Fixture(string fileName) => Path.Combine(AppContext.BaseDirectory, "Fixtures", "Yaml", fileName);
+    private static string Fixture(
+        string fileName
+    ) => Path.Combine(AppContext.BaseDirectory, "Fixtures", "Yaml", fileName);
 }

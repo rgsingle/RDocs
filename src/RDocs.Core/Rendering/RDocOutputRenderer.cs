@@ -18,7 +18,14 @@ namespace RDocs.Core.Rendering
         /// <param name="template">Optional HTML page template filename.</param>
         /// <param name="assetBasePath">Relative URL prefix for assets in HTML page templates.</param>
         /// <returns>The rendered output.</returns>
-        public static string Render(string inputPath, string outputPath, IReadOnlyDictionary<string, object?> overrides, string? templateDirectory = null, string? template = null, string assetBasePath = "")
+        public static string Render(
+            string inputPath,
+            string outputPath,
+            IReadOnlyDictionary<string, object?> overrides,
+            string? templateDirectory = null,
+            string? template = null,
+            string assetBasePath = ""
+        )
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(inputPath);
             ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);

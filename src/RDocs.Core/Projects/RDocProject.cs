@@ -35,7 +35,15 @@ namespace RDocs.Core.Projects
         public string? TemporaryDirectory => _temporaryDirectory;
 
         /// <summary>Creates a validated project snapshot.</summary>
-        internal RDocProject(string projectPath, string sourceDirectory, string? templateDirectory, string outputDirectory, IList<RDocProjectDocument> documents, IDictionary<string, object?> data, RDocProjectAssetFolder? assets)
+        internal RDocProject(
+            string projectPath,
+            string sourceDirectory,
+            string? templateDirectory,
+            string outputDirectory,
+            IList<RDocProjectDocument> documents,
+            IDictionary<string, object?> data,
+            RDocProjectAssetFolder? assets
+        )
         {
             ProjectPath = projectPath;
             SourceDirectory = sourceDirectory;
@@ -372,7 +380,13 @@ namespace RDocs.Core.Projects
         }
 
         /// <summary>Enumerates asset files and directories without following links.</summary>
-        private static void CollectAssets(string source, string destination, List<(string Source, string Destination)> files, List<(string Source, string Destination)> directories, Action<string, string> setContext)
+        private static void CollectAssets(
+            string source,
+            string destination,
+            List<(string Source, string Destination)> files,
+            List<(string Source, string Destination)> directories,
+            Action<string, string> setContext
+        )
         {
             setContext(source, destination);
             ProjectPaths.CheckPath(source);
@@ -411,7 +425,13 @@ namespace RDocs.Core.Projects
         }
 
         /// <summary>Stages and replaces one file beside its destination.</summary>
-        private void Publish(string destination, Action<Stream> write, ref Exception? cleanupError, ref string? temporaryPath, Action onPublished)
+        private void Publish(
+            string destination,
+            Action<Stream> write,
+            ref Exception? cleanupError,
+            ref string? temporaryPath,
+            Action onPublished
+        )
         {
             ProjectPaths.CheckPath(destination);
             string directory = Path.GetDirectoryName(destination)!;
@@ -463,7 +483,11 @@ namespace RDocs.Core.Projects
         }
 
         /// <summary>Rejects unknown keys.</summary>
-        private static void ValidateProperties(IReadOnlyDictionary<string, object?> mapping, string[] allowed, string location)
+        private static void ValidateProperties(
+            IReadOnlyDictionary<string, object?> mapping,
+            string[] allowed,
+            string location
+        )
         {
             var names = new HashSet<string>(allowed, StringComparer.Ordinal);
             foreach (string key in mapping.Keys)

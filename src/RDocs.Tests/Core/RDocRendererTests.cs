@@ -633,7 +633,11 @@ public sealed class RDocRendererTests
         });
     }
 
-    private static RDocRenderer CreateFileRenderer(string directory, string template, Dictionary<string, object?>? data = null) =>
+    private static RDocRenderer CreateFileRenderer(
+        string directory,
+        string template,
+        Dictionary<string, object?>? data = null
+    ) =>
         new(new RDocDocument(Path.Combine(directory, "root.rdoc"), "title: Original\n---\n" + template),
             new ReadOnlyDictionary<string, object?>(data ?? new Dictionary<string, object?>()));
 

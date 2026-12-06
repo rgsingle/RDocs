@@ -24,12 +24,12 @@ public sealed class RDocDocument
     /// <summary>
     /// Gets the raw YAML header.
     /// </summary>
-    public string Yaml { get; private set; } = string.Empty;
+    public string RawYaml { get; private set; } = string.Empty;
 
     /// <summary>
-    /// Gets the document separator location.
+    /// Gets the raw template text.
     /// </summary>
-    public SourceLocation SeparatorLocation { get; private set; }
+    public string RawTemplate => Template.Text;
 
     /// <summary>
     /// Gets the parsed effective data.
@@ -69,13 +69,13 @@ public sealed class RDocDocument
     private void Initialize(string filePath, string rawText)
     {
         ValidateImports(filePath, rawText);
-        var framed = Split(rawText, filePath);
-        FilePath = filePath;
-        RawText = rawText;
-        Yaml = framed.Yaml;
-        SeparatorLocation = framed.Location;
 
-        Data = new ReadOnlyDictionary<string, object?>(LoadData(Yaml, filePath));
+        FilePath = filePath;
+        var framed = Split(rawText, filePath);
+        RawText = rawText;
+        RawYaml = framed.Yaml;
+
+        Data = new ReadOnlyDictionary<string, object?>(LoadData(RawYaml, filePath));
         Template = new RDocTemplate(framed.Template);
         Template.SetOrigin(framed.TemplateOffset, framed.TemplateLine);
         Template.Parse(filePath);
@@ -120,7 +120,10 @@ public sealed class RDocDocument
     /// <summary>
     /// Parses local data and ordered import directives without loading dependencies.
     /// </summary>
-    private static (Dictionary<string, object?> Local, List<(string Path, SourceLocation Location)> Imports) ParseData(string yamlText, string filePath)
+    private static(
+        Dictionary<string, object?> Local,
+        List<(string Path, SourceLocation Location)> Imports
+    ) ParseData(string yamlText, string filePath)
     {
         var yaml = string.IsNullOrWhiteSpace(yamlText)
             ? new YamlDeserializationResult(new Dictionary<string, object?>(), [])
@@ -224,7 +227,13 @@ public sealed class RDocDocument
     /// <summary>
     /// Splits raw document text into YAML and template sections.
     /// </summary>
-    private static (string Yaml, string Template, int TemplateOffset, int TemplateLine, SourceLocation Location) Split(string content, string sourceName)
+    private static(
+        string Yaml,
+        string Template,
+        int TemplateOffset,
+        int TemplateLine,
+        SourceLocation Location
+    ) Split(string content, string sourceName)
     {
         var line = 1;
         var lineStart = 0;

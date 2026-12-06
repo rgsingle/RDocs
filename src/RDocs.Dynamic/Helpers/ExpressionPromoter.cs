@@ -68,7 +68,14 @@ namespace RDocs.Dynamic.Helpers
         /// <summary>
         /// Checks and promotes both operands.
         /// </summary>
-        public static void CheckAndPromoteOperands(Type signatures, TokenId opId, string opName, ref Expression left, ref Expression right, int errorPos)
+        public static void CheckAndPromoteOperands(
+            Type signatures,
+            TokenId opId,
+            string opName,
+            ref Expression left,
+            ref Expression right,
+            int errorPos
+        )
         {
             Expression[] args = { left, right };
 

@@ -318,7 +318,12 @@ namespace RDocs.Dynamic.Helpers
         /// <summary>
         /// Finds a static binary method on either operand type.
         /// </summary>
-        private static bool TryGetStaticMethod(string methodName, Expression left, Expression right, [NotNullWhen(true)] out MethodInfo? methodInfo)
+        private static bool TryGetStaticMethod(
+            string methodName,
+            Expression left,
+            Expression right,
+            [NotNullWhen(true)] out MethodInfo? methodInfo
+        )
         {
             var parameterTypes = new[] { left.Type, right.Type };
             methodInfo = left.Type.GetMethod(methodName, parameterTypes)

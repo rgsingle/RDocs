@@ -10,11 +10,7 @@ public sealed class CommandOptionDefinition
     /// <summary>
     /// Initializes a validated option definition.
     /// </summary>
-    public CommandOptionDefinition(
-        string name,
-        string description,
-        bool acceptsValue,
-        string? shortName = null)
+    public CommandOptionDefinition(string name, string description, bool acceptsValue, string? shortName = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(description);

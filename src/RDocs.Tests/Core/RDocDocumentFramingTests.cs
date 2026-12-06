@@ -19,7 +19,7 @@ public sealed class RDocDocumentFramingTests
         var document = new RDocDocument(Fixture("Framing", "without-yaml.rdoc"));
 
         Assert.IsEmpty(document.Data);
-        Assert.AreEqual($"# No YAML{Environment.NewLine}body{Environment.NewLine}", document.Template.Text);
+        Assert.AreEqual("# No YAML\nbody\n", document.Template.Text);
     }
 
     /// <summary>
@@ -31,7 +31,7 @@ public sealed class RDocDocumentFramingTests
         var document = new RDocDocument(Fixture("Framing", "later-separator.rdoc"));
 
         Assert.AreEqual("Example", document.Data["title"]);
-        Assert.AreEqual($"Before{Environment.NewLine}---{Environment.NewLine}After{Environment.NewLine}", document.Template.Text);
+        Assert.AreEqual("Before\n---\nAfter\n", document.Template.Text);
     }
 
     /// <summary>
@@ -60,5 +60,7 @@ public sealed class RDocDocumentFramingTests
     /// <summary>
     /// Gets a copied test fixture path.
     /// </summary>
-    private static string Fixture(params string[] parts) => Path.Combine([AppContext.BaseDirectory, "Fixtures", .. parts]);
+    private static string Fixture(
+        params string[] parts
+    ) => Path.Combine([AppContext.BaseDirectory, "Fixtures", .. parts]);
 }

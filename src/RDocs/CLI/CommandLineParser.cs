@@ -27,7 +27,11 @@ namespace RDocs.CLI
         /// <summary>
         /// Initializes a parser with replaceable command grammar components.
         /// </summary>
-        public CommandLineParser(CommandLineGrammar grammar, CommandOptionParser optionParser, CommandArgumentParser argumentParser)
+        public CommandLineParser(
+            CommandLineGrammar grammar,
+            CommandOptionParser optionParser,
+            CommandArgumentParser argumentParser
+        )
         {
             _grammar = grammar ?? throw new ArgumentNullException(nameof(grammar));
             _optionParser = optionParser ?? throw new ArgumentNullException(nameof(optionParser));

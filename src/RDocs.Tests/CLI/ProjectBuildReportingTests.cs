@@ -546,7 +546,10 @@ namespace RDocs.Tests.CLI
         }
 
         /// <summary>Runs a project build through the public CLI application.</summary>
-        private static int Run(MemoryConsole console, string projectPath) => new RDocApplication(new CommandLineParser(), new DiagnosticPresenter(), console).Run(["build", projectPath]);
+        private static int Run(
+            MemoryConsole console,
+            string projectPath
+        ) => new RDocApplication(new CommandLineParser(), new DiagnosticPresenter(), console).Run(["build", projectPath]);
 
         /// <summary>Copies a fixture tree without sharing mutable files.</summary>
         private static void CopyDirectory(string source, string destination)

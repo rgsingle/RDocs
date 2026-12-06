@@ -198,7 +198,13 @@ namespace RDocs.CLI
         /// <summary>
         /// Loads and renders one document, reporting input and template errors.
         /// </summary>
-        private bool TryRenderInput(string inputPath, string outputPath, string? templateDirectory, ReadOnlyDictionary<string, object?> overrides, out string rendered)
+        private bool TryRenderInput(
+            string inputPath,
+            string outputPath,
+            string? templateDirectory,
+            ReadOnlyDictionary<string, object?> overrides,
+            out string rendered
+        )
         {
             try
             {

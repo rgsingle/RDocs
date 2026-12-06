@@ -142,9 +142,7 @@ internal static class TemplateStatementSyntax
     /// <summary>
     /// Parses and requires one complete double-quoted string literal.
     /// </summary>
-    public static string ParseStringLiteral(
-        string text,
-        SourceLocation location)
+    public static string ParseStringLiteral(string text, SourceLocation location)
     {
         text = text.Trim();
         if (text.Length < 2 || text[0] != '"')

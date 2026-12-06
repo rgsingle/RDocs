@@ -10,9 +10,7 @@ public sealed class TemplateWithMapping
     /// <summary>
     /// Initializes a mapping from an expression to a target name.
     /// </summary>
-    public TemplateWithMapping(
-        TemplateExpressionReference source,
-        string target)
+    public TemplateWithMapping(TemplateExpressionReference source, string target)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
         ArgumentException.ThrowIfNullOrWhiteSpace(target);

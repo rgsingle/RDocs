@@ -280,10 +280,7 @@ public sealed class RDocTemplate
     /// <summary>
     /// Adds one source-ordered literal section.
     /// </summary>
-    private void AddRaw(
-        List<TemplateSection> sections,
-        int start,
-        int end)
+    private void AddRaw(List<TemplateSection> sections, int start, int end)
     {
         if (end <= start)
             return;

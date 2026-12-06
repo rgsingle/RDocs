@@ -17,7 +17,14 @@ namespace RDocs.Core.Projects
         public string? TemporaryPath { get; }
 
         /// <summary>Creates a build failure with its operation and cleanup context.</summary>
-        internal RDocProjectBuildException(string stage, string? source, string? destination, Exception innerException, Exception? cleanupError, string? temporaryPath)
+        internal RDocProjectBuildException(
+            string stage,
+            string? source,
+            string? destination,
+            Exception innerException,
+            Exception? cleanupError,
+            string? temporaryPath
+        )
             : base($"Build {stage} failed: {innerException.Message}", innerException)
         {
             Stage = stage;

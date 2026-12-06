@@ -22,7 +22,13 @@ namespace RDocs.Core.Rendering.HTML
         /// <param name="title">Explicit page title, or null to derive it from the first heading.</param>
         /// <param name="pageTemplateFilename">Page template filename within the directory.</param>
         /// <param name="assetBasePath">Relative URL prefix for assets referenced by the page template.</param>
-        public MarkdownRenderer(MarkdownDocument document, string templateDirectory, string? title = null, string pageTemplateFilename = "page.html", string assetBasePath = "")
+        public MarkdownRenderer(
+            MarkdownDocument document,
+            string templateDirectory,
+            string? title = null,
+            string pageTemplateFilename = "page.html",
+            string assetBasePath = ""
+        )
         {
             ArgumentNullException.ThrowIfNull(document);
             ArgumentException.ThrowIfNullOrWhiteSpace(templateDirectory);

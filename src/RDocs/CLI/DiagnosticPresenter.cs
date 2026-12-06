@@ -101,10 +101,7 @@ public sealed class DiagnosticPresenter
     /// <summary>
     /// Writes a command-line error followed by command-specific usage.
     /// </summary>
-    public void WriteUsageError(
-        IConsole console,
-        string message,
-        string? commandName = null)
+    public void WriteUsageError(IConsole console, string message, string? commandName = null)
     {
         ArgumentNullException.ThrowIfNull(console);
         ArgumentException.ThrowIfNullOrWhiteSpace(message);

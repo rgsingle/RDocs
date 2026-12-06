@@ -11,9 +11,7 @@ public sealed record CommandArgumentParseResult
     /// <summary>
     /// Initializes an argument parse result.
     /// </summary>
-    private CommandArgumentParseResult(
-        IReadOnlyDictionary<string, string> values,
-        string? error)
+    private CommandArgumentParseResult(IReadOnlyDictionary<string, string> values, string? error)
     {
         Values = values;
         Error = error;
@@ -37,8 +35,7 @@ public sealed record CommandArgumentParseResult
     /// <summary>
     /// Creates a successful argument parse result.
     /// </summary>
-    public static CommandArgumentParseResult Success(
-        IReadOnlyDictionary<string, string> values) => new(values, null);
+    public static CommandArgumentParseResult Success(IReadOnlyDictionary<string, string> values) => new(values, null);
 
     /// <summary>
     /// Creates a failed argument parse result.

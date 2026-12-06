@@ -38,9 +38,7 @@ public sealed class RDocRenderer
     /// <exception cref="ArgumentNullException">
     /// The document or overrides argument is null.
     /// </exception>
-    public RDocRenderer(
-        RDocDocument document,
-        ReadOnlyDictionary<string, object?> overrides)
+    public RDocRenderer(RDocDocument document, ReadOnlyDictionary<string, object?> overrides)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(overrides);
@@ -287,7 +285,10 @@ public sealed class RDocRenderer
         return new RDocRenderer(document, new ReadOnlyDictionary<string, object?>(overrides)).Render(activeIncludes);
     }
 
-    private static string? FormatExpression(ExpressionTemplateSection section, IReadOnlyDictionary<string, object?> data)
+    private static string? FormatExpression(
+        ExpressionTemplateSection section,
+        IReadOnlyDictionary<string, object?> data
+    )
     {
         var result = EvaluateExpression(section.Expression, section.Location, data);
         try
@@ -404,7 +405,13 @@ public sealed class RDocRenderer
         /// <summary>
         /// Initializes the loop execution state.
         /// </summary>
-        public LoopState(StatementTemplateSection opener, IEnumerator enumerator, Dictionary<string, object?> data, int startIndex, int endIndex)
+        public LoopState(
+            StatementTemplateSection opener,
+            IEnumerator enumerator,
+            Dictionary<string, object?> data,
+            int startIndex,
+            int endIndex
+        )
         {
             Opener = opener;
             StartIndex = startIndex;

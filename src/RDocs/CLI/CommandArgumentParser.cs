@@ -11,9 +11,7 @@ public sealed class CommandArgumentParser
     /// <summary>
     /// Parses positional arguments in the order declared by a command.
     /// </summary>
-    public CommandArgumentParseResult Parse(
-        CommandDefinition command,
-        IReadOnlyList<string> arguments)
+    public CommandArgumentParseResult Parse(CommandDefinition command, IReadOnlyList<string> arguments)
     {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(arguments);

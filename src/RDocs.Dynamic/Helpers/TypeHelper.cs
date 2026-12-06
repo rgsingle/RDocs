@@ -31,7 +31,12 @@ namespace RDocs.Dynamic.Helpers
         /// <summary>
         /// Tries to find property or field and reports success.
         /// </summary>
-        public static bool TryFindPropertyOrField(Type type, string id, Expression? expression, [NotNullWhen(true)] out Expression? propertyOrFieldExpression)
+        public static bool TryFindPropertyOrField(
+            Type type,
+            string id,
+            Expression? expression,
+            [NotNullWhen(true)] out Expression? propertyOrFieldExpression
+        )
         {
             var member = FindPropertyOrField(type, id, expression == null);
             switch (member)

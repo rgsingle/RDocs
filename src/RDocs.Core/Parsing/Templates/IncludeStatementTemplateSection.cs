@@ -13,7 +13,12 @@ public sealed class IncludeStatementTemplateSection
     /// <summary>
     /// Initializes an INCLUDE statement with its resolved path.
     /// </summary>
-    internal IncludeStatementTemplateSection(RDocTemplate template, string content, int significantStart, string keyword)
+    internal IncludeStatementTemplateSection(
+        RDocTemplate template,
+        string content,
+        int significantStart,
+        string keyword
+    )
         : base(template, content, significantStart, keyword)
     {
         IncludePath = template.ResolveInclude(this);

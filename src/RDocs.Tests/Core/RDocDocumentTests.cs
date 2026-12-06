@@ -164,7 +164,8 @@ public sealed class RDocDocumentTests
 
         Assert.AreEqual(path, document.FilePath);
         Assert.AreEqual(raw, document.RawText);
-        Assert.AreEqual("title: Example\r\n", document.Yaml);
+        Assert.AreEqual("title: Example\r\n", document.RawYaml);
+        Assert.AreEqual("# {{ title }}\r\n", document.RawTemplate);
         Assert.AreEqual("# {{ title }}\r\n", document.Template.Text);
     }
 

@@ -125,7 +125,13 @@ namespace RDocs.Dynamic
         /// <summary>
         /// Parses a fixed-width or variable-width hexadecimal escape beginning at the current digit.
         /// </summary>
-        private static uint ParseHexEscape(string contents, ref int index, int minimumDigits, int maximumDigits, int position)
+        private static uint ParseHexEscape(
+            string contents,
+            ref int index,
+            int minimumDigits,
+            int maximumDigits,
+            int position
+        )
         {
             uint value = 0;
             var digitCount = 0;

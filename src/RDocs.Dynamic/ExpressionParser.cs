@@ -182,7 +182,8 @@ namespace RDocs.Dynamic
         /// <summary>
         /// Parses bitwise AND after comparison operators.
         /// </summary>
-        private Expression ParseBitwiseAndOperator() => ParseBitwiseOperator(TokenId.Ampersand, ParseComparisonOperator);
+        private Expression ParseBitwiseAndOperator(
+        ) => ParseBitwiseOperator(TokenId.Ampersand, ParseComparisonOperator);
 
         /// <summary>
         /// Parses a left-associative bitwise operator at its precedence level.
@@ -901,7 +902,10 @@ namespace RDocs.Dynamic
         /// <summary>
         /// Compiles an accessor without capturing any receiver or index values.
         /// </summary>
-        private static Func<object, object?[], object?> CreateObjectIndexAccessor(IndexSignature signature, int position)
+        private static Func<object, object?[], object?> CreateObjectIndexAccessor(
+            IndexSignature signature,
+            int position
+        )
         {
             var receiver = Expression.Parameter(typeof(object), "receiver");
             var values = Expression.Parameter(typeof(object[]), "values");

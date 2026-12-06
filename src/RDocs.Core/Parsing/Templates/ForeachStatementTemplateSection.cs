@@ -12,7 +12,12 @@ public sealed class ForeachStatementTemplateSection : StatementTemplateSection
     /// <summary>
     /// Initializes a FOREACH statement without validating its operands.
     /// </summary>
-    internal ForeachStatementTemplateSection(RDocTemplate template, string content, int significantStart, string keyword)
+    internal ForeachStatementTemplateSection(
+        RDocTemplate template,
+        string content,
+        int significantStart,
+        string keyword
+    )
         : base(template, content, significantStart, keyword) { }
 
     /// <summary>

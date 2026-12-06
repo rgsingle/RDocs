@@ -177,7 +177,13 @@ public sealed class SimpleYamlDeserializer
     /// <summary>
     /// Parses one mapping entry and adds it to the mapping.
     /// </summary>
-    private SourceLocation AddMappingEntry(Dictionary<string, object?> data, int mappingIndent, int keyColumn, string content, int lineIndex)
+    private SourceLocation AddMappingEntry(
+        Dictionary<string, object?> data,
+        int mappingIndent,
+        int keyColumn,
+        string content,
+        int lineIndex
+    )
     {
         var colon = FindMappingColon(content);
         if (colon <= 0)
@@ -352,10 +358,7 @@ public sealed class SimpleYamlDeserializer
     /// <summary>
     /// Builds a literal or folded block scalar while retaining source line-break counts.
     /// </summary>
-    private static string BuildBlockScalar(
-        IReadOnlyList<string> lines,
-        IReadOnlyList<bool> lineBreaks,
-        bool folded)
+    private static string BuildBlockScalar(IReadOnlyList<string> lines, IReadOnlyList<bool> lineBreaks, bool folded)
     {
         var builder = new StringBuilder();
         for (var index = 0; index < lines.Count; index++)
@@ -579,11 +582,7 @@ public sealed class SimpleYamlDeserializer
     /// <summary>
     /// Appends a Unicode scalar escape as one or two UTF-16 code units.
     /// </summary>
-    private static void AppendUnicodeEscape(
-        StringBuilder builder,
-        string text,
-        ref int index,
-        SourceLocation location)
+    private static void AppendUnicodeEscape(StringBuilder builder, string text, ref int index, SourceLocation location)
     {
         const int length = 8;
         if (index + length >= text.Length)

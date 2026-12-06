@@ -360,7 +360,7 @@ public sealed class RDocApplicationTests
             Assert.AreEqual((int)ExitCode.Success, exitCode, console.Error.ToString());
             Assert.AreEqual(
                 string.Join(
-                    Environment.NewLine,
+                    "\n",
                     "# Project Notes",
                     "",
                     "Simple source. Structured documents.",
@@ -667,10 +667,7 @@ public sealed class RDocApplicationTests
     /// <summary>
     /// Builds arguments for each supported CLI invocation form.
     /// </summary>
-    private static string[] CreateArguments(
-        string invocation,
-        string input,
-        string output) =>
+    private static string[] CreateArguments(string invocation, string input, string output) =>
         invocation switch
         {
             "positional" => ["render", input, output],

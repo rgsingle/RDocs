@@ -476,7 +476,16 @@ namespace RDocs.Core.Parsing.Markdown
         /// <summary>
         /// Creates a node with a source offset and one-based line and column.
         /// </summary>
-        private MarkdownNode Node(MarkdownKind kind, int start, int end, IEnumerable<MarkdownNode>? children = null, string? value = null, string? info = null, int level = 0, bool? isChecked = null)
+        private MarkdownNode Node(
+            MarkdownKind kind,
+            int start,
+            int end,
+            IEnumerable<MarkdownNode>? children = null,
+            string? value = null,
+            string? info = null,
+            int level = 0,
+            bool? isChecked = null
+        )
         {
             int line = _lineStarts.BinarySearch(start);
             if (line < 0) line = ~line - 1;

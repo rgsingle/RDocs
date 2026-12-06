@@ -87,9 +87,7 @@ public sealed class CommandLineParserTests
     [DataRow("--output", "output.md")]
     [DataRow("-o", "output.md")]
     [DataRow("--output=output.md", null)]
-    public void Parse_RenderOutputOption_ReturnsRenderCommand(
-        string option,
-        string? value)
+    public void Parse_RenderOutputOption_ReturnsRenderCommand(string option, string? value)
     {
         var arguments = value is null
             ? new[] { "render", "input.rdoc", option }
@@ -112,9 +110,7 @@ public sealed class CommandLineParserTests
     [DataRow("build --help", "build")]
     [DataRow("help render", "render")]
     [DataRow("help build", "build")]
-    public void Parse_HelpRoutes_ReturnsHelpCommand(
-        string commandLine,
-        string? target)
+    public void Parse_HelpRoutes_ReturnsHelpCommand(string commandLine, string? target)
     {
         var result = _parser.Parse(commandLine.Split(' '));
 
@@ -136,9 +132,7 @@ public sealed class CommandLineParserTests
     [DataRow(
         new[] { "render", "input.rdoc" },
         "Missing required argument '<output>' or option '--output'.")]
-    public void Parse_MissingValues_ReturnsUsageFailure(
-        string[] arguments,
-        string expected)
+    public void Parse_MissingValues_ReturnsUsageFailure(string[] arguments, string expected)
     {
         var result = _parser.Parse(arguments);
 
@@ -201,9 +195,7 @@ public sealed class CommandLineParserTests
     [DataRow(
         new[] { "render", "input.txt", "output.md" },
         "Input path 'input.txt' must use the .rdoc extension.")]
-    public void Parse_InvalidCommandLine_ReturnsUsageFailure(
-        string[] arguments,
-        string expected)
+    public void Parse_InvalidCommandLine_ReturnsUsageFailure(string[] arguments, string expected)
     {
         var result = _parser.Parse(arguments);
 

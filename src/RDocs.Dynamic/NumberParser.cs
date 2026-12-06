@@ -171,7 +171,12 @@ namespace RDocs.Dynamic
         /// <param name="stripQualifier">Whether to remove the qualifier suffix from the text.</param>
         /// <param name="qualifier">Qualifier to use when the suffix is not stripped.</param>
         /// <returns>The parsed real-number expression.</returns>
-        public static ConstantExpression ParseRealLiteral(int tokenPosition, string text, bool stripQualifier, char qualifier = 'd')
+        public static ConstantExpression ParseRealLiteral(
+            int tokenPosition,
+            string text,
+            bool stripQualifier,
+            char qualifier = 'd'
+        )
         {
             if (stripQualifier && text.Length > 0 && Array.IndexOf(_qualifiersReal, text[text.Length - 1].ToString()) >= 0)
             {

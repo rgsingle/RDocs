@@ -128,7 +128,13 @@ namespace RDocs.Dynamic.Helpers
         /// <summary>
         /// Performs the contains method operation.
         /// </summary>
-        public static bool ContainsMethod(Type type, string methodName, bool staticAccess, Expression? instance, ref Expression[] args)
+        public static bool ContainsMethod(
+            Type type,
+            string methodName,
+            bool staticAccess,
+            Expression? instance,
+            ref Expression[] args
+        )
         {
             return FindMethod(type, methodName, staticAccess, ref instance, ref args, out _) == 1;
         }
@@ -136,7 +142,14 @@ namespace RDocs.Dynamic.Helpers
         /// <summary>
         /// Finds method for the current operation.
         /// </summary>
-        public static int FindMethod(Type? type, string methodName, bool staticAccess, ref Expression? instance, ref Expression[] args, out MethodBase? method)
+        public static int FindMethod(
+            Type? type,
+            string methodName,
+            bool staticAccess,
+            ref Expression? instance,
+            ref Expression[] args,
+            out MethodBase? method
+        )
         {
             BindingFlags flags = BindingFlags.Public | BindingFlags.DeclaredOnly | (staticAccess ? BindingFlags.Static : BindingFlags.Instance);
             foreach (Type t in SelfAndBaseTypes(type))
@@ -156,7 +169,11 @@ namespace RDocs.Dynamic.Helpers
         /// <summary>
         /// Finds best method based on arguments for the current operation.
         /// </summary>
-        public static int FindBestMethodBasedOnArguments(IEnumerable<MethodBase> methods, ref Expression[] args, out MethodBase? method)
+        public static int FindBestMethodBasedOnArguments(
+            IEnumerable<MethodBase> methods,
+            ref Expression[] args,
+            out MethodBase? method
+        )
         {
             // Passing args by reference is now required with the params array support.
             var inlineArgs = args;
@@ -246,7 +263,12 @@ namespace RDocs.Dynamic.Helpers
         /// <summary>
         /// Tries to get overloaded equality operator and reports success.
         /// </summary>
-        public static bool TryGetOverloadedEqualityOperator(TokenId tokenId, ref Expression left, ref Expression right, ref Expression[] args)
+        public static bool TryGetOverloadedEqualityOperator(
+            TokenId tokenId,
+            ref Expression left,
+            ref Expression right,
+            ref Expression[] args
+        )
         {
             if (tokenId is TokenId.DoubleEqual or TokenId.Equal)
             {

@@ -10,10 +10,7 @@ public sealed class CommandArgumentDefinition
     /// <summary>
     /// Initializes a validated positional argument definition.
     /// </summary>
-    public CommandArgumentDefinition(
-        string name,
-        string description,
-        bool required)
+    public CommandArgumentDefinition(string name, string description, bool required)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(description);

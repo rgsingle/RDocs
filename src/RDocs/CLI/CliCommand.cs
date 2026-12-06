@@ -40,7 +40,8 @@ namespace RDocs.CLI
         /// <summary>
         /// Initializes a command whose valid state is provided by a factory method.
         /// </summary>
-        private CliCommand(CommandKind kind, string? inputPath, string? outputPath, string? helpTarget, string? projectFilePath, string? templateDirectory = null)
+        private CliCommand(CommandKind kind, string? inputPath, string? outputPath, string? helpTarget, 
+            string? projectFilePath, string? templateDirectory = null)
         {
             Kind = kind;
             InputPath = inputPath;

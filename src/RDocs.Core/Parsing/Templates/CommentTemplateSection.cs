@@ -24,9 +24,7 @@ public sealed class CommentTemplateSection : TemplateSection
     /// <summary>
     /// Parses one comment delimiter and advances the parser cursor.
     /// </summary>
-    internal static CommentTemplateSection Parse(
-        RDocTemplate parser,
-        int delimiterStart)
+    internal static CommentTemplateSection Parse(RDocTemplate parser, int delimiterStart)
     {
         var (content, significantStart, endOffset) =
             parser.ReadDelimited(delimiterStart);

@@ -21,7 +21,11 @@ public sealed class NumberParserTests
     [DataRow("-42L", typeof(long), -42L)]
     [DataRow("-2147483648", typeof(int), -2147483648)]
     [DataRow("2147483648", typeof(uint), 2147483648U)]
-    public void ParseIntegerLiteral_ValidLiteral_ReturnsExpectedTypeAndValue(string literal, Type expectedType, object expected)
+    public void ParseIntegerLiteral_ValidLiteral_ReturnsExpectedTypeAndValue(
+        string literal,
+        Type expectedType,
+        object expected
+    )
     {
         var expression = NumberParser.ParseIntegerLiteral(0, literal);
 
@@ -36,7 +40,12 @@ public sealed class NumberParserTests
     [DataRow("1.5", 'd', typeof(double), 1.5d)]
     [DataRow("1.5", 'f', typeof(float), 1.5f)]
     [DataRow("1e3", 'd', typeof(double), 1000d)]
-    public void ParseRealLiteral_ValidLiteral_ReturnsExpectedTypeAndValue(string literal, char qualifier, Type expectedType, object expected)
+    public void ParseRealLiteral_ValidLiteral_ReturnsExpectedTypeAndValue(
+        string literal,
+        char qualifier,
+        Type expectedType,
+        object expected
+    )
     {
         var expression = NumberParser.ParseRealLiteral(0, literal, false, qualifier);
 

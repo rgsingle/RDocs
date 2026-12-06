@@ -19,7 +19,10 @@ namespace RDocs.Core.Projects
         }
 
         /// <summary>Checks whether either path contains the other.</summary>
-        internal static bool Overlaps(string first, string second) => IsWithin(first, second) || IsWithin(second, first);
+        internal static bool Overlaps(
+            string first,
+            string second
+        ) => IsWithin(first, second) || IsWithin(second, first);
 
         /// <summary>Resolves a relative declaration strictly within its root.</summary>
         internal static string ResolveRelative(string root, string value, string location)

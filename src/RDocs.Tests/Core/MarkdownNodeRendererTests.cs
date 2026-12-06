@@ -10,7 +10,9 @@ namespace RDocs.Tests.Core
         private static readonly string _templates = Path.Combine(AppContext.BaseDirectory, "templates");
 
         /// <summary>Renders Markdown using the supplied example templates.</summary>
-        private static string Render(string source) => RenderDocument(new MarkdownNodeRenderer(_templates), new MarkdownParser().Parse(source));
+        private static string Render(
+            string source
+        ) => RenderDocument(new MarkdownNodeRenderer(_templates), new MarkdownParser().Parse(source));
 
         /// <summary>Renders each top-level node in order for fragment assertions.</summary>
         private static string RenderDocument(MarkdownNodeRenderer renderer, MarkdownDocument document) =>

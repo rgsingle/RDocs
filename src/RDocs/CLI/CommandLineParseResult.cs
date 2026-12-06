@@ -10,10 +10,7 @@ public sealed record CommandLineParseResult
     /// <summary>
     /// Initializes a result with either a command or an error.
     /// </summary>
-    private CommandLineParseResult(
-        CliCommand? command,
-        string? error,
-        string? usageCommand)
+    private CommandLineParseResult(CliCommand? command, string? error, string? usageCommand)
     {
         Command = command;
         Error = error;
@@ -52,9 +49,7 @@ public sealed record CommandLineParseResult
     /// <summary>
     /// Creates a failed parse result.
     /// </summary>
-    public static CommandLineParseResult Failure(
-        string error,
-        string? usageCommand = null)
+    public static CommandLineParseResult Failure(string error, string? usageCommand = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(error);
         return new(null, error, usageCommand);
