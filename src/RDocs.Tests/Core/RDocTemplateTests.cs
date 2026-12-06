@@ -190,7 +190,7 @@ public sealed class RDocTemplateTests
         Assert.IsNotNull(document.Template);
         var renderer = new RDocRenderer(document,
             new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
-        Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+        Assert.ThrowsExactly<RDocRenderException>(() => renderer.RenderMarkdown());
     }
 
     /// <summary>
@@ -206,7 +206,7 @@ public sealed class RDocTemplateTests
         document.Template.Validate();
         var renderer = new RDocRenderer(document,
             new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
-        Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+        Assert.ThrowsExactly<RDocRenderException>(() => renderer.RenderMarkdown());
     }
 
     /// <summary>
@@ -220,7 +220,7 @@ public sealed class RDocTemplateTests
         document.Template.Validate();
         var renderer = new RDocRenderer(document,
             new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
-        var error = Assert.ThrowsExactly<TemplateParseException>(() => renderer.Render());
+        var error = Assert.ThrowsExactly<TemplateParseException>(() => renderer.RenderMarkdown());
         Assert.AreEqual(document.RawText.IndexOf("item IN items", StringComparison.Ordinal), error.Location?.Offset);
     }
 
@@ -237,7 +237,7 @@ public sealed class RDocTemplateTests
         var document = new RDocDocument(Path.GetFullPath("nested.rdoc"), "---\n" + text);
         var renderer = new RDocRenderer(document,
             new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
-        var error = Assert.ThrowsExactly<TemplateParseException>(() => renderer.Render());
+        var error = Assert.ThrowsExactly<TemplateParseException>(() => renderer.RenderMarkdown());
         Assert.AreEqual(document.RawText.LastIndexOf("clash", StringComparison.Ordinal), error.Location?.Offset);
     }
 }

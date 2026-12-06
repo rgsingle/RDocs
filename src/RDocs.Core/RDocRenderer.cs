@@ -51,21 +51,13 @@ public sealed class RDocRenderer
     }
 
     /// <summary>
-    /// Renders the document, including referenced documents, while omitting comments.
-    /// </summary>
-    /// <exception cref="RDocRenderException">
-    /// An expression, control statement, or include cannot be evaluated.
-    /// </exception>
-    public string Render() => RenderMarkdown();
-
-    /// <summary>
     /// Renders the document and its includes as evaluated Markdown or other raw text.
     /// </summary>
     /// <returns>The evaluated document text.</returns>
     /// <exception cref="RDocRenderException">
     /// An expression, control statement, or include cannot be evaluated.
     /// </exception>
-    public string RenderMarkdown() => Render(new HashSet<string>(
+    public string RenderMarkdown() => RenderMarkdown(new HashSet<string>(
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal));
 
     /// <summary>
@@ -86,7 +78,8 @@ public sealed class RDocRenderer
             assetBasePath: assetBasePath).Render();
     }
 
-    private string Render(HashSet<string> activeIncludes)
+    /// <summary>Renders text while tracking active documents for circular includes.</summary>
+    private string RenderMarkdown(HashSet<string> activeIncludes)
     {
         var path = Path.GetFullPath(Document.FilePath);
         activeIncludes.Add(path);
@@ -311,7 +304,7 @@ public sealed class RDocRenderer
             throw new RDocRenderException($"Unable to read included document '{path}'.", include.KeywordLocation, exception);
         }
 
-        return new RDocRenderer(document, new ReadOnlyDictionary<string, object?>(overrides)).Render(activeIncludes);
+        return new RDocRenderer(document, new ReadOnlyDictionary<string, object?>(overrides)).RenderMarkdown(activeIncludes);
     }
 
     private static string? FormatExpression(

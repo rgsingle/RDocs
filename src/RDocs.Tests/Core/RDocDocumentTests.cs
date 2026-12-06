@@ -20,7 +20,7 @@ public sealed class RDocDocumentTests
         var document = new RDocDocument(path, raw);
         var renderer = new RDocRenderer(document,
             new System.Collections.ObjectModel.ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
-        var exception = Assert.ThrowsExactly<TemplateParseException>(() => renderer.Render());
+        var exception = Assert.ThrowsExactly<TemplateParseException>(() => renderer.RenderMarkdown());
         StringAssert.Contains(exception.Message, "clash");
         Assert.AreEqual(path, exception.Location?.SourceName);
         Assert.AreEqual(raw.LastIndexOf("clash", StringComparison.Ordinal), exception.Location?.Offset);
@@ -224,7 +224,7 @@ public sealed class RDocDocumentTests
             Assert.IsFalse(document.Data.ContainsKey("%IMPORT"));
             var renderer = new RDocRenderer(document, new System.Collections.ObjectModel.ReadOnlyDictionary<string, object?>(
                 new Dictionary<string, object?> { ["shared"] = "override" }));
-            Assert.AreEqual("override", renderer.Render());
+            Assert.AreEqual("override", renderer.RenderMarkdown());
         });
     }
 
@@ -463,7 +463,7 @@ public sealed class RDocDocumentTests
             Assert.AreEqual("left", document.Data["entry"]);
             Assert.AreEqual("distinct", document.Data["Name"]);
             Assert.AreEqual("yes", document.Data["local"]);
-            Assert.AreEqual("left", new RDocRenderer(document, new System.Collections.ObjectModel.ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>())).Render().Trim());
+            Assert.AreEqual("left", new RDocRenderer(document, new System.Collections.ObjectModel.ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>())).RenderMarkdown().Trim());
         });
     }
 
@@ -476,7 +476,7 @@ public sealed class RDocDocumentTests
         WithImportFixtures(directory =>
         {
             var renderer = new RDocRenderer(new RDocDocument(Path.Combine(directory, "include-root.rdoc")), new System.Collections.ObjectModel.ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
-            var exception = Assert.ThrowsExactly<DocumentParseException>(() => renderer.Render());
+            var exception = Assert.ThrowsExactly<DocumentParseException>(() => renderer.RenderMarkdown());
 
             Assert.AreEqual(Path.Combine(directory, "self.rdoc"), exception.Location?.SourceName);
             Assert.AreEqual(2, exception.Location?.Line);
