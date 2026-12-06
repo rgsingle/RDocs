@@ -1,45 +1,47 @@
 namespace RDocs.Core.Parsing.Templates;
 
 /// <summary>
-/// Represents a flat FOR block with one bound expression.
+/// Represents a FOR statement in the scanned template.
 /// </summary>
-public sealed class ForStatementTemplateSection
-    : BlockStatementTemplateSection
+public sealed class ForStatementTemplateSection : StatementTemplateSection
 {
     /// <summary>
-    /// Initializes and validates a FOR declaration.
+    /// Initializes a FOR statement without validating its operands.
     /// </summary>
-    internal ForStatementTemplateSection(TemplateStatementHeader header)
-        : base(header)
-    {
-        var inIndex = TemplateStatementSyntax.FindKeyword(header.Payload, "IN");
-        if (inIndex < 0)
-            throw new TemplateParseException(
-                "FOR requires '<binding> IN <bound>'.",
-                header.KeywordLocation);
-        Binding = header.Payload[..inIndex].Trim();
-        if (!TemplateStatementSyntax.IsIdentifier(Binding))
-            throw new TemplateParseException(
-                "FOR requires one valid binding name.",
-                header.KeywordLocation);
-        if (header.ExpressionReferences.Count != 1)
-            throw new TemplateParseException(
-                "FOR requires exactly one bound expression.",
-                header.KeywordLocation);
-        Bound = header.ExpressionReferences[0];
-    }
-
-    /// <inheritdoc />
-    public override string ClosingKeyword => "ENDFOR";
+    internal ForStatementTemplateSection(RDocTemplate template, string content, int significantStart, string keyword)
+        : base(template, content, significantStart, keyword) { }
 
     /// <summary>
     /// Gets the zero-based loop binding name.
     /// </summary>
-    public string Binding { get; }
+    public string Binding
+    {
+        get
+        {
+            var parts = TemplateStatementSyntax.ParseLoopBindings(Content, Keyword);
+            if (parts is null)
+                throw new TemplateParseException("FOR requires '<binding> IN <bound>'.", KeywordLocation);
+            var bindings = parts.Value.Bindings;
+            if (bindings.Count != 1 || !TemplateStatementSyntax.IsIdentifier(bindings[0].Name))
+                throw new TemplateParseException("FOR requires one valid binding name.", KeywordLocation);
+            return bindings[0].Name;
+        }
+    }
 
     /// <summary>
     /// Gets the upper-bound expression.
     /// </summary>
-    public TemplateExpressionReference Bound { get; }
+    public TemplateExpressionReference Bound =>
+        ExpressionReferences.Count == 1
+            ? ExpressionReferences[0]
+            : throw new TemplateParseException("FOR requires exactly one bound expression.", KeywordLocation);
 
+    /// <summary>
+    /// Validates the statement's operand shape.
+    /// </summary>
+    internal void Validate()
+    {
+        _ = Binding;
+        _ = Bound;
+    }
 }

@@ -231,7 +231,7 @@ public sealed class RDocRendererTests
         var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
 
         Assert.AreEqual(exceptionType, exception.InnerException?.GetType());
-        Assert.AreEqual(document.TemplateSections[0].Location, exception.Location);
+        Assert.AreEqual(document.Template.Sections[0].Location, exception.Location);
     }
 
     [TestMethod]
@@ -254,6 +254,19 @@ public sealed class RDocRendererTests
         Assert.AreEqual("ok|", renderer.Render());
     }
 
+    /// <summary>
+    /// Verifies boundary scans handle nested conditionals across loop iterations.
+    /// </summary>
+    [TestMethod]
+    public void Render_NestedConditionalLoops_ScanMatchingBoundaries()
+    {
+        var renderer = CreateRenderer(
+            "{% FOR i IN 2 %}{% IF i == 0 %}" +
+            "{% IF false %}x{% ELSEIF true %}a{% ELSE %}b{% ENDIF %}" +
+            "{% ELSEIF i == 1 %}c{% ELSE %}d{% ENDIF %}{% ENDFOR %}");
+        Assert.AreEqual("ac", renderer.Render());
+    }
+
     [TestMethod]
     [DataRow("{% IF 1 %}x{% ENDIF %}", "boolean")]
     [DataRow("{% FOR x IN -1 %}x{% ENDFOR %}", "non-negative integer")]
@@ -264,7 +277,7 @@ public sealed class RDocRendererTests
     public void Render_InvalidControlOperand_ReportsExpressionLocation(string template, string message)
     {
         var renderer = CreateRenderer(template);
-        var section = (RDocs.Core.Parsing.Templates.StatementTemplateSection)renderer.Document.TemplateSections[0];
+        var section = (RDocs.Core.Parsing.Templates.StatementTemplateSection)renderer.Document.Template.Sections[0];
 
         var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
 
@@ -284,13 +297,28 @@ public sealed class RDocRendererTests
     }
 
     [TestMethod]
-    public void Render_For_NestedLoopsRestoreBindingsAndEvaluateBoundsOnce()
+    public void Render_For_NestedLoopsUseDistinctBindings()
     {
-        var renderer = CreateRenderer("{{ x }}:{% FOR x IN count %}{{ x }}[{% FOR x IN x + 1 %}{{ x }}{% ENDFOR %}]{{ x }};{% ENDFOR %}{{ x }}",
-            new() { ["x"] = "outer", ["count"] = 3 });
+        var renderer = CreateRenderer("{% FOR x IN count %}{{ x }}[{% FOR inner IN x + 1 %}{{ inner }}{% ENDFOR %}]{{ x }};{% ENDFOR %}",
+            new() { ["count"] = 3 });
 
-        Assert.AreEqual("outer:0[0]0;1[01]1;2[012]2;outer", renderer.Render());
-        Assert.AreEqual("outer:0[0]0;1[01]1;2[012]2;outer", renderer.Render());
+        Assert.AreEqual("0[0]0;1[01]1;2[012]2;", renderer.Render());
+        Assert.AreEqual("0[0]0;1[01]1;2[012]2;", renderer.Render());
+    }
+
+    /// <summary>
+    /// Verifies permitted case variants and ordinary bindings resolve during rendering.
+    /// </summary>
+    [TestMethod]
+    public void Render_Loops_ResolveOrdinaryAndCaseVariantBindings()
+    {
+        var renderer = CreateRenderer(
+            "{% FOR math IN 2 %}{{ math }}{% ENDFOR %}" +
+            "{% FOREACH True, False, Null IN tuples INDEX And %}" +
+            "{{ True }}{{ False }}{{ Null }}{{ And }}{% ENDFOR %}",
+            new() { ["tuples"] = new[] { (3, 4, 5) } });
+
+        Assert.AreEqual("013450", renderer.Render());
     }
 
     [TestMethod]
@@ -304,12 +332,86 @@ public sealed class RDocRendererTests
     }
 
     [TestMethod]
-    public void Render_Foreach_HandlesIndexAndRestoresShadowedBindings()
+    public void Render_Foreach_HandlesIndexAndRemovesBindings()
     {
-        var renderer = CreateRenderer("{% FOREACH item IN items INDEX n %}{{ n }}={{ item }};{% ENDFOR %}{{ item }}:{{ n }}",
-            new() { ["items"] = new[] { "a", "b" }, ["item"] = "original", ["n"] = 99 });
+        var renderer = CreateRenderer("{% FOREACH item IN items INDEX n %}{{ n }}={{ item }};{% ENDFOR %}",
+            new() { ["items"] = new[] { "a", "b" } });
 
-        Assert.AreEqual("0=a;1=b;original:99", renderer.Render());
+        Assert.AreEqual("0=a;1=b;", renderer.Render());
+    }
+
+    /// <summary>
+    /// Verifies override variables cannot be shadowed even in an unexecuted loop.
+    /// </summary>
+    [TestMethod]
+    public void Render_OverrideCollision_RejectsBindingBeforeExecution()
+    {
+        var renderer = CreateRenderer("{% IF false %}{% FOR clash IN 1 %}{% ENDFOR %}{% ENDIF %}",
+            new() { ["clash"] = 4 });
+        var exception = Assert.ThrowsExactly<TemplateParseException>(() => renderer.Render());
+        Assert.AreEqual(renderer.Document.RawText.IndexOf("clash", StringComparison.Ordinal), exception.Location?.Offset);
+        StringAssert.Contains(exception.Message, "clash");
+    }
+
+    /// <summary>
+    /// Verifies every multiline binding reports its own collision location.
+    /// </summary>
+    [TestMethod]
+    [DataRow("key")]
+    [DataRow("entry")]
+    [DataRow("pos")]
+    public void Render_MultilineLoopCollision_ReportsBinding(string name)
+    {
+        const string text = "{% FOREACH\n  key ,\n  entry IN pairs INDEX\n  pos %}{% ENDFOR %}";
+        var renderer = CreateRenderer(text, new() { [name] = 4 });
+        var exception = Assert.ThrowsExactly<TemplateParseException>(() => renderer.Render());
+        Assert.AreEqual(renderer.Document.RawText.IndexOf(name, StringComparison.Ordinal), exception.Location?.Offset);
+        StringAssert.Contains(exception.Message, $"'{name}'");
+    }
+
+    /// <summary>
+    /// Verifies renderers sharing a template keep visible binding checks independent.
+    /// </summary>
+    [TestMethod]
+    public async Task Render_SharedTemplate_SeparatesConcurrentVisibleBindings()
+    {
+        var document = new RDocDocument(Path.GetFullPath("shared.rdoc"),
+            "---\n{% FOR item IN 2 %}{{ item }}{% ENDFOR %}");
+        var allowed = new RDocRenderer(document,
+            new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
+        var conflicting = new RDocRenderer(document,
+            new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?> { ["item"] = 9 }));
+        var tasks = Enumerable.Range(0, 20).Select(index => Task.Run(() =>
+        {
+            if (index % 2 == 0)
+                return allowed.Render();
+            var error = Assert.ThrowsExactly<TemplateParseException>(() => conflicting.Render());
+            StringAssert.Contains(error.Message, "item");
+            return "collision";
+        }));
+
+        var results = await Task.WhenAll(tasks);
+        Assert.AreEqual(10, results.Count(result => result == "01"));
+        Assert.AreEqual(10, results.Count(result => result == "collision"));
+    }
+
+    /// <summary>
+    /// Verifies bare and explicit INCLUDE targets can override child data.
+    /// </summary>
+    [TestMethod]
+    [DataRow("{% INCLUDE \"child.rdoc\" WITH data %}", "override")]
+    [DataRow("{% INCLUDE \"child.rdoc\" WITH data + \"!\" AS data %}", "override!")]
+    public void Render_IncludeVisibleTarget_OverridesChildData(string template, string expected)
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            File.WriteAllText(Path.Combine(directory, "child.rdoc"), "data: child\n---\n{{ data }}");
+            var document = new RDocDocument(Path.Combine(directory, "root.rdoc"), "data: parent\n---\n" + template);
+            var renderer = new RDocRenderer(document,
+                new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?> { ["data"] = "override" }));
+
+            Assert.AreEqual(expected, renderer.Render());
+        });
     }
 
     [TestMethod]
@@ -343,7 +445,7 @@ public sealed class RDocRendererTests
         var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
 
         StringAssert.Contains(exception.Message, "FOREACH");
-        Assert.AreEqual(((RDocs.Core.Parsing.Templates.StatementTemplateSection)renderer.Document.TemplateSections[0]).KeywordLocation, exception.Location);
+        Assert.AreEqual(((RDocs.Core.Parsing.Templates.StatementTemplateSection)renderer.Document.Template.Sections[0]).KeywordLocation, exception.Location);
     }
 
     [TestMethod]
@@ -395,8 +497,8 @@ public sealed class RDocRendererTests
         WithTemporaryDirectory(directory =>
         {
             File.WriteAllText(Path.Combine(directory, "defaults.rdoc"), "extra: imported\ntitle: imported\n---\nignored");
-            File.WriteAllText(Path.Combine(directory, "child.rdoc"), "%IMPORT:\n  - defaults.rdoc\ntitle: child\nvalue: default\nnil: not-null\n---\n[{{ title }}:{{ value }}:{{ extra }}:{{ nil }}]");
-            var renderer = CreateFileRenderer(directory, "before {% INCLUDE \"child.rdoc\" WITH title AS value, nil %} after",
+            File.WriteAllText(Path.Combine(directory, "child.rdoc"), "%IMPORT:\n  - defaults.rdoc\ntitle: child\nentry: default\nnullable: not-null\n---\n[{{ title }}:{{ entry }}:{{ extra }}:{{ nullable }}]");
+            var renderer = CreateFileRenderer(directory, "before {% INCLUDE \"child.rdoc\" WITH title AS entry, nil AS nullable %} after",
                 new() { ["title"] = "parent override", ["nil"] = null });
 
             Assert.AreEqual("before [child:parent override:imported:] after", renderer.Render());
@@ -411,9 +513,9 @@ public sealed class RDocRendererTests
         WithTemporaryDirectory(directory =>
         {
             Directory.CreateDirectory(Path.Combine(directory, "sub"));
-            File.WriteAllText(Path.Combine(directory, "sub", "child.rdoc"), "---\nC{% INCLUDE \"../leaf.rdoc\" WITH value %}");
-            File.WriteAllText(Path.Combine(directory, "leaf.rdoc"), "---\n{{ value }}");
-            var renderer = CreateFileRenderer(directory, "{% FOR i IN 3 %}{% INCLUDE \"sub/child.rdoc\" WITH i AS value %}{% ENDFOR %}");
+            File.WriteAllText(Path.Combine(directory, "sub", "child.rdoc"), "---\nC{% INCLUDE \"../leaf.rdoc\" WITH i %}");
+            File.WriteAllText(Path.Combine(directory, "leaf.rdoc"), "---\n{{ i }}");
+            var renderer = CreateFileRenderer(directory, "{% FOR i IN 3 %}{% INCLUDE \"sub/child.rdoc\" WITH i %}{% ENDFOR %}");
 
             Assert.AreEqual("C0C1C2", renderer.Render());
         });
@@ -440,19 +542,20 @@ public sealed class RDocRendererTests
     {
         WithTemporaryDirectory(directory =>
         {
-            File.WriteAllText(Path.Combine(directory, "child.rdoc"), "---\n{{ a }}:{{ b }}");
-            var renderer = CreateFileRenderer(directory, "{% INCLUDE \"child.rdoc\" WITH a + 1 AS a, a AS b %}", new() { ["a"] = 4 });
+            File.WriteAllText(Path.Combine(directory, "child.rdoc"), "---\n{{ first }}:{{ b }}");
+            var renderer = CreateFileRenderer(directory, "{% INCLUDE \"child.rdoc\" WITH a + 1 AS first, a AS b %}", new() { ["a"] = 4 });
             Assert.AreEqual("5:4", renderer.Render());
         });
     }
 
     [TestMethod]
-    public void Render_Include_SkippedBranchDoesNotReadFile()
+    public void Parse_Include_SkippedBranchRequiresExistingTarget()
     {
         WithTemporaryDirectory(directory =>
         {
-            var renderer = CreateFileRenderer(directory, "{% IF false %}{% INCLUDE \"missing.rdoc\" %}{% ENDIF %}ok");
-            Assert.AreEqual("ok", renderer.Render());
+            var error = Assert.ThrowsExactly<TemplateParseException>(
+                () => CreateFileRenderer(directory, "{% IF false %}{% INCLUDE \"missing.rdoc\" %}{% ENDIF %}ok"));
+            StringAssert.Contains(error.Message, "missing.rdoc");
         });
     }
 
@@ -461,9 +564,8 @@ public sealed class RDocRendererTests
     [DataRow("   ")]
     public void Render_Include_InvalidPath_ReportsLocation(string target)
     {
-        var renderer = CreateRenderer("{% INCLUDE \"" + target + "\" %}");
-        var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
-        Assert.AreEqual(renderer.Document.TemplateSections[0].Location, exception.Location);
+        var exception = Assert.ThrowsExactly<TemplateParseException>(() => CreateRenderer("{% INCLUDE \"" + target + "\" %}"));
+        Assert.IsNotNull(exception.Location);
         StringAssert.Contains(exception.Message, "relative path");
     }
 
@@ -471,9 +573,8 @@ public sealed class RDocRendererTests
     public void Render_Include_AbsolutePath_ReportsLocation()
     {
         var path = Path.GetFullPath("child.rdoc").Replace("\\", "/");
-        var renderer = CreateRenderer("{% INCLUDE \"" + path + "\" %}");
-        var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
-        Assert.AreEqual(renderer.Document.TemplateSections[0].Location, exception.Location);
+        var exception = Assert.ThrowsExactly<TemplateParseException>(() => CreateRenderer("{% INCLUDE \"" + path + "\" %}"));
+        Assert.IsNotNull(exception.Location);
         StringAssert.Contains(exception.Message, "relative path");
     }
 
@@ -482,10 +583,10 @@ public sealed class RDocRendererTests
     {
         WithTemporaryDirectory(directory =>
         {
-            var renderer = CreateFileRenderer(directory, "{% INCLUDE \"missing.rdoc\" %}");
-            var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
-            Assert.AreEqual(renderer.Document.TemplateSections[0].Location, exception.Location);
-            Assert.IsInstanceOfType<FileNotFoundException>(exception.InnerException);
+            var exception = Assert.ThrowsExactly<TemplateParseException>(
+                () => CreateFileRenderer(directory, "{% INCLUDE \"missing.rdoc\" %}"));
+            Assert.IsNotNull(exception.Location);
+            StringAssert.Contains(exception.Message, "missing.rdoc");
         });
     }
 
@@ -494,7 +595,8 @@ public sealed class RDocRendererTests
     {
         WithTemporaryDirectory(directory =>
         {
-            var renderer = CreateFileRenderer(directory, "{% INCLUDE \"child.rdoc\" WITH missing AS value %}");
+            File.WriteAllText(Path.Combine(directory, "child.rdoc"), "---\n");
+            var renderer = CreateFileRenderer(directory, "{% INCLUDE \"child.rdoc\" WITH missing AS entry %}");
             var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
             Assert.AreEqual(renderer.Document.RawText.IndexOf("missing", StringComparison.Ordinal), exception.Location?.Offset);
             Assert.IsInstanceOfType<ExpressionParseException>(exception.InnerException);
@@ -523,6 +625,7 @@ public sealed class RDocRendererTests
             File.WriteAllText(child, "---\nx");
             var renderer = CreateFileRenderer(directory, "{% INCLUDE \"child.rdoc\" %}{% INCLUDE \"child.rdoc\" %}");
             Assert.AreEqual("xx", renderer.Render());
+            File.WriteAllText(Path.Combine(directory, "root.rdoc"), "---\n");
             File.WriteAllText(child, "---\n{% INCLUDE \"root.rdoc\" %}");
             var exception = Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
             Assert.AreEqual(child, exception.Location?.SourceName);

@@ -17,23 +17,21 @@ parsing supplied source text. Direct path-constructor callers observe underlying
 
 ## Flat Template Sections
 
-`RDocDocument.TemplateSections` is an immutable ordered flat list of typed raw,
-expression, statement, comment, and internal branch sections. `TemplateParser`
-scans delimiters and statement payloads iteratively, using an explicit block
-stack to validate boundaries and link conditional false targets, synthetic
-branch jumps, and loop terminators. Nested `Body` and conditional branch
-collections are not part of the parser API.
-
-Statement sections retain typed operands, expression references, and precise
-source locations. The parser rejects malformed operands, duplicate loop bindings,
-invalid WITH mappings, and mismatched or missing block boundaries. It does not
-evaluate expressions or load INCLUDE targets. The parser uses the dynamic expression
-library's string literal parser to decode quoted statement targets.
+`RDocDocument.Template` owns an `RDocTemplate` containing raw template text and
+an immutable, source-ordered list of raw, expression, comment, and statement
+syntax sections, located directly in `Parsing/Templates`. Its single-use `Parse`
+implements delimiter scanning and resolves INCLUDE
+paths relative to the source file, requiring each target to exist. `Validate`
+checks statement operands, reserved names, and block structure without parsing
+expressions, mutating sections, or creating navigation links.
+Statements have specialized FOR, FOREACH, ENDFOR, IF/ELSEIF, ENDIF, and INCLUDE
+section types; other statements retain the base statement type.
 
 Standalone statement and comment lines are trimmed during parsing; inline
 sections retain surrounding literal text and raw sections preserve LF or CRLF.
-Each parse owns its mutable state, so a `TemplateParser` can be reused
-concurrently or after failure. Sections do not retain runtime collaborators.
+Documents eagerly parse and validate their templates. The renderer scans validated
+sections for control-flow boundaries and checks loop bindings against merged data,
+overrides, and enclosing loops before rendering.
 
 ## Rendering
 
@@ -45,7 +43,7 @@ properties expose that configuration; nested override objects remain shared with
 the caller. `Render()` copies document data and applies overrides, replacing
 same-named values (including null) and adding new keys without modifying document data.
 
-`string Render()` traverses template sections in order, preserving literal text, omitting comments, and evaluating expressions against the merged data. Results are formatted with invariant culture, with null emitted as empty text. Expression failures are reported as source-located `RDocRenderException` instances. Conditionals and loops follow the linked section targets. Loop bindings shadow outer values until the loop ends, and enumerators are disposed. Empty templates return an empty string. INCLUDE resolves paths relative to the containing document and renders the child using its own data and explicitly mapped overrides; circular INCLUDE references are rejected. The CLI's single-file `render` command writes output without replacing an existing destination. The `build` command applies project overrides and selects raw output or Markdown-to-HTML rendering from each declared output extension; it replaces declared destinations and may leave completed outputs in place after a failure.
+`string Render()` traverses template sections in order, preserving literal text, omitting comments, and evaluating expressions against the merged data. Results are formatted with invariant culture, with null emitted as empty text. Expression failures are reported as source-located `RDocRenderException` instances. Conditionals and loops scan for their matching boundaries. Loop bindings cannot collide with visible variables and leave scope when the loop ends; enumerators are disposed. Empty templates return an empty string. INCLUDE renders the resolved child using its own data and explicitly mapped overrides; circular INCLUDE references are rejected. The CLI's single-file `render` command writes output without replacing an existing destination. The `build` command applies project overrides and selects raw output or Markdown-to-HTML rendering from each declared output extension; it replaces declared destinations and may leave completed outputs in place after a failure.
 
 Counted `FOR` loops have no maximum iteration limit.
 

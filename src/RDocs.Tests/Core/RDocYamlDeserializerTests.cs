@@ -44,7 +44,7 @@ public sealed class RDocYamlDeserializerTests
         Assert.IsNull(document.Data["nil"]);
         Assert.IsNull(document.Data["tilde"]);
         Assert.IsNull(document.Data["missing"]);
-        Assert.AreEqual(19.99d, document.Data["decimal"]);
+        Assert.AreEqual(19.99d, document.Data["price"]);
         Assert.AreEqual(6.022e23d, document.Data["scientific"]);
         Assert.AreEqual(26, document.Data["hex"]);
         Assert.AreEqual(10, document.Data["octal"]);
@@ -60,7 +60,7 @@ public sealed class RDocYamlDeserializerTests
         var document = new RDocDocument(Fixture("complete.rdoc"));
 
         var created = (DateTime)document.Data["created"]!;
-        var when = (DateTimeOffset)document.Data["when"]!;
+        var when = (DateTimeOffset)document.Data["occurred"]!;
         Assert.AreEqual(new DateTime(2025, 1, 2, 3, 4, 5, DateTimeKind.Unspecified), created);
         Assert.AreEqual(TimeSpan.FromHours(5.5), when.Offset);
         Assert.AreEqual(new DateTimeOffset(2025, 1, 2, 3, 4, 5, TimeSpan.FromHours(5.5)), when);
@@ -112,6 +112,29 @@ public sealed class RDocYamlDeserializerTests
         Assert.AreEqual(3, result.Directives[0].ItemLocations[0].Line);
         Assert.AreEqual(5, result.Directives[0].ItemLocations[0].Column);
         Assert.AreEqual("parser", ((List<object?>)result.Data["items"]!)[0]);
+    }
+
+    /// <summary>
+    /// Verifies registered types are reserved at the root but allowed as nested keys.
+    /// </summary>
+    [TestMethod]
+    public void Deserialize_RegisteredTypeNames_RejectsOnlyRootKeys()
+    {
+        const string names = "bool char string sbyte byte short ushort int uint long ulong float double decimal DateTime TimeSpan Guid Math Convert Uri";
+        foreach (var name in names.Split(' '))
+        {
+            var error = Assert.ThrowsExactly<DocumentParseException>(
+                () => new SimpleYamlDeserializer($"'{name}': 1\n", "types.rdoc").Deserialize(), name);
+            StringAssert.Contains(error.Message, $"'{name}'");
+            Assert.AreEqual(0, error.Location?.Offset, name);
+            var nested = new SimpleYamlDeserializer($"container:\n  '{name}': 1\n", "types.rdoc").Deserialize();
+            Assert.AreEqual(1, ((Dictionary<string, object?>)nested.Data["container"]!)[name], name);
+        }
+
+        var valid = new SimpleYamlDeserializer("math: 1\n'True': 2\ncontainer:\n  'true': nested\n", "case.rdoc").Deserialize();
+        Assert.AreEqual("nested", ((Dictionary<string, object?>)valid.Data["container"]!)["true"]);
+        Assert.AreEqual(1, valid.Data["math"]);
+        Assert.AreEqual(2, valid.Data["True"]);
     }
 
     /// <summary>
@@ -222,11 +245,11 @@ public sealed class RDocYamlDeserializerTests
     public void Deserialize_CommentsAndQuotes_PreservesQuotedText()
     {
         var result = Deserialize(
-            "plain: value # ignored\nsingle: 'It''s # data' # ignored\ndouble: \"hash # and \\\"quote\\\"\"\n");
+            "plain: value # ignored\nsingle: 'It''s # data' # ignored\nquoted: \"hash # and \\\"quote\\\"\"\n");
 
         Assert.AreEqual("value", result.Data["plain"]);
         Assert.AreEqual("It's # data", result.Data["single"]);
-        Assert.AreEqual("hash # and \"quote\"", result.Data["double"]);
+        Assert.AreEqual("hash # and \"quote\"", result.Data["quoted"]);
     }
 
     /// <summary>
@@ -246,10 +269,10 @@ public sealed class RDocYamlDeserializerTests
     /// Verifies malformed quotes fail at their source location.
     /// </summary>
     [TestMethod]
-    [DataRow("value: 'unterminated\n", "Unterminated single-quoted")]
-    [DataRow("value: 'closed' trailing\n", "must end")]
-    [DataRow("value: \"unterminated\n", "Unterminated double-quoted")]
-    [DataRow("value: \"closed\" trailing\n", "Unexpected text")]
+    [DataRow("entry: 'unterminated\n", "Unterminated single-quoted")]
+    [DataRow("entry: 'closed' trailing\n", "must end")]
+    [DataRow("entry: \"unterminated\n", "Unterminated double-quoted")]
+    [DataRow("entry: \"closed\" trailing\n", "Unexpected text")]
     public void Deserialize_InvalidQuote_ThrowsLocatedDocumentParseException(string yaml, string message)
     {
         var exception = Assert.ThrowsExactly<DocumentParseException>(() => Deserialize(yaml));
@@ -289,9 +312,9 @@ public sealed class RDocYamlDeserializerTests
     [DataRow(">+", "one two\n")]
     public void Deserialize_BlockScalarChomping_ReturnsExpectedNewlines(string indicator, string expected)
     {
-        var result = Deserialize($"value: {indicator}\n  one\n  two\n");
+        var result = Deserialize($"entry: {indicator}\n  one\n  two\n");
 
-        Assert.AreEqual(expected, result.Data["value"]);
+        Assert.AreEqual(expected, result.Data["entry"]);
     }
 
     /// <summary>
@@ -346,7 +369,7 @@ public sealed class RDocYamlDeserializerTests
     public void Deserialize_InvalidUnicodeScalarEscape_ThrowsLocatedParseException(string escape)
     {
         var exception = Assert.ThrowsExactly<DocumentParseException>(
-            () => Deserialize($"value: \"{escape}\"\n"));
+            () => Deserialize($"entry: \"{escape}\"\n"));
 
         Assert.AreEqual(1, exception.Location?.Line);
         StringAssert.Contains(exception.Message, "Unicode scalar");
@@ -359,7 +382,7 @@ public sealed class RDocYamlDeserializerTests
     public void Deserialize_BlockScalarInconsistentIndentation_ThrowsDocumentParseException()
     {
         var exception = Assert.ThrowsExactly<DocumentParseException>(
-            () => Deserialize("value: |\n  first\n\n line\n"));
+            () => Deserialize("entry: |\n  first\n\n line\n"));
 
         Assert.AreEqual(4, exception.Location?.Line);
         Assert.AreEqual(2, exception.Location?.Column);
@@ -378,7 +401,7 @@ public sealed class RDocYamlDeserializerTests
     public void Deserialize_InvalidOrOverflowNumber_ThrowsDocumentParseException(string value)
     {
         var exception = Assert.ThrowsExactly<DocumentParseException>(
-            () => Deserialize($"value: {value}\n"));
+            () => Deserialize($"entry: {value}\n"));
 
         Assert.AreEqual(1, exception.Location?.Line);
         StringAssert.Contains(exception.Message, "number");
@@ -394,7 +417,7 @@ public sealed class RDocYamlDeserializerTests
     public void Deserialize_InvalidTimestamp_ThrowsLocatedDocumentParseException(string timestamp)
     {
         var exception = Assert.ThrowsExactly<DocumentParseException>(
-            () => Deserialize($"when: {timestamp}\n"));
+            () => Deserialize($"date: {timestamp}\n"));
 
         Assert.AreEqual(1, exception.Location?.Line);
         Assert.AreEqual(7, exception.Location?.Column);

@@ -33,6 +33,29 @@ namespace RDocs.Dynamic
         /// </summary>
         private static readonly object _indexAccessorLock = new();
         /// <summary>
+        /// Stores C# reserved and contextual keywords from the Microsoft Learn reference.
+        /// </summary>
+        private static readonly HashSet<string> _csharpKeywords = new(StringComparer.Ordinal)
+        {
+            "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char",
+            "checked", "class", "const", "continue", "decimal", "default", "delegate",
+            "do", "double", "else", "enum", "event", "explicit", "extern", "false",
+            "finally", "fixed", "float", "for", "foreach", "goto", "if", "implicit",
+            "in", "int", "interface", "internal", "is", "lock", "long", "namespace",
+            "new", "null", "object", "operator", "out", "override", "params", "private",
+            "protected", "public", "readonly", "ref", "return", "sbyte", "sealed",
+            "short", "sizeof", "stackalloc", "static", "string", "struct", "switch",
+            "this", "throw", "true", "try", "typeof", "uint", "ulong", "unchecked",
+            "unsafe", "ushort", "using", "virtual", "void", "volatile", "while",
+            "add", "allows", "alias", "and", "ascending", "args", "async", "await",
+            "by", "closed", "descending", "dynamic", "equals", "extension", "field",
+            "file", "from", "get", "global", "group", "init", "into", "join", "let",
+            "managed", "nameof", "nint", "not", "notnull", "nuint", "on", "or",
+            "orderby", "partial", "record", "remove", "required", "safe", "scoped",
+            "select", "set", "unmanaged", "union", "value", "var", "when", "where",
+            "with", "yield"
+        };
+        /// <summary>
         /// Stores the variables state.
         /// </summary>
         private readonly IReadOnlyDictionary<string, object?> _variables;
@@ -72,6 +95,14 @@ namespace RDocs.Dynamic
 
             NextToken();
         }
+
+        /// <summary>
+        /// Determines whether a name is reserved for a data variable or loop binding.
+        /// </summary>
+        public static bool IsReservedVariableName(string name) =>
+            TypeFinder.TryFindTypeByName(name, out _) ||
+            _csharpKeywords.Contains(name) ||
+            ExpressionLexer.GetIdentifierTokenId(name) != TokenId.Identifier;
 
         /// <summary>
         /// Parses the expression and optionally promotes it to a requested result type.
@@ -1090,6 +1121,17 @@ namespace RDocs.Dynamic
         }
 
         /// <summary>
+        /// Classifies an identifier or a reserved operator word.
+        /// </summary>
+        internal static TokenId GetIdentifierTokenId(string text) => text switch
+        {
+            "and" => TokenId.DoubleAmpersand,
+            "or" => TokenId.DoubleBar,
+            "not" => TokenId.Exclamation,
+            _ => TokenId.Identifier,
+        };
+
+        /// <summary>
         /// Performs the next token operation.
         /// </summary>
         internal Token NextToken()
@@ -1330,13 +1372,8 @@ namespace RDocs.Dynamic
                             NextChar();
                         } while (char.IsLetterOrDigit(_ch) || _ch == '_');
 
-                        tokenId = _text.Substring(tokenPos, _textPos - tokenPos) switch
-                        {
-                            "and" => TokenId.DoubleAmpersand,
-                            "or" => TokenId.DoubleBar,
-                            "not" => TokenId.Exclamation,
-                            _ => TokenId.Identifier,
-                        };
+                        tokenId = GetIdentifierTokenId(
+                            _text.Substring(tokenPos, _textPos - tokenPos));
                         break;
                     }
 

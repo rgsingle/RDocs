@@ -245,6 +245,28 @@ public sealed class ExpressionParserTests
     }
 
     /// <summary>
+    /// Verifies types take precedence over variables while literal names can be shadowed.
+    /// </summary>
+    [TestMethod]
+    public void Parse_TypeAndLiteralNames_PreserveResolutionOrder()
+    {
+        var variables = new Dictionary<string, object?>
+        {
+            ["Math"] = "not a type",
+            ["true"] = 7,
+            ["false"] = 8,
+            ["null"] = 9,
+            ["math"] = 10,
+        };
+
+        Assert.AreEqual(27, Evaluate<int>("Math.Max(12, 27)", variables));
+        Assert.AreEqual(7, Evaluate<int>("true", variables));
+        Assert.AreEqual(8, Evaluate<int>("false", variables));
+        Assert.AreEqual(9, Evaluate<int>("null", variables));
+        Assert.AreEqual(10, Evaluate<int>("math", variables));
+    }
+
+    /// <summary>
     /// Performs the constructor null expression throws argument null exception operation.
     /// </summary>
     [TestMethod]

@@ -1,5 +1,4 @@
 using RDocs.Core.Parsing.Yaml;
-using RDocs.Core.Parsing.Templates;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -12,8 +11,6 @@ namespace RDocs.Core;
 /// </summary>
 public sealed class RDocDocument
 {
-    private IReadOnlyList<TemplateSection> _templateSections = Array.Empty<TemplateSection>();
-
     /// <summary>
     /// Gets the absolute file path supplied when the document was created.
     /// </summary>
@@ -41,14 +38,9 @@ public sealed class RDocDocument
         new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>());
 
     /// <summary>
-    /// Gets the raw template section.
+    /// Gets the parsed and validated template.
     /// </summary>
-    public string Template { get; private set; } = string.Empty;
-
-    /// <summary>
-    /// Gets the lexically parsed template sections in source order.
-    /// </summary>
-    public IReadOnlyList<TemplateSection> TemplateSections => _templateSections;
+    public RDocTemplate Template { get; private set; } = null!;
 
     /// <summary>
     /// Initializes a parsed document from an absolute file path and supplied raw text.
@@ -81,15 +73,13 @@ public sealed class RDocDocument
         FilePath = filePath;
         RawText = rawText;
         Yaml = framed.Yaml;
-        Template = framed.Template;
         SeparatorLocation = framed.Location;
 
         Data = new ReadOnlyDictionary<string, object?>(LoadData(Yaml, filePath));
-        _templateSections = new TemplateParser().Parse(
-            Template,
-            filePath,
-            framed.TemplateOffset,
-            framed.TemplateLine);
+        Template = new RDocTemplate(framed.Template);
+        Template.SetOrigin(framed.TemplateOffset, framed.TemplateLine);
+        Template.Parse(filePath);
+        Template.Validate();
     }
 
     /// <summary>

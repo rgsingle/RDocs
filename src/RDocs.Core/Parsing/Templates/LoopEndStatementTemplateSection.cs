@@ -1,24 +1,13 @@
 namespace RDocs.Core.Parsing.Templates;
 
 /// <summary>
-/// Represents a parsed FOR/FOREACH terminator linked to its opener.
+/// Represents an ENDFOR statement.
 /// </summary>
-public sealed class LoopEndStatementTemplateSection
-    : StatementTemplateSection
+public sealed class LoopEndStatementTemplateSection : StatementTemplateSection
 {
     /// <summary>
-    /// Initializes a loop terminator from its parsed header.
+    /// Initializes a loop terminator.
     /// </summary>
-    internal LoopEndStatementTemplateSection(
-        TemplateStatementHeader header,
-        BlockStatementTemplateSection opener)
-        : base(header)
-    {
-        Opener = opener;
-    }
-
-    /// <summary>
-    /// Gets the linked loop opener.
-    /// </summary>
-    internal BlockStatementTemplateSection Opener { get; }
+    internal LoopEndStatementTemplateSection(RDocTemplate template, string content, int significantStart, string keyword)
+        : base(template, content, significantStart, keyword) { }
 }

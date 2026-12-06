@@ -31,7 +31,7 @@ public sealed class ExpressionTemplateSection : TemplateSection
     /// Parses one expression delimiter and advances the parser cursor.
     /// </summary>
     internal static ExpressionTemplateSection Parse(
-        TemplateParser parser,
+        RDocTemplate parser,
         int delimiterStart)
     {
         var (content, significantStart, endOffset) =

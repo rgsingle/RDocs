@@ -11,57 +11,57 @@ public sealed class IncludeStatementTemplateSection
     : StatementTemplateSection
 {
     /// <summary>
-    /// Initializes and validates an INCLUDE payload.
+    /// Initializes an INCLUDE statement with its resolved path.
     /// </summary>
-    internal IncludeStatementTemplateSection(TemplateStatementHeader header)
-        : base(header)
+    internal IncludeStatementTemplateSection(RDocTemplate template, string content, int significantStart, string keyword)
+        : base(template, content, significantStart, keyword)
     {
-        var withIndex =
-            TemplateStatementSyntax.FindKeyword(header.Payload, "WITH");
-        var targetText = (withIndex < 0
-                ? header.Payload
-                : header.Payload[..withIndex])
-            .Trim();
-        Target = TemplateStatementSyntax.ParseStringLiteral(
-            targetText,
-            header.PayloadLocation);
-        Mappings = withIndex < 0
-            ? Array.Empty<TemplateWithMapping>()
-            : ParseMappings(
-                header,
-                withIndex);
+        IncludePath = template.ResolveInclude(this);
     }
 
     /// <summary>
     /// Gets the literal included path.
     /// </summary>
-    public string Target { get; }
+    public string Target
+    {
+        get
+        {
+            var withIndex = TemplateStatementSyntax.FindKeyword(Payload, "WITH");
+            var text = withIndex < 0 ? Payload : Payload[..withIndex];
+            return TemplateStatementSyntax.ParseStringLiteral(text, PayloadLocation);
+        }
+    }
+
+    /// <summary>
+    /// Gets the resolved absolute INCLUDE target.
+    /// </summary>
+    public string IncludePath { get; }
 
     /// <summary>
     /// Gets immutable ordered WITH mappings, or an empty list when absent.
     /// </summary>
-    public IReadOnlyList<TemplateWithMapping> Mappings { get; }
-
-    /// <summary>
-    /// Gets whether this statement explicitly supplied WITH.
-    /// </summary>
-    public bool HasWith => Mappings.Count > 0;
+    public IReadOnlyList<TemplateWithMapping> Mappings
+    {
+        get
+        {
+            var withIndex = TemplateStatementSyntax.FindKeyword(Payload, "WITH");
+            return withIndex < 0 ? Array.Empty<TemplateWithMapping>() : ParseMappings(withIndex);
+        }
+    }
 
     /// <summary>
     /// Parses and validates WITH source and target operands.
     /// </summary>
-    private static IReadOnlyList<TemplateWithMapping> ParseMappings(
-        TemplateStatementHeader header,
-        int withIndex)
+    private IReadOnlyList<TemplateWithMapping> ParseMappings(int withIndex)
     {
-        var mappingText = header.Payload[(withIndex + 4)..].Trim();
+        var mappingText = Payload[(withIndex + 4)..].Trim();
         var parts = TemplateStatementSyntax.SplitTopLevel(mappingText);
         if (parts.Count == 0 ||
             parts.Exists(part => string.IsNullOrWhiteSpace(part.Text)) ||
-            parts.Count != header.ExpressionReferences.Count)
+            parts.Count != ExpressionReferences.Count)
             throw new TemplateParseException(
                 "WITH requires at least one valid source-to-target mapping.",
-                header.KeywordLocation);
+                KeywordLocation);
 
         var names = new HashSet<string>(StringComparer.Ordinal);
         var mappings = new List<TemplateWithMapping>();
@@ -78,10 +78,10 @@ public sealed class IncludeStatementTemplateSection
                 !names.Add(target))
                 throw new TemplateParseException(
                     $"WITH target '{target}' is invalid or duplicated.",
-                    header.KeywordLocation);
+                    KeywordLocation);
 
             mappings.Add(new TemplateWithMapping(
-                header.ExpressionReferences[index],
+                ExpressionReferences[index],
                 target));
         }
         return new ReadOnlyCollection<TemplateWithMapping>(mappings);

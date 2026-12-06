@@ -1,37 +1,21 @@
-using System;
-
 namespace RDocs.Core.Parsing.Templates;
 
 /// <summary>
-/// Represents one flat IF or ELSEIF condition.
+/// Represents an IF or ELSEIF statement.
 /// </summary>
-public sealed class IfStatementTemplateSection
-    : BlockStatementTemplateSection
+public sealed class IfStatementTemplateSection : StatementTemplateSection
 {
     /// <summary>
-    /// Initializes and validates a conditional expression operand.
+    /// Initializes a conditional statement without validating its operand.
     /// </summary>
-    internal IfStatementTemplateSection(TemplateStatementHeader header)
-        : base(header)
-    {
-        if (header.ExpressionReferences.Count != 1)
-            throw new TemplateParseException(
-                $"{header.Keyword} requires exactly one boolean expression.",
-                header.KeywordLocation);
-        Condition = header.ExpressionReferences[0];
-    }
-
-    /// <inheritdoc />
-    public override string ClosingKeyword => "ENDIF";
+    internal IfStatementTemplateSection(RDocTemplate template, string content, int significantStart, string keyword)
+        : base(template, content, significantStart, keyword) { }
 
     /// <summary>
     /// Gets the condition expression.
     /// </summary>
-    public TemplateExpressionReference Condition { get; }
-
-    /// <summary>
-    /// Gets the linked false-branch target.
-    /// </summary>
-    public int FalseTarget { get; internal set; } = -1;
-
+    public TemplateExpressionReference Condition =>
+        ExpressionReferences.Count == 1
+            ? ExpressionReferences[0]
+            : throw new TemplateParseException($"{Keyword} requires exactly one boolean expression.", KeywordLocation);
 }
