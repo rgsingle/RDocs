@@ -6,7 +6,6 @@ using System.Security;
 using System.Text;
 using RDocs.Core;
 using RDocs.Core.Projects;
-using RDocs.Core.Rendering;
 
 namespace RDocs.CLI
 {
@@ -208,7 +207,10 @@ namespace RDocs.CLI
         {
             try
             {
-                rendered = RDocOutputRenderer.Render(inputPath, outputPath, overrides, templateDirectory);
+                var renderer = new RDocRenderer(new RDocDocument(Path.GetFullPath(inputPath)), overrides);
+                rendered = string.Equals(Path.GetExtension(outputPath), ".html", StringComparison.OrdinalIgnoreCase)
+                    ? renderer.RenderHTML(templateDirectory)
+                    : renderer.RenderMarkdown();
                 return true;
             }
             catch (Exception exception) when (

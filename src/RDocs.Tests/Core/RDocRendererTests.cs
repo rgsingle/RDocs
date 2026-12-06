@@ -120,6 +120,70 @@ public sealed class RDocRendererTests
         Assert.AreEqual("After", ((Dictionary<string, object?>)renderer.Overrides["nested"]!)["value"]);
     }
 
+    /// <summary>Checks evaluated text and the compatibility alias use the same overrides.</summary>
+    [TestMethod]
+    public void RenderMarkdown_EvaluatesDocumentAndMatchesRenderAlias()
+    {
+        var renderer = CreateRenderer("# {{ title }}{# hidden #}", new() { ["title"] = "Updated" });
+
+        Assert.AreEqual("# Updated", renderer.RenderMarkdown());
+        Assert.AreEqual(renderer.RenderMarkdown(), renderer.Render());
+        Assert.AreEqual("Original", renderer.Document.Data["title"]);
+    }
+
+    /// <summary>Checks HTML is rendered from evaluated Markdown including nested includes.</summary>
+    [TestMethod]
+    public void RenderHTML_EvaluatesOverridesAndNestedIncludesBeforeRendering()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            File.WriteAllText(Path.Combine(directory, "child.rdoc"), "---\n{% INCLUDE \"leaf.rdoc\" WITH entry %}");
+            File.WriteAllText(Path.Combine(directory, "leaf.rdoc"), "---\n**{{ entry }}**");
+            var renderer = CreateFileRenderer(directory,
+                "# {{ title }}\n\n{% INCLUDE \"child.rdoc\" WITH title AS entry %}",
+                new() { ["title"] = "Updated" });
+
+            string html = renderer.RenderHTML(Path.Combine(AppContext.BaseDirectory, "templates"));
+
+            StringAssert.Contains(html, "<title>Updated</title>");
+            StringAssert.Contains(html, "<h1>Updated</h1><p><strong>Updated</strong></p>");
+            StringAssert.Contains(html, "href=\"rdocs.css\"");
+        });
+    }
+
+    /// <summary>Checks custom page templates receive the supplied asset prefix.</summary>
+    [TestMethod]
+    public void RenderHTML_CustomTemplateAndAssetPrefix_AreUsed()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            File.WriteAllText(Path.Combine(directory, "custom.html"),
+                "<title>{{title}}</title><main>{{body}}</main><link href=\"{{assetBasePath}}rdocs.css\">");
+            var renderer = CreateRenderer("");
+
+            string html = renderer.RenderHTML(directory, "custom.html", "../assets/");
+
+            Assert.AreEqual("<title>Untitled</title><main></main><link href=\"../assets/rdocs.css\">", html);
+        });
+    }
+
+    /// <summary>Checks evaluation failures precede HTML configuration and template errors.</summary>
+    [TestMethod]
+    public void RenderHTML_EvaluatesBeforeValidatingTemplates()
+    {
+        var invalidDocument = CreateRenderer("{{ missing }}");
+        Assert.ThrowsExactly<RDocRenderException>(() => invalidDocument.RenderHTML(null));
+
+        var renderer = CreateRenderer("");
+        var missingDirectory = Assert.ThrowsExactly<ArgumentNullException>(() => renderer.RenderHTML(null));
+        Assert.AreEqual("templateDirectory", missingDirectory.ParamName);
+        WithTemporaryDirectory(directory =>
+        {
+            Assert.ThrowsExactly<FileNotFoundException>(() => renderer.RenderHTML(directory));
+            Assert.ThrowsExactly<ArgumentException>(() => renderer.RenderHTML(directory, "../page.html"));
+        });
+    }
+
     /// <summary>
     /// Verifies literal sections are emitted in order and comments are omitted.
     /// </summary>

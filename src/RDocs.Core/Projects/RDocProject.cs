@@ -5,7 +5,6 @@ using System.IO;
 using System.Security;
 using System.Text;
 using RDocs.Core.Parsing.Yaml;
-using RDocs.Core.Rendering;
 using RDocs.Core.Rendering.HTML;
 
 namespace RDocs.Core.Projects
@@ -172,7 +171,13 @@ namespace RDocs.Core.Projects
                     string assetBasePath = document.Template is not null && Assets is not null
                         ? GetAssetBasePath(Path.GetDirectoryName(document.OutputPath)!, Assets.DestinationDirectory)
                         : string.Empty;
-                    string rendered = RDocOutputRenderer.Render(document.InputPath, document.OutputPath, Data, TemplateDirectory, document.Template, assetBasePath);
+                    var overrides = new ReadOnlyDictionary<string, object?>(
+                        new Dictionary<string, object?>(Data, StringComparer.Ordinal));
+                    var renderer = new RDocRenderer(new RDocDocument(Path.GetFullPath(document.InputPath)), overrides);
+                    bool html = string.Equals(Path.GetExtension(document.OutputPath), ".html", StringComparison.OrdinalIgnoreCase);
+                    string rendered = html
+                        ? renderer.RenderHTML(TemplateDirectory, document.Template, assetBasePath)
+                        : renderer.RenderMarkdown();
                     Directory.CreateDirectory(Path.GetDirectoryName(stagedPath)!);
                     using (var stream = new FileStream(stagedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))

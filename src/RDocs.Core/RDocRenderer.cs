@@ -1,4 +1,6 @@
 using RDocs.Core.Parsing.Templates;
+using RDocs.Core.Parsing.Markdown;
+using RDocs.Core.Rendering.HTML;
 using RDocs.Dynamic;
 using System;
 using System.Collections;
@@ -54,8 +56,35 @@ public sealed class RDocRenderer
     /// <exception cref="RDocRenderException">
     /// An expression, control statement, or include cannot be evaluated.
     /// </exception>
-    public string Render() => Render(new HashSet<string>(
+    public string Render() => RenderMarkdown();
+
+    /// <summary>
+    /// Renders the document and its includes as evaluated Markdown or other raw text.
+    /// </summary>
+    /// <returns>The evaluated document text.</returns>
+    /// <exception cref="RDocRenderException">
+    /// An expression, control statement, or include cannot be evaluated.
+    /// </exception>
+    public string RenderMarkdown() => Render(new HashSet<string>(
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal));
+
+    /// <summary>
+    /// Renders the evaluated Markdown as a complete HTML page.
+    /// </summary>
+    /// <param name="templateDirectory">Directory containing the HTML templates.</param>
+    /// <param name="template">Optional page template filename; defaults to page.html.</param>
+    /// <param name="assetBasePath">Relative URL prefix for assets in the page template.</param>
+    /// <returns>The rendered HTML page.</returns>
+    public string RenderHTML(string? templateDirectory, string? template = null, string assetBasePath = "")
+    {
+        string markdown = RenderMarkdown();
+        ArgumentException.ThrowIfNullOrWhiteSpace(templateDirectory);
+        return new MarkdownRenderer(
+            new MarkdownParser().Parse(markdown),
+            templateDirectory,
+            pageTemplateFilename: template ?? "page.html",
+            assetBasePath: assetBasePath).Render();
+    }
 
     private string Render(HashSet<string> activeIncludes)
     {
