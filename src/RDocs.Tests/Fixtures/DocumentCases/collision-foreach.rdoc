@@ -1,0 +1,3 @@
+clash: 1
+---
+{% FOREACH clash IN items %}{% ENDFOR %}

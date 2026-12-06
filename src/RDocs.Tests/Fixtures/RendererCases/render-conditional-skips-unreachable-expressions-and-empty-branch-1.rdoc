@@ -1,0 +1,3 @@
+title: Original
+---
+{% IF true %}ok{% ELSEIF missing %}bad{% ENDIF %}|{% IF false %}{{ missing }}{% ENDIF %}

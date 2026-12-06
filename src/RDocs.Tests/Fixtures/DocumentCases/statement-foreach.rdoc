@@ -1,0 +1,2 @@
+---
+{% FOREACH item IN 1 + %}{% ENDFOR %}

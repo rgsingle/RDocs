@@ -92,7 +92,7 @@ public sealed class RDocRenderer
 
     private string RenderDocument(HashSet<string> activeIncludes)
     {
-        var data = new Dictionary<string, object?>(Document.Data, StringComparer.Ordinal);
+        var data = new Dictionary<string, object?>(Document.Header.EffectiveData, StringComparer.Ordinal);
         foreach (var entry in Overrides)
             data[entry.Key] = entry.Value;
 

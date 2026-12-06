@@ -1,0 +1,6 @@
+title: Original
+---
+{% FOREACH
+  key ,
+  entry IN pairs INDEX
+  pos %}{% ENDFOR %}

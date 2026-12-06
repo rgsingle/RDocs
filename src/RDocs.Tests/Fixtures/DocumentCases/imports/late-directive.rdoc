@@ -1,0 +1,5 @@
+%OTHER: value
+%IMPORT:
+  - missing.rdoc
+---
+Body

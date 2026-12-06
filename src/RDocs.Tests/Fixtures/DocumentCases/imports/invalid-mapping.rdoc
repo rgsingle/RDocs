@@ -1,0 +1,4 @@
+%IMPORT:
+  source: shared.rdoc
+---
+Body

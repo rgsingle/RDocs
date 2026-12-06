@@ -1,0 +1,6 @@
+shared: second
+map:
+  b: second
+onlySecond: yes
+---
+{% CALL "removed" %}

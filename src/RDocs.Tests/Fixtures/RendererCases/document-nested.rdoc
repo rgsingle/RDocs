@@ -1,0 +1,5 @@
+title: Original
+items:
+  - First
+---
+{{ title.ToUpper() }}: {{ items[0] }}

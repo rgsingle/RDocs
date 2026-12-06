@@ -1,0 +1,4 @@
+HeaderCases/*.rdoc -text
+DocumentCases/** -text
+RendererCases/*.rdoc -text
+RenderIncludes/** -text

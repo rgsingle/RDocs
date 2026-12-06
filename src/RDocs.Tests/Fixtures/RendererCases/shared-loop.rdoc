@@ -1,0 +1,2 @@
+---
+{% FOR item IN 2 %}{{ item }}{% ENDFOR %}
