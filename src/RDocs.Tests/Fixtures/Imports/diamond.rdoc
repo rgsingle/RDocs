@@ -4,4 +4,4 @@
   - left.rdoc
 local: yes
 ---
-{{ value }}
+{{ entry }}

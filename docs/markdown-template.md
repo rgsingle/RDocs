@@ -97,20 +97,20 @@ With `stepCount` set to 3, produces the following Markdown:
 
 The `FOREACH` statement repeats the body for every element in a C# `IEnumerable` value. It allows an optional `INDEX` variable assignment after the variable list to access the zero-based iteration index. A single variable receives the complete element; for dictionary iteration, that is a `KeyValuePair`. Multiple comma-separated variable names destructure `KeyValuePair` or `System.ValueTuple` elements in member order. A mismatch between variable count and tuple/member count produces a source-located error.
 
-Loop bounds and sources are evaluated once on entry. Loop bindings shadow existing variables within the body and are restored on exit, including when loops are nested. Enumerators are disposed when the loop completes or rendering fails.
+Loop bounds and sources are evaluated once on entry. Loop bindings cannot use C# reserved or contextual keywords, registered expression type names, or names already visible from data, overrides, or enclosing loops. Names are case-sensitive; bindings leave scope when their loop ends. Enumerators are disposed when the loop completes or rendering fails.
 
 Example:
 ```
 {% FOREACH chapter IN chapters INDEX chapterNumber %}- {{ chapterNumber + 1 }}. {{ chapter["title"] }}
 {% ENDFOR %}
 
-{% FOREACH key, value IN chapters %}{{ key }}: {{ value }}
+{% FOREACH key, entry IN chapters %}{{ key }}: {{ entry }}
 {% ENDFOR %}
 ```
 
 # Reusable Template Components
 
-The `INCLUDE` statement renders another `.rdoc` file, using a non-empty C#-style quoted path relative to the containing document. String escapes, including variable-width `\x` hexadecimal escapes, are decoded in the target just as they are in expression strings. It optionally accepts comma-separated `WITH source [AS target]` mappings. Each source expression is evaluated in the caller's current scope, including loop bindings, and passed as an override to the included document under the target name. Without `AS`, the source must be an identifier and is used as the target name. Included documents otherwise use their own data and imports; caller variables are not implicitly inherited. Mapped values override included data, including with null. Circular INCLUDE references are rejected, while repeated non-circular includes are allowed. Unlike YAML `%IMPORT`, `INCLUDE` renders the target template into the current output; `%IMPORT` only merges YAML data and does not render the imported template.
+The `INCLUDE` statement renders another `.rdoc` file, using a non-empty C#-style quoted path relative to the containing document. The target must exist when the containing template is parsed, even in a skipped branch. String escapes, including variable-width `\x` hexadecimal escapes, are decoded in the target just as they are in expression strings. It optionally accepts comma-separated `WITH source [AS target]` mappings. Each source expression is evaluated in the caller's current scope, including loop bindings, and passed as an override to the included document under the target name. Targets cannot be C# reserved or contextual keywords or registered expression type names. Without `AS`, the source must be an identifier and is used as the target name. Included documents otherwise use their own data and imports; caller variables are not implicitly inherited. Mapped values override included data, including with null, even when the target is visible in the caller. Circular INCLUDE references are rejected, while repeated non-circular includes are allowed. Unlike YAML `%IMPORT`, `INCLUDE` renders the target template into the current output; `%IMPORT` only merges YAML data and does not render the imported template.
 
 ```
 {% INCLUDE "header.rdoc" WITH title AS documentTitle %}

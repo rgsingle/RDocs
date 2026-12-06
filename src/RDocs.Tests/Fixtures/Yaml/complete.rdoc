@@ -6,13 +6,13 @@ disabled: false
 nil: null
 tilde: ~
 missing:
-decimal: 19.99
+price: 19.99
 scientific: 6.022e23
 hex: 0x1A
 octal: 0o12
 binary: 0b1010
 created: 2025-01-02 03:04:05
-when: 2025-01-02T03:04:05+05:30
+occurred: 2025-01-02T03:04:05+05:30
 person:
   age: 42
   tags:

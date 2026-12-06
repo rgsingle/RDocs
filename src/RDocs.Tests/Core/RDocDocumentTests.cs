@@ -6,6 +6,63 @@ namespace RDocs.Tests.Core;
 public sealed class RDocDocumentTests
 {
     /// <summary>
+    /// Verifies YAML variables cannot be reused in any loop binding position.
+    /// </summary>
+    [TestMethod]
+    [DataRow("{% FOR clash IN 1 %}{% ENDFOR %}")]
+    [DataRow("{% FOREACH clash IN items %}{% ENDFOR %}")]
+    [DataRow("{% FOREACH first, clash IN items %}{% ENDFOR %}")]
+    [DataRow("{% FOREACH first IN items INDEX clash %}{% ENDFOR %}")]
+    public void Render_LoopBindingCollidingWithData_ThrowsLocatedError(string template)
+    {
+        var path = AbsolutePath("collision.rdoc");
+        var raw = "clash: 1\n---\n" + template;
+        var document = new RDocDocument(path, raw);
+        var renderer = new RDocRenderer(document,
+            new System.Collections.ObjectModel.ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
+        var exception = Assert.ThrowsExactly<TemplateParseException>(() => renderer.Render());
+        StringAssert.Contains(exception.Message, "clash");
+        Assert.AreEqual(path, exception.Location?.SourceName);
+        Assert.AreEqual(raw.LastIndexOf("clash", StringComparison.Ordinal), exception.Location?.Offset);
+        Assert.AreEqual(3, exception.Location?.Line);
+    }
+
+    /// <summary>
+    /// Verifies INCLUDE targets may reuse visible data names.
+    /// </summary>
+    [TestMethod]
+    [DataRow("{% INCLUDE \"part\" WITH source AS clash %}")]
+    [DataRow("{% INCLUDE \"part\" WITH clash %}")]
+    public void Constructor_IncludeBindingMatchingData_IsAccepted(string template)
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            File.WriteAllText(Path.Combine(directory, "part"), "---\n");
+            var document = new RDocDocument(Path.Combine(directory, "collision.rdoc"), "clash: 1\n---\n" + template);
+            Assert.IsTrue(document.Template.Sections.Count > 0);
+        });
+    }
+
+    /// <summary>
+    /// Verifies reserved INCLUDE aliases report the alias location in a document.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_IncludeReservedAlias_ThrowsLocatedError()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            var path = Path.Combine(directory, "reserved-include.rdoc");
+            File.WriteAllText(Path.Combine(directory, "part"), "---\n");
+            const string raw = "data: 1\n---\n{% INCLUDE \"part\" WITH data AS Math %}";
+            var error = Assert.ThrowsExactly<TemplateParseException>(() => new RDocDocument(path, raw));
+            Assert.AreEqual(path, error.Location?.SourceName);
+            Assert.AreEqual(raw.IndexOf("Math", StringComparison.Ordinal), error.Location?.Offset);
+            Assert.AreEqual(3, error.Location?.Line);
+            StringAssert.Contains(error.Message, "Math");
+        });
+    }
+
+    /// <summary>
     /// Performs the constructor exposes file path operation.
     /// </summary>
     [TestMethod]
@@ -35,7 +92,7 @@ public sealed class RDocDocumentTests
     {
         var document = CreateDocument();
 
-        Assert.AreEqual("# {{ title }}", document.Template);
+        Assert.AreEqual("# {{ title }}", document.Template.Text);
     }
 
     /// <summary>
@@ -90,7 +147,7 @@ public sealed class RDocDocumentTests
         var document = new RDocDocument(path);
 
         Assert.AreEqual(path, document.FilePath);
-        Assert.AreEqual(path, document.TemplateSections[0].Location.SourceName);
+        Assert.AreEqual(path, document.Template.Sections[0].Location.SourceName);
         Assert.AreEqual("It's RDocs", document.Data["name"]);
     }
 
@@ -108,7 +165,7 @@ public sealed class RDocDocumentTests
         Assert.AreEqual(path, document.FilePath);
         Assert.AreEqual(raw, document.RawText);
         Assert.AreEqual("title: Example\r\n", document.Yaml);
-        Assert.AreEqual("# {{ title }}\r\n", document.Template);
+        Assert.AreEqual("# {{ title }}\r\n", document.Template.Text);
     }
 
     /// <summary>
@@ -122,8 +179,8 @@ public sealed class RDocDocumentTests
             "\uFEFFtitle: Example\r\n---\r\n{{ title }}");
 
         Assert.AreEqual("Example", document.Data["title"]);
-        Assert.AreEqual("{{ title }}", document.Template);
-        var expression = (RDocs.Core.Parsing.Templates.ExpressionTemplateSection)document.TemplateSections[0];
+        Assert.AreEqual("{{ title }}", document.Template.Text);
+        var expression = (RDocs.Core.Parsing.Templates.ExpressionTemplateSection)document.Template.Sections[0];
         Assert.AreEqual(3, expression.Location.Line);
         Assert.AreEqual(4, expression.Location.Column);
         Assert.AreEqual(25, expression.Location.Offset);
@@ -140,8 +197,8 @@ public sealed class RDocDocumentTests
     {
         var document = new RDocDocument(AbsolutePath("empty.rdoc"), raw);
 
-        Assert.IsEmpty(document.Template);
-        Assert.IsEmpty(document.TemplateSections);
+        Assert.IsEmpty(document.Template.Text);
+        Assert.IsEmpty(document.Template.Sections);
     }
 
     [TestMethod]
@@ -150,13 +207,13 @@ public sealed class RDocDocumentTests
         WithTemporaryDirectory(directory =>
         {
             Directory.CreateDirectory(Path.Combine(directory, "nested"));
-            File.WriteAllText(Path.Combine(directory, "base.rdoc"), "base: yes\nshared: base\n---\n{% INVALID %}");
+            File.WriteAllText(Path.Combine(directory, "base.rdoc"), "baseData: yes\nshared: base\n---\n{% INVALID %}");
             File.WriteAllText(Path.Combine(directory, "nested", "first.rdoc"), "%IMPORT:\n  - ../base.rdoc\nfirst: yes\nshared: first\nmap:\n  a: first\n---\n{{ unterminated");
             File.WriteAllText(Path.Combine(directory, "second.rdoc"), "shared: second\nmap:\n  b: second\nonlySecond: yes\n---\n{% CALL \"removed\" %}");
             var path = Path.Combine(directory, "parent.rdoc");
             var document = new RDocDocument(path, "%IMPORT:\n  - nested/first.rdoc\n%IMPORT:\n  - second.rdoc\nshared: parent\nlocal: yes\n---\n{{ shared }}");
 
-            Assert.AreEqual("yes", document.Data["base"]);
+            Assert.AreEqual("yes", document.Data["baseData"]);
             Assert.AreEqual("yes", document.Data["first"]);
             Assert.AreEqual("yes", document.Data["onlySecond"]);
             Assert.AreEqual("parent", document.Data["shared"]);
@@ -175,14 +232,14 @@ public sealed class RDocDocumentTests
     {
         WithTemporaryDirectory(directory =>
         {
-            File.WriteAllText(Path.Combine(directory, "one.rdoc"), "value: one\n---\n");
-            File.WriteAllText(Path.Combine(directory, "two.rdoc"), "value: two\n---\n");
+            File.WriteAllText(Path.Combine(directory, "one.rdoc"), "entry: one\n---\n");
+            File.WriteAllText(Path.Combine(directory, "two.rdoc"), "entry: two\n---\n");
             var path = Path.Combine(directory, "root.rdoc");
             var document = new RDocDocument(path, "%IMPORT:\n  - one.rdoc\n  - two.rdoc\n---\n");
             var repeated = new RDocDocument(path, "%IMPORT:\n  - one.rdoc\n  - two.rdoc\n  - one.rdoc\n---\n");
 
-            Assert.AreEqual("two", document.Data["value"]);
-            Assert.AreEqual("one", repeated.Data["value"]);
+            Assert.AreEqual("two", document.Data["entry"]);
+            Assert.AreEqual("one", repeated.Data["entry"]);
         });
     }
 
@@ -264,7 +321,7 @@ public sealed class RDocDocumentTests
         WithTemporaryDirectory(directory =>
         {
             var child = Path.Combine(directory, "child.rdoc");
-            File.WriteAllText(child, "value: 1\n%IMPORT:\n  - missing.rdoc\n---\n");
+            File.WriteAllText(child, "entry: 1\n%IMPORT:\n  - missing.rdoc\n---\n");
             var exception = Assert.ThrowsExactly<DocumentParseException>(() => new RDocDocument(Path.Combine(directory, "root.rdoc"), "%IMPORT:\n  - child.rdoc\n---\n"));
             Assert.AreEqual(child, exception.Location?.SourceName);
             Assert.AreEqual(2, exception.Location?.Line);
@@ -385,9 +442,9 @@ public sealed class RDocDocumentTests
             }
             else
             {
-                File.WriteAllText(Path.Combine(directory, "ROOT.rdoc"), "value: distinct\n---\n");
+                File.WriteAllText(Path.Combine(directory, "ROOT.rdoc"), "entry: distinct\n---\n");
                 var document = new RDocDocument(root, "%IMPORT:\n  - ROOT.rdoc\n---\n");
-                Assert.AreEqual("distinct", document.Data["value"]);
+                Assert.AreEqual("distinct", document.Data["entry"]);
             }
         });
     }
@@ -402,7 +459,7 @@ public sealed class RDocDocumentTests
         {
             var document = new RDocDocument(Path.Combine(directory, "diamond.rdoc"));
 
-            Assert.AreEqual("left", document.Data["value"]);
+            Assert.AreEqual("left", document.Data["entry"]);
             Assert.AreEqual("distinct", document.Data["Name"]);
             Assert.AreEqual("yes", document.Data["local"]);
             Assert.AreEqual("left", new RDocRenderer(document, new System.Collections.ObjectModel.ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>())).Render().Trim());

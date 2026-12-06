@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using RDocs.Dynamic;
 namespace RDocs.Core.Parsing.Yaml;
 
 /// <summary>
@@ -186,6 +187,9 @@ public sealed class SimpleYamlDeserializer
         var keyLocation = GetLocation(lineIndex, keyColumn);
         if (ParseScalar(keyText, keyLocation) is not string key || string.IsNullOrWhiteSpace(key))
             throw new DocumentParseException("A YAML mapping key must be a non-empty string.", keyLocation);
+
+        if (mappingIndent == 0 && ExpressionParser.IsReservedVariableName(key))
+            throw new DocumentParseException($"Reserved YAML data name '{key}'.", keyLocation);
 
         var rawValue = content[(colon + 1)..].TrimStart();
         var valueColumn = keyColumn + colon + 2;

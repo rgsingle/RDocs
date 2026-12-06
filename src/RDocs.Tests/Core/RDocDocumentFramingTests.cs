@@ -19,7 +19,7 @@ public sealed class RDocDocumentFramingTests
         var document = new RDocDocument(Fixture("Framing", "without-yaml.rdoc"));
 
         Assert.IsEmpty(document.Data);
-        Assert.AreEqual($"# No YAML{Environment.NewLine}body{Environment.NewLine}", document.Template);
+        Assert.AreEqual($"# No YAML{Environment.NewLine}body{Environment.NewLine}", document.Template.Text);
     }
 
     /// <summary>
@@ -31,7 +31,7 @@ public sealed class RDocDocumentFramingTests
         var document = new RDocDocument(Fixture("Framing", "later-separator.rdoc"));
 
         Assert.AreEqual("Example", document.Data["title"]);
-        Assert.AreEqual($"Before{Environment.NewLine}---{Environment.NewLine}After{Environment.NewLine}", document.Template);
+        Assert.AreEqual($"Before{Environment.NewLine}---{Environment.NewLine}After{Environment.NewLine}", document.Template.Text);
     }
 
     /// <summary>

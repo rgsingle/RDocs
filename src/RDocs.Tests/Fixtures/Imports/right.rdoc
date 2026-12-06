@@ -1,4 +1,4 @@
 %IMPORT:
   - shared.rdoc
-value: right
+entry: right
 ---

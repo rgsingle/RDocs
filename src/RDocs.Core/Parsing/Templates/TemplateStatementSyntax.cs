@@ -10,6 +10,36 @@ namespace RDocs.Core.Parsing.Templates;
 internal static class TemplateStatementSyntax
 {
     /// <summary>
+    /// Extracts loop binding text and offsets relative to the end of the keyword.
+    /// </summary>
+    internal static (List<(string Name, int Offset)> Bindings, (string Name, int Offset)? Index)?
+        ParseLoopBindings(string content, string keyword)
+    {
+        var body = content.Trim()[keyword.Length..];
+        var inIndex = FindKeyword(body, "IN");
+        if (inIndex < 0)
+            return null;
+
+        var bindings = new List<(string Name, int Offset)>();
+        foreach (var (text, offset) in SplitTopLevel(body[..inIndex]))
+            bindings.Add((text.Trim(), offset + RDocTemplate.CountLeadingWhitespace(text)));
+
+        (string Name, int Offset)? indexBinding = null;
+        if (keyword == "FOREACH")
+        {
+            var remainder = body[(inIndex + 2)..];
+            var indexIndex = FindKeyword(remainder, "INDEX");
+            if (indexIndex >= 0)
+            {
+                var indexText = remainder[(indexIndex + 5)..];
+                indexBinding = (indexText.Trim(), inIndex + 2 + indexIndex + 5 +
+                    RDocTemplate.CountLeadingWhitespace(indexText));
+            }
+        }
+        return (bindings, indexBinding);
+    }
+
+    /// <summary>
     /// Finds a top-level standalone keyword.
     /// </summary>
     public static int FindKeyword(string text, string keyword)

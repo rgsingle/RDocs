@@ -80,8 +80,10 @@ public sealed class RDocRenderer
             data[entry.Key] = entry.Value;
 
         var output = new StringBuilder();
-        var sections = Document.TemplateSections;
+        var sections = Document.Template.Sections;
+        ValidateLoopBindings(sections, data.Keys);
         var loops = new Stack<LoopState>();
+        var selectedConditionals = new Stack<int>();
         try
         {
             var index = 0;
@@ -100,36 +102,73 @@ public sealed class RDocRenderer
                     case CommentTemplateSection:
                         index++;
                         break;
-                    case IfStatementTemplateSection conditional:
-                        var condition = EvaluateExpression(conditional.Condition.Expression, conditional.Condition.Location, data);
-                        if (condition is not bool result)
-                            throw new RDocRenderException("IF and ELSEIF conditions must be boolean.", conditional.Condition.Location);
-                        index = result ? index + 1 : conditional.FalseTarget;
-                        break;
-                    case JumpTemplateSection jump:
-                        index = jump.Target;
-                        break;
-                    case ForStatementTemplateSection forLoop:
-                        var bound = GetBound(EvaluateExpression(forLoop.Bound.Expression, forLoop.Bound.Location, data), forLoop.Bound.Location);
-                        loops.Push(new LoopState(forLoop, Range(bound).GetEnumerator(), data));
-                        index = loops.Peek().MoveNext(data) ? index + 1 : FinishLoop(loops, data);
-                        break;
-                    case ForeachStatementTemplateSection foreachLoop:
-                        var source = EvaluateExpression(foreachLoop.Source.Expression, foreachLoop.Source.Location, data);
-                        if (source is not IEnumerable enumerable)
-                            throw new RDocRenderException("FOREACH source must be enumerable.", foreachLoop.Source.Location);
-                        loops.Push(new LoopState(foreachLoop, enumerable.GetEnumerator(), data));
-                        index = loops.Peek().MoveNext(data) ? index + 1 : FinishLoop(loops, data);
-                        break;
-                    case LoopEndStatementTemplateSection end:
-                        var loop = loops.Peek();
-                        if (loop.Opener != end.Opener)
-                            throw new InvalidOperationException("Loop section links are inconsistent.");
-                        index = loop.MoveNext(data) ? loop.Opener.Index + 1 : FinishLoop(loops, data);
-                        break;
-                    case IncludeStatementTemplateSection include:
-                        output.Append(RenderInclude(include, data, activeIncludes));
-                        index++;
+                    case StatementTemplateSection statement:
+                        switch (statement.Keyword)
+                        {
+                            case "IF":
+                            case "ELSEIF":
+                                if (statement.Keyword == "ELSEIF" &&
+                                    selectedConditionals.Count > 0 &&
+                                    selectedConditionals.Peek() == FindConditionalBoundary(sections, index, false))
+                                {
+                                    index = selectedConditionals.Pop() + 1;
+                                    break;
+                                }
+                                var conditional = (IfStatementTemplateSection)statement;
+                                var condition = EvaluateExpression(conditional.Condition.Expression, conditional.Condition.Location, data);
+                                if (condition is not bool result)
+                                    throw new RDocRenderException("IF and ELSEIF conditions must be boolean.", conditional.Condition.Location);
+                                if (result)
+                                {
+                                    selectedConditionals.Push(FindConditionalBoundary(sections, index, false));
+                                    index++;
+                                }
+                                else
+                                {
+                                    var boundary = FindConditionalBoundary(sections, index, true);
+                                    var keyword = ((StatementTemplateSection)sections[boundary]).Keyword;
+                                    if (keyword == "ELSE")
+                                        selectedConditionals.Push(FindConditionalBoundary(sections, boundary, false));
+                                    index = keyword == "ELSEIF" ? boundary : boundary + 1;
+                                }
+                                break;
+                            case "ELSE":
+                                var conditionalEnd = FindConditionalBoundary(sections, index, false);
+                                if (selectedConditionals.Count > 0 && selectedConditionals.Peek() == conditionalEnd)
+                                    selectedConditionals.Pop();
+                                index = conditionalEnd + 1;
+                                break;
+                            case "ENDIF":
+                                if (selectedConditionals.Count > 0 && selectedConditionals.Peek() == index)
+                                    selectedConditionals.Pop();
+                                index++;
+                                break;
+                            case "FOR":
+                                var forLoop = (ForStatementTemplateSection)statement;
+                                var bound = GetBound(EvaluateExpression(forLoop.Bound.Expression, forLoop.Bound.Location, data), forLoop.Bound.Location);
+                                loops.Push(new LoopState(forLoop, Range(bound).GetEnumerator(), data, index, FindLoopEnd(sections, index)));
+                                index = loops.Peek().MoveNext(data) ? index + 1 : FinishLoop(loops, data);
+                                break;
+                            case "FOREACH":
+                                var foreachLoop = (ForeachStatementTemplateSection)statement;
+                                var source = EvaluateExpression(foreachLoop.Source.Expression, foreachLoop.Source.Location, data);
+                                if (source is not IEnumerable enumerable)
+                                    throw new RDocRenderException("FOREACH source must be enumerable.", foreachLoop.Source.Location);
+                                loops.Push(new LoopState(foreachLoop, enumerable.GetEnumerator(), data, index, FindLoopEnd(sections, index)));
+                                index = loops.Peek().MoveNext(data) ? index + 1 : FinishLoop(loops, data);
+                                break;
+                            case "ENDFOR":
+                                var loop = loops.Peek();
+                                if (loop.EndIndex != index)
+                                    throw new InvalidOperationException("Loop boundaries are inconsistent.");
+                                index = loop.MoveNext(data) ? loop.StartIndex + 1 : FinishLoop(loops, data);
+                                break;
+                            case "INCLUDE":
+                                var include = (IncludeStatementTemplateSection)statement;
+                                output.Append(RenderInclude(include, include.IncludePath, data, activeIncludes));
+                                index++;
+                                break;
+                        }
                         break;
                     default:
                         throw new NotImplementedException("Template rendering is not implemented for this section.");
@@ -145,24 +184,89 @@ public sealed class RDocRenderer
         }
     }
 
+    /// <summary>
+    /// Checks loop bindings against merged data and lexically enclosing loops.
+    /// </summary>
+    private void ValidateLoopBindings(IReadOnlyList<TemplateSection> sections, IEnumerable<string> names)
+    {
+        var visibleBindings = new HashSet<string>(names, StringComparer.Ordinal);
+        var scopes = new Stack<List<string>>();
+        foreach (var section in sections)
+        {
+            if (section is not StatementTemplateSection statement)
+                continue;
+            if (statement.Keyword is "FOR" or "FOREACH")
+            {
+                var bindings = new List<string>();
+                foreach (var (binding, location) in statement.GetLoopBindings(Document.Template))
+                {
+                    if (visibleBindings.Contains(binding))
+                        throw new TemplateParseException(
+                            $"{statement.Keyword} binding name '{binding}' collides with a visible variable.", location);
+                    bindings.Add(binding);
+                }
+                foreach (var binding in bindings)
+                    visibleBindings.Add(binding);
+                scopes.Push(bindings);
+            }
+            else if (statement.Keyword == "ENDFOR")
+                foreach (var binding in scopes.Pop())
+                    visibleBindings.Remove(binding);
+        }
+    }
+
+    /// <summary>
+    /// Scans forward to the next branch or matching conditional end.
+    /// </summary>
+    private static int FindConditionalBoundary(IReadOnlyList<TemplateSection> sections, int start, bool includeBranches)
+    {
+        var depth = 0;
+        for (var index = start + 1; index < sections.Count; index++)
+        {
+            if (sections[index] is not StatementTemplateSection statement)
+                continue;
+            if (statement.Keyword == "IF")
+                depth++;
+            else if (statement.Keyword == "ENDIF")
+            {
+                if (depth == 0)
+                    return index;
+                depth--;
+            }
+            else if (depth == 0 && includeBranches && statement.Keyword is ("ELSEIF" or "ELSE"))
+                return index;
+        }
+        throw new InvalidOperationException("Validated conditional boundary was not found.");
+    }
+
+    /// <summary>
+    /// Scans forward to the matching loop terminator.
+    /// </summary>
+    private static int FindLoopEnd(IReadOnlyList<TemplateSection> sections, int start)
+    {
+        var depth = 0;
+        for (var index = start + 1; index < sections.Count; index++)
+        {
+            if (sections[index] is not StatementTemplateSection statement)
+                continue;
+            if (statement.Keyword is "FOR" or "FOREACH")
+                depth++;
+            else if (statement.Keyword == "ENDFOR")
+            {
+                if (depth == 0)
+                    return index;
+                depth--;
+            }
+        }
+        throw new InvalidOperationException("Validated loop boundary was not found.");
+    }
+
     private string RenderInclude(
         IncludeStatementTemplateSection include,
+        string path,
         IReadOnlyDictionary<string, object?> data,
         HashSet<string> activeIncludes)
     {
-        if (string.IsNullOrWhiteSpace(include.Target) || Path.IsPathRooted(include.Target))
-            throw new RDocRenderException("INCLUDE requires a non-empty relative path.", include.KeywordLocation);
-
-        string path;
-        try
-        {
-            path = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Document.FilePath)!, include.Target));
-        }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            throw new RDocRenderException($"Invalid INCLUDE path '{include.Target}'.", include.KeywordLocation, exception);
-        }
-
         if (activeIncludes.Contains(path))
             throw new RDocRenderException($"Circular INCLUDE reference to '{path}'.", include.KeywordLocation);
 
@@ -275,7 +379,7 @@ public sealed class RDocRenderer
         var loop = loops.Pop();
         loop.Restore(data);
         loop.Dispose();
-        return loop.Opener.EndTarget;
+        return loop.EndIndex + 1;
     }
 
     private sealed class LoopState : IDisposable
@@ -284,11 +388,27 @@ public sealed class RDocRenderer
         private readonly Dictionary<string, (bool Exists, object? Value)> _previous = new(StringComparer.Ordinal);
         private ulong _index;
 
-        public BlockStatementTemplateSection Opener { get; }
+        /// <summary>
+        /// Gets the active loop declaration.
+        /// </summary>
+        public StatementTemplateSection Opener { get; }
+        /// <summary>
+        /// Gets the opening statement index.
+        /// </summary>
+        public int StartIndex { get; }
+        /// <summary>
+        /// Gets the closing statement index.
+        /// </summary>
+        public int EndIndex { get; }
 
-        public LoopState(BlockStatementTemplateSection opener, IEnumerator enumerator, Dictionary<string, object?> data)
+        /// <summary>
+        /// Initializes the loop execution state.
+        /// </summary>
+        public LoopState(StatementTemplateSection opener, IEnumerator enumerator, Dictionary<string, object?> data, int startIndex, int endIndex)
         {
             Opener = opener;
+            StartIndex = startIndex;
+            EndIndex = endIndex;
             _enumerator = enumerator;
             if (opener is ForStatementTemplateSection forLoop)
                 Save(forLoop.Binding, data);
