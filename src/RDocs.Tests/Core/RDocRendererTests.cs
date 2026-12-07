@@ -130,6 +130,16 @@ public sealed class RDocRendererTests
         Assert.AreEqual("Original", renderer.Document.Header.Data["title"]);
     }
 
+    /// <summary>Checks the public Markdown entry point has no include-tracking parameters.</summary>
+    [TestMethod]
+    public void RenderMarkdown_HasParameterlessPublicEntryPoint()
+    {
+        var method = typeof(RDocRenderer).GetMethod(nameof(RDocRenderer.RenderMarkdown));
+
+        Assert.IsNotNull(method);
+        Assert.AreEqual(0, method.GetParameters().Length);
+    }
+
     /// <summary>Checks HTML is rendered from evaluated Markdown including nested includes.</summary>
     [TestMethod]
     public void RenderHTML_EvaluatesOverridesAndNestedIncludesBeforeRendering()

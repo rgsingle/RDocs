@@ -70,14 +70,15 @@ public sealed class RDocRenderer
     /// <summary>
     /// Renders the document and its includes as evaluated Markdown or other raw text.
     /// </summary>
-    /// <param name="activeIncludes">A set of active include file paths to prevent circular includes.</param>
     /// <returns>The evaluated document text.</returns>
     /// <exception cref="RDocRenderException">
     /// An expression, control statement, or include cannot be evaluated.
     /// </exception>
-    public string RenderMarkdown(HashSet<string>? activeIncludes = null)
+    public string RenderMarkdown() =>
+        RenderMarkdown(new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal));
+
+    private string RenderMarkdown(HashSet<string> activeIncludes)
     {
-        activeIncludes ??= new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         var path = Path.GetFullPath(Document.FilePath);
         activeIncludes.Add(path);
         try
