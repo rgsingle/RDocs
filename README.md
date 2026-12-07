@@ -6,9 +6,16 @@
 
 ## Quick Start
 
-Create `example.rdoc`:
+Install the .NET 10 SDK, then open PowerShell at the repository root and build
+the application:
 
-```RDoc
+```console
+dotnet build src\RDocs
+```
+
+Create `example.rdoc` in the repository root:
+
+```rdoc
 title: "Project Notes"
 ---
 # {{ title }}
@@ -19,14 +26,24 @@ Write your notes here.
 Render it to a Markdown file:
 
 ```console
-RDocs.exe render example.rdoc --output example.md
+dotnet run --project src\RDocs -- render example.rdoc --output example.md
 ```
 
-The CLI writes Markdown output as raw UTF-8 (without a byte-order mark). For
-HTML output, it parses the rendered Markdown and uses the HTML templates. See
+The resulting `example.md` contains:
+
+```markdown
+# Project Notes
+
+Write your notes here.
+```
+
+The CLI writes Markdown output as raw UTF-8 (without a byte-order mark). A
+single `render` does not overwrite an existing output; choose another path or
+remove the old output before rerunning. For HTML output, it parses the rendered
+Markdown and uses the HTML templates. See
 the [complete example](docs/examples/quick-start.rdoc), including its companion
 files, for YAML imports, control flow, and `INCLUDE`. Run that example from the
-repository root with `RDocs.exe render docs/examples/quick-start.rdoc --output quick-start.md`.
+repository root with `dotnet run --project src\RDocs -- render docs\examples\quick-start.rdoc --output quick-start.md`.
 The checked-in [mixed-output project](docs/examples/project.yaml) combines
 Markdown, HTML, and copied assets in one build. From the repository root, run:
 
@@ -34,14 +51,21 @@ Markdown, HTML, and copied assets in one build. From the repository root, run:
 dotnet run --project src\RDocs -- build docs\examples\project.yaml
 ```
 
-The project writes to `docs/examples/output/`. See the [CLI guide](docs/cli.md)
-and [project configuration guide](docs/project-configuration.md) for output
-selection, project paths, overwrite behavior, and safety limitations.
+The project writes `index.md`, `index.html`, `about/index.html`, and
+`assets/notice.txt` under `docs/examples/output/`. The default HTML shell links
+`rdocs.css`, but this example does not copy it; see the
+[styling example](docs/examples/styling/README.md) to add the stylesheet.
+
+## Documentation
+
+- [RDoc format](docs/rdoc-format.md), [YAML data](docs/yaml-data.md), and
+  [template syntax](docs/markdown-template.md)
+- [CLI guide](docs/cli.md) and [project configuration](docs/project-configuration.md)
+- [Step-by-step tutorial](docs/tutorials/rdoc-to-html/README.md) and
+  [styling example](docs/examples/styling/README.md)
+- [Architecture and supported Markdown subset](docs/architecture.md)
 
 ## Project Structure
-
-For a step-by-step walkthrough with real output screenshots, follow
-[one RDoc, then a project, then HTML](docs/tutorials/rdoc-to-html/README.md).
 
 ```
 assets: Project images

@@ -17,6 +17,8 @@
   <ItemGroup>
     <Content Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\docs\examples\**\*" Link="examples\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\README.md" Link="documentation\README.md" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\docs\rdoc-format.md" Link="documentation\rdoc-format.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

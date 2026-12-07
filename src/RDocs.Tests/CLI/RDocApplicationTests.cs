@@ -343,6 +343,55 @@ public sealed class RDocApplicationTests
     }
 
     /// <summary>
+    /// Renders the examples in the documentation and compares their displayed output.
+    /// </summary>
+    [TestMethod]
+    [DataRow("README.md")]
+    [DataRow("rdoc-format.md")]
+    public void Run_DocumentedInlineExample_MatchesDisplayedOutput(string filename)
+    {
+        string documentation = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "documentation", filename))
+            .Replace("\r\n", "\n");
+        string inputText = ReadCodeBlock(documentation, "rdoc");
+        string expected = ReadCodeBlock(documentation, "markdown");
+        string directory = Path.Combine(Path.GetTempPath(), $"RDocs-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        string input = Path.Combine(directory, "example.rdoc");
+        string output = Path.Combine(directory, "example.md");
+        try
+        {
+            File.WriteAllText(input, inputText);
+            var console = new MemoryConsole();
+
+            Assert.AreEqual((int)ExitCode.Success,
+                CreateApplication(console).Run(["render", input, "--output", output]), console.Error.ToString());
+            Assert.AreEqual(expected, File.ReadAllText(output).Replace("\r\n", "\n"));
+        }
+        finally
+        {
+            if (File.Exists(input))
+                File.Delete(input);
+            if (File.Exists(output))
+                File.Delete(output);
+            Directory.Delete(directory);
+        }
+    }
+
+    /// <summary>
+    /// Reads the first fenced code block with the requested language from documentation.
+    /// </summary>
+    private static string ReadCodeBlock(string documentation, string language)
+    {
+        string marker = $"```{language}\n";
+        int start = documentation.IndexOf(marker, StringComparison.Ordinal);
+        Assert.IsGreaterThanOrEqualTo(0, start, $"Missing {language} example.");
+        start += marker.Length;
+        int end = documentation.IndexOf("```\n", start, StringComparison.Ordinal);
+        Assert.IsGreaterThanOrEqualTo(start, end, $"Unclosed {language} example.");
+        return documentation[start..end];
+    }
+
+    /// <summary>
     /// Verifies the documented quick-start example renders through the CLI.
     /// </summary>
     [TestMethod]
@@ -373,7 +422,7 @@ public sealed class RDocApplicationTests
                     "",
                     "*Generated with RDocs: Project Notes*",
                     ""),
-                File.ReadAllText(output));
+                File.ReadAllText(output).Replace("\r\n", "\n"));
             var bytes = File.ReadAllBytes(output);
             Assert.IsFalse(
                 bytes.Length >= 3 &&

@@ -1,6 +1,10 @@
 # Markdown Template Section
 
-The Markdown-formatted template section of an `.rdoc` file supports multiple non-standard template syntax. Along with basic and extended Markdown syntax described [here](https://www.markdownguide.org/cheat-sheet/), the templates support the following:
+The Markdown-formatted template section of an `.rdoc` file supports the following
+RDoc template syntax. Template evaluation produces text; for HTML output, a
+separate Markdown parser handles only the [documented subset](architecture.md#markdown-parsing),
+not all Markdown Guide or CommonMark syntax. Non-HTML outputs retain the
+evaluated text without Markdown conversion.
 
 The library renderer emits literal text and expression results, omits comments, and executes conditionals, loops, and INCLUDE statements. The CLI render command loads an `.rdoc` file and never replaces an existing destination. For a `.html` output, the rendered result is parsed as Markdown and rendered with HTML templates; other extensions receive the raw rendered result.
 
