@@ -32,7 +32,7 @@ namespace RDocs.Core.Rendering.HTML
         };
 
         /// <summary>Configures the directory containing trusted component templates.</summary>
-        /// <param name="templateDirectory">Directory containing the component files.</param>
+        /// <param name="templateDirectory">Directory containing trusted component overrides.</param>
         public MarkdownNodeRenderer(string templateDirectory)
             : this(new HtmlTemplateSource(templateDirectory ?? throw new ArgumentNullException(nameof(templateDirectory))))
         {
@@ -187,8 +187,7 @@ namespace RDocs.Core.Rendering.HTML
         /// <summary>Loads and substitutes a required component template.</summary>
         private static string Component(HtmlTemplateSource templates, string filename, params (string Name, string Value)[] values)
         {
-            string path = templates.Describe(filename);
-            string template = templates.Read(filename, $"component '{filename}'");
+            string template = templates.Read(filename, $"component '{filename}'", out string path);
             ValidateTemplate(template, _placeholders[filename], path);
             return Substitute(template, values);
         }
@@ -196,7 +195,8 @@ namespace RDocs.Core.Rendering.HTML
         /// <summary>Reads a required template and preserves its path in I/O errors.</summary>
         internal static string ReadTemplate(string path, string role)
         {
-            try { return File.ReadAllText(path); }
+            try { return File.ReadAllText(path, new UTF8Encoding(false, true)); }
+            catch (DecoderFallbackException ex) { throw new FormatException($"Markdown HTML {role} template '{path}' is not valid UTF-8.", ex); }
             catch (FileNotFoundException ex) { throw new FileNotFoundException($"Markdown HTML {role} template '{path}' was not found.", path, ex); }
             catch (DirectoryNotFoundException ex) { throw new DirectoryNotFoundException($"Markdown HTML {role} template directory for '{path}' was not found.", ex); }
             catch (IOException ex) { throw new IOException($"Could not read Markdown HTML {role} template '{path}'.", ex); }

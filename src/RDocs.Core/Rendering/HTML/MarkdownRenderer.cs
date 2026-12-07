@@ -20,7 +20,7 @@ namespace RDocs.Core.Rendering.HTML
 
         /// <summary>Captures the document and its directory-based template configuration.</summary>
         /// <param name="document">The parsed Markdown document.</param>
-        /// <param name="templateDirectory">Directory containing trusted HTML templates.</param>
+        /// <param name="templateDirectory">Directory containing trusted template overrides.</param>
         /// <param name="title">Explicit page title, or null to derive it from the first heading.</param>
         /// <param name="pageTemplateFilename">Page template filename within the directory.</param>
         /// <param name="assetBasePath">Relative URL prefix for assets referenced by the page template.</param>
@@ -79,10 +79,10 @@ namespace RDocs.Core.Rendering.HTML
         /// <returns>The complete HTML document.</returns>
         public string Render()
         {
-            string pageTemplate = _templates.Read(_pageTemplateFilename, "page");
-            ValidatePageTemplate(pageTemplate, _templates.Describe(_pageTemplateFilename));
+            string pageTemplate = _templates.Read(_pageTemplateFilename, "page", out string source);
+            ValidatePageTemplate(pageTemplate, source);
             string style = pageTemplate.Contains("{{style}}", StringComparison.Ordinal)
-                ? EscapeStyleEndTags(_templates.Read("style.css", "stylesheet"))
+                ? EscapeStyleEndTags(_templates.Read("style.css", "stylesheet", out _))
                 : string.Empty;
             var body = new StringBuilder();
             foreach (MarkdownNode node in _document.Blocks) body.Append(_nodeRenderer.Render(node));

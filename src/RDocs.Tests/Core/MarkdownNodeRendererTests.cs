@@ -18,9 +18,9 @@ namespace RDocs.Tests.Core
         private static string RenderDocument(MarkdownNodeRenderer renderer, MarkdownDocument document) =>
             string.Concat(document.Blocks.Select(renderer.Render));
 
-        /// <summary>Checks missing templates fail only when their nodes are rendered.</summary>
+        /// <summary>Uses the embedded component until a live override is added or removed.</summary>
         [TestMethod]
-        public void Render_MissingComponents_FailsOnlyWhenNeeded()
+        public void Render_MissingComponents_UseBuiltInsAndReflectOverrides()
         {
             string directory = Path.Combine(Path.GetTempPath(), "rdocs-render-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
@@ -30,10 +30,12 @@ namespace RDocs.Tests.Core
                 var document = new MarkdownParser().Parse("**hello**");
                 File.WriteAllText(Path.Combine(directory, "text.html"), "{{text}}");
                 File.WriteAllText(Path.Combine(directory, "paragraph.html"), "<p>{{children}}</p>");
-                var error = Assert.ThrowsExactly<FileNotFoundException>(() => renderer.Render(document.Blocks[0]));
-                StringAssert.Contains(error.Message, "bold");
-                StringAssert.Contains(error.Message, Path.Combine(directory, "bold.html"));
+                Assert.AreEqual("<p><strong>hello</strong></p>", renderer.Render(document.Blocks[0]));
                 File.WriteAllText(Path.Combine(directory, "bold.html"), "<strong>{{children}}</strong>");
+                Assert.AreEqual("<p><strong>hello</strong></p>", renderer.Render(document.Blocks[0]));
+                File.WriteAllText(Path.Combine(directory, "bold.html"), "<b>{{children}}</b>");
+                Assert.AreEqual("<p><b>hello</b></p>", renderer.Render(document.Blocks[0]));
+                File.Delete(Path.Combine(directory, "bold.html"));
                 Assert.AreEqual("<p><strong>hello</strong></p>", renderer.Render(document.Blocks[0]));
             }
             finally { Directory.Delete(directory, true); }

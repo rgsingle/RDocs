@@ -48,6 +48,7 @@ public sealed class DiagnosticPresenterTests
             "Usage: RDocs render <input> [output] [options]");
         StringAssert.Contains(help, "-o, --output <value>");
         StringAssert.Contains(help, "--templates <value>");
+        StringAssert.Contains(help, "missing files use the built-in kit");
         StringAssert.Contains(help, "--line-endings <value>");
         StringAssert.Contains(help, "-h, --help");
     }

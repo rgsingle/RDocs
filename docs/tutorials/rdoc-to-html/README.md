@@ -136,7 +136,7 @@ Unlike `render`, `build` **replaces declared outputs**. It keeps unrelated outpu
 
 ## 4. Add HTML rendering to the project
 
-**Working directory: `RDocsTutorial`.** Create a `templates` folder inside `RDocsTutorial`. Copy all `.html` files and `style.css` from the template folder chosen during setup into `RDocsTutorial\templates`, including every component file, not just `page.html`. There are no component subfolders. Replace `project.yaml` with this complete version:
+**Working directory: `RDocsTutorial`.** Create a `templates` folder inside `RDocsTutorial`. For this walkthrough, copy all `.html` files and `style.css` from the template folder chosen during setup into `RDocsTutorial\templates`. There are no component subfolders. A complete copy is optional: you can instead supply only the files you want to override. Replace `project.yaml` with this complete version:
 
 ```yaml
 sourceDirectory: content
@@ -151,9 +151,9 @@ documents:
 
 The second declaration uses the **same input**. Only its output extension changes. `.html` or `.HTML` selects Markdown-to-HTML rendering after RDoc evaluation; all other extensions receive the evaluated text unchanged. Renaming the output to `.txt`, for example, would still produce the Markdown text from step 2, not HTML.
 
-`templateDirectory` selects custom templates and is relative to the project file. This tutorial specifies it to use the local copy; if omitted, the embedded kit is used. Without a document `template` setting, the HTML page shell defaults to `page.html`. To explicitly select it, you could add `template: page.html` to the HTML declaration only. Custom page selections must be single filenames ending in lowercase `.html`, not paths.
+`templateDirectory` selects a per-file override directory and is relative to the project file. This tutorial specifies it to use the local copy; if omitted, the embedded kit is used. The supplied directory must exist and be valid and accessible, even if it is empty. Without a document `template` setting, the HTML page shell defaults to `page.html`. To explicitly select it, you could add `template: page.html` to the HTML declaration only. Custom page selections must be single filenames ending in lowercase `.html`, not paths; a named page absent from both the directory and embedded kit fails.
 
-Fragment templates have fixed names, such as `heading.html`, `paragraph.html`, `text.html`, `bold.html`, `unordered-list.html`, and `list-item.html` for this document. RDocs reads the selected page shell, required fragments, and the stylesheet referenced by its `{{style}}` placeholder at render time. Missing required files or invalid HTML templates fail then; unused templates are not prevalidated and a supplied custom directory never falls back to embedded files. Keep the provided files intact.
+Fragment templates have fixed names, such as `heading.html`, `paragraph.html`, `text.html`, `bold.html`, `unordered-list.html`, and `list-item.html` for this document. RDocs reads the selected page shell, required fragments, and the stylesheet referenced by its `{{style}}` placeholder at render time. Each supplied file wins independently; if absent, the matching embedded file is used. A needed unreadable override or malformed HTML template fails instead of falling back; unused templates are not prevalidated. Keep the copied files intact to reproduce this walkthrough.
 
 Build again:
 
@@ -217,7 +217,7 @@ Keep source, output, and template roots separate; they must not overlap. Documen
 
 ## Run the checked-in examples
 
-The companion [RDoc](content/workshop.rdoc), [Markdown project](project-markdown.yaml), and [mixed-output project](project.yaml) match this walkthrough. The checked-in mixed project uses `templateDirectory: ../../../src/RDocs.Core/Rendering/HTML/Templates` instead of a local copy, so the repository does **not** duplicate the template kit. That root path is relative to `docs/tutorials/rdoc-to-html/project.yaml`. When moving the example outside the checkout, use step 4's `templates` copy and its complete project file instead.
+The companion [RDoc](content/workshop.rdoc), [Markdown project](project-markdown.yaml), and [mixed-output project](project.yaml) match this walkthrough. The checked-in mixed project uses `templateDirectory: ../../../src/RDocs.Core/Rendering/HTML/Templates` instead of a local copy, so the repository does **not** duplicate the template kit. That root path is relative to `docs/tutorials/rdoc-to-html/project.yaml`. When moving the example outside the checkout, use step 4's `templates` copy and its complete project file, or omit `templateDirectory` to use the embedded kit.
 
 **Working directory: repository root.** Build both example stages:
 

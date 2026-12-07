@@ -1,4 +1,6 @@
 using RDocs.CLI;
+using System.Security.AccessControl;
+using System.Security.Principal;
 
 namespace RDocs.Tests.CLI;
 
@@ -362,10 +364,10 @@ public sealed class RDocApplicationTests
     }
 
     /// <summary>
-    /// Reports a missing HTML template as a processing failure without publishing output.
+    /// Reports a missing template directory as a processing failure without publishing output.
     /// </summary>
     [TestMethod]
-    public void Run_HtmlRender_MissingTemplateIsProcessingFailure()
+    public void Run_HtmlRender_MissingTemplateDirectoryIsProcessingFailure()
     {
         var directory = CreateTemporaryDirectory();
         try
@@ -375,9 +377,10 @@ public sealed class RDocApplicationTests
             File.Copy(Path.Combine(directory, "content", "two.rdoc"), input);
             var console = new MemoryConsole();
 
+            string templates = Path.Combine(directory, "missing");
             Assert.AreEqual((int)ExitCode.ProcessingFailure,
-                CreateApplication(console).Run(["render", input, output, "--templates", directory]));
-            StringAssert.Contains(console.Error.ToString(), "page.html");
+                CreateApplication(console).Run(["render", input, output, "--templates", templates]));
+            StringAssert.Contains(console.Error.ToString(), templates);
             Assert.IsFalse(File.Exists(output));
         }
         finally
@@ -386,9 +389,9 @@ public sealed class RDocApplicationTests
         }
     }
 
-    /// <summary>Reports a missing stylesheet selected by a custom page without publishing output.</summary>
+    /// <summary>Reports an unreadable stylesheet override without publishing output.</summary>
     [TestMethod]
-    public void Run_HtmlRender_MissingSelectedStylesheetIsProcessingFailure()
+    public void Run_HtmlRender_InvalidStylesheetOverrideIsProcessingFailure()
     {
         var directory = CreateTemporaryDirectory();
         try
@@ -396,6 +399,7 @@ public sealed class RDocApplicationTests
             string input = Path.Combine(directory, "content", "two.rdoc");
             string output = Path.Combine(directory, "result.html");
             File.WriteAllText(Path.Combine(directory, "page.html"), "<title>{{title}}</title><style>{{style}}</style>{{body}}");
+            Directory.CreateDirectory(Path.Combine(directory, "style.css"));
             var console = new MemoryConsole();
             Assert.AreEqual((int)ExitCode.ProcessingFailure,
                 CreateApplication(console).Run(["render", input, output, "--templates", directory]));
@@ -403,6 +407,91 @@ public sealed class RDocApplicationTests
             Assert.IsFalse(File.Exists(output));
         }
         finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    /// <summary>Renders a single file with a sparse component override and embedded page and CSS.</summary>
+    [TestMethod]
+    public void Run_HtmlRender_SparseOverrides_UseBuiltInsPerFile()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string templates = Path.Combine(directory, "sparse");
+            Directory.CreateDirectory(templates);
+            File.WriteAllText(Path.Combine(templates, "heading.html"), "<header>{{children}}</header>");
+            string output = Path.Combine(directory, "result.html");
+            var console = new MemoryConsole();
+            Assert.AreEqual(0, CreateApplication(console).Run(
+                ["render", Path.Combine(directory, "content", "two.rdoc"), output, "--templates", templates]),
+                console.Error.ToString());
+            string html = File.ReadAllText(output);
+            StringAssert.Contains(html, "<title>Second</title>");
+            StringAssert.Contains(html, "<header>Second</header>");
+            StringAssert.Contains(html, "<style>:root {");
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    /// <summary>Rejects an existing override file that is locked against reads.</summary>
+    [TestMethod]
+    public void Run_HtmlRender_LockedOverride_DoesNotFallBack()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string templates = Path.Combine(directory, "sparse");
+            Directory.CreateDirectory(templates);
+            string page = Path.Combine(templates, "page.html");
+            File.WriteAllText(page, "<title>{{title}}</title>{{body}}");
+            string output = Path.Combine(directory, "result.html");
+            using (var locked = new FileStream(page, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                var console = new MemoryConsole();
+                Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(
+                    ["render", Path.Combine(directory, "content", "two.rdoc"), output, "--templates", templates]));
+                StringAssert.Contains(console.Error.ToString(), page);
+                Assert.IsFalse(File.Exists(output));
+            }
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    /// <summary>Rejects an inaccessible directory even when its selected page exists.</summary>
+    [TestMethod]
+    public void Run_HtmlRender_InaccessibleOverrideDirectory_Fails()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var directory = CreateTemporaryDirectory();
+        string templates = Path.Combine(directory, "sparse");
+        Directory.CreateDirectory(templates);
+        File.WriteAllText(Path.Combine(templates, "page.html"), "<title>{{title}}</title>{{body}}");
+        var info = new DirectoryInfo(templates);
+        var restricted = info.GetAccessControl();
+        var rule = new FileSystemAccessRule(
+            WindowsIdentity.GetCurrent().User!, FileSystemRights.ListDirectory, AccessControlType.Deny);
+        bool applied = false;
+        try
+        {
+            restricted.AddAccessRule(rule);
+            info.SetAccessControl(restricted);
+            applied = true;
+            var console = new MemoryConsole();
+            string output = Path.Combine(directory, "result.html");
+            Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(
+                ["render", Path.Combine(directory, "content", "two.rdoc"), output, "--templates", templates]));
+            StringAssert.Contains(console.Error.ToString(), templates);
+            Assert.IsFalse(File.Exists(output));
+        }
+        finally
+        {
+            if (applied)
+            {
+                restricted.RemoveAccessRuleSpecific(rule);
+                info.SetAccessControl(restricted);
+            }
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     /// <summary>

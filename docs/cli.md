@@ -21,13 +21,13 @@ The original two-path command form remains supported:
 RDocs.exe example.rdoc out.md
 ```
 
-The input is evaluated as an RDoc before output is written. An output path with a case-insensitive `.html` extension is rendered as HTML: the RDoc result is parsed as Markdown and rendered with built-in HTML templates by default. To use custom templates, select a flat HTML template directory with `--templates`; this option applies only to `.html` output:
+The input is evaluated as an RDoc before output is written. An output path with a case-insensitive `.html` extension is rendered as HTML: the RDoc result is parsed as Markdown and rendered with built-in HTML templates by default. To override templates, select a flat HTML template directory with `--templates`; this option applies only to `.html` output:
 
 ```console
 RDocs.exe render example.rdoc --output out.html --templates path\to\templates
 ```
 
-The default `page.html` uses `{{style}}` to inline `style.css` from the selected template source in a `<style>` element. A custom page shell may omit `{{style}}`, in which case it does not require the stylesheet. An explicitly supplied template directory is authoritative: missing required files or invalid HTML templates are errors, not a fallback to built-ins. CSS syntax is not validated. Custom page templates can also use the optional `{{assetBasePath}}` placeholder for explicitly managed assets; a project with declared assets calculates a relative URL prefix to their destination.
+For each page, component, and `style.css`, a supplied file overrides the matching embedded file; an absent file falls back to the embedded kit. The supplied directory itself must exist and be valid and accessible. A needed override that is unreadable or a malformed HTML template fails rather than falling back; a named page absent from both sources fails. Unused files are not validated. The default `page.html` uses `{{style}}` to inline the resolved `style.css` in a `<style>` element. A custom page shell may omit `{{style}}`, in which case it does not require the stylesheet. CSS syntax is not validated. Custom page templates can also use the optional `{{assetBasePath}}` placeholder for explicitly managed assets; a project with declared assets calculates a relative URL prefix to their destination.
 
 Other output extensions receive the rendered RDoc text as raw UTF-8 without a byte-order mark; Markdown, HTML, and expression values are not escaped or converted in this mode except for an explicitly requested line-ending conversion described below. A single `render` never overwrites an existing output file. Rendering completes before output is written, and the output is published only after it has been fully written.
 
@@ -52,9 +52,9 @@ assets:
   destination: assets
 ```
 
-See [`docs/examples/project.yaml`](examples/project.yaml) for a runnable mixed-output project. Project directory paths are relative to the project file; document `input` paths are relative to `sourceDirectory`, while document `output` paths and asset destinations are relative to `outputDirectory`. Document inputs must be `.rdoc` files. The output extension selects the behavior: `.html` (case-insensitive) invokes Markdown-to-HTML rendering, while other extensions receive the rendered RDoc text unchanged. An optional document `template` selects a page shell and is valid only for `.html` outputs; it must be a lowercase `.html` filename in the selected built-in or custom kit.
+See [`docs/examples/project.yaml`](examples/project.yaml) for a runnable mixed-output project. Project directory paths are relative to the project file; document `input` paths are relative to `sourceDirectory`, while document `output` paths and asset destinations are relative to `outputDirectory`. Document inputs must be `.rdoc` files. The output extension selects the behavior: `.html` (case-insensitive) invokes Markdown-to-HTML rendering, while other extensions receive the rendered RDoc text unchanged. An optional document `template` selects a page shell and is valid only for `.html` outputs; it must be a lowercase `.html` filename available in the override directory or embedded kit.
 
-`templateDirectory` is optional; when omitted, HTML output uses the embedded kit. If supplied, its files are used exclusively. `data`, when present, is a YAML mapping applied to each listed document after its imported and local YAML data. Keys are case-sensitive, and matching values are replaced shallowly, including by null. Project data is scoped to each top-level document: included documents receive their own data and only values explicitly passed with `INCLUDE ... WITH`. Omit `data` to apply no overrides. The project uses the same YAML subset as [document data](yaml-data.md).
+`templateDirectory` is optional; when omitted, HTML output uses the embedded kit. If supplied, it provides per-file overrides as described above; the directory must be valid and accessible even if it contains no overrides. `data`, when present, is a YAML mapping applied to each listed document after its imported and local YAML data. Keys are case-sensitive, and matching values are replaced shallowly, including by null. Project data is scoped to each top-level document: included documents receive their own data and only values explicitly passed with `INCLUDE ... WITH`. Omit `data` to apply no overrides. The project uses the same YAML subset as [document data](yaml-data.md).
 
 For example, this project uses the built-in kit without an asset declaration:
 

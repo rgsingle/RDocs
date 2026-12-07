@@ -12,7 +12,7 @@ dotnet run --project src\RDocs -- build docs\examples\styling\project.yaml
 
 Open `docs\examples\styling\output\styling-sample.html` and `docs\examples\styling\output\guide\styling-sample.html` in a browser.
 
-Each generated page includes `style.css` inline through the default shell's `{{style}}` placeholder. This example selects the canonical template directory explicitly; a custom template directory using `{{style}}` must contain its own `style.css`. A custom shell can omit the placeholder and supply its own styling, including a link to an explicitly managed asset using `{{assetBasePath}}`. Application build and publish outputs include the kit in their `templates` directory.
+Each generated page includes `style.css` inline through the default shell's `{{style}}` placeholder. This example selects the complete canonical template directory explicitly. Alternatively, supply an existing directory containing only a custom `style.css`: the page and components fall back to the embedded kit. If `style.css` is absent, the embedded stylesheet is used; an unreadable override fails, and CSS syntax is not validated. A custom shell can omit the placeholder and supply its own styling, including a link to an explicitly managed asset using `{{assetBasePath}}`. Application build and publish outputs include the kit in their `templates` directory.
 
 The stylesheet uses a system font stack, a restrained light palette, a comfortable text measure, and responsive spacing. There are no external fonts, CDNs, scripts, or other dependencies. The preview covers headings, links, inline formatting, a task list with a nested item, a table with left, center, and right alignment, a fenced code block, and a blockquote.
 

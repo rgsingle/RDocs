@@ -212,7 +212,7 @@ public sealed class RDocRendererTests
         var renderer = CreateRenderer("literal-empty.rdoc");
         WithTemporaryDirectory(directory =>
         {
-            Assert.ThrowsExactly<FileNotFoundException>(() => renderer.RenderHTML(directory));
+            Assert.ThrowsExactly<FileNotFoundException>(() => renderer.RenderHTML(directory, "missing.html"));
             Assert.ThrowsExactly<ArgumentException>(() => renderer.RenderHTML(directory, "../page.html"));
         });
     }

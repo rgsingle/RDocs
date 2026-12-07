@@ -497,12 +497,56 @@ namespace RDocs.Tests.CLI
             Assert.IsFalse(Directory.Exists(Output));
         }
 
-        /// <summary>Leaves project outputs untouched if a custom page's stylesheet is missing.</summary>
+        /// <summary>Combines sparse overrides and embedded files for root and nested project pages.</summary>
         [TestMethod]
-        public void Build_MissingSelectedStylesheet_PreservesExistingOutput()
+        public void Build_SparseOverrides_UseBuiltInsPerFile()
+        {
+            string templates = Path.Combine(_root, "sparse");
+            Directory.CreateDirectory(templates);
+            File.WriteAllText(Path.Combine(templates, "heading.html"), "<header>{{children}}</header>");
+            File.WriteAllText(Path.Combine(templates, "style.css"), "body { color: red; }");
+            File.WriteAllText(Path.Combine(templates, "custom.html"), "<title>{{title}}</title><style>{{style}}</style><main>{{body}}</main>");
+            File.WriteAllText(Path.Combine(_root, "content", "two.rdoc"), "---\n# A & B");
+            File.WriteAllText(ProjectPath,
+                "sourceDirectory: content\ntemplateDirectory: sparse\noutputDirectory: output\ndocuments:\n" +
+                "  - input: two.rdoc\n    output: index.html\n" +
+                "  - input: two.rdoc\n    output: nested/index.html\n    template: custom.html\n");
+            Build();
+            foreach (string output in new[] { "index.html", "nested/index.html" })
+            {
+                string html = File.ReadAllText(Path.Combine(Output, output));
+                StringAssert.Contains(html, "<title>A &amp; B</title>");
+                StringAssert.Contains(html, "<header>A &amp; B</header>");
+                StringAssert.Contains(html, "<style>body { color: red; }</style>");
+            }
+        }
+
+        /// <summary>Rejects missing, non-directory, and unknown named-page override selections.</summary>
+        [TestMethod]
+        [DataRow("missing")]
+        [DataRow("file")]
+        [DataRow("unknown")]
+        public void Build_InvalidOverrideSelection_PublishesNothing(string choice)
+        {
+            string path = Path.Combine(_root, "sparse");
+            if (choice == "file") File.WriteAllText(path, "not a directory");
+            if (choice == "unknown") Directory.CreateDirectory(path);
+            File.WriteAllText(ProjectPath,
+                "sourceDirectory: content\ntemplateDirectory: sparse\noutputDirectory: output\ndocuments:\n" +
+                "  - input: two.rdoc\n    output: index.html\n" +
+                (choice == "unknown" ? "    template: missing.html\n" : ""));
+            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build());
+            StringAssert.Contains(failure.InnerException!.Message, choice == "unknown" ? "missing.html" : path);
+            Assert.IsFalse(Directory.Exists(Output));
+        }
+
+        /// <summary>Leaves project outputs untouched if a stylesheet override is unreadable.</summary>
+        [TestMethod]
+        public void Build_InvalidStylesheetOverride_PreservesExistingOutput()
         {
             File.WriteAllText(Path.Combine(_root, "templates", "page.html"),
                 "<title>{{title}}</title><style>{{style}}</style>{{body}}");
+            Directory.CreateDirectory(Path.Combine(_root, "templates", "style.css"));
             File.WriteAllText(ProjectPath,
                 "sourceDirectory: content\ntemplateDirectory: templates\noutputDirectory: output\ndocuments:\n  - input: two.rdoc\n    output: index.html\n");
             Directory.CreateDirectory(Output);

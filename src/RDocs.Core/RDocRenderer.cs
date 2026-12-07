@@ -52,7 +52,7 @@ public sealed class RDocRenderer
     /// <summary>
     /// Renders the evaluated Markdown as a complete HTML page.
     /// </summary>
-    /// <param name="templateDirectory">Directory containing HTML templates, or null for the built-in kit.</param>
+    /// <param name="templateDirectory">Directory containing template overrides, or null for the built-in kit.</param>
     /// <param name="template">Optional page template filename; defaults to page.html.</param>
     /// <param name="assetBasePath">Relative URL prefix for assets in the page template.</param>
     /// <returns>The rendered HTML page.</returns>

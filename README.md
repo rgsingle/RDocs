@@ -42,6 +42,8 @@ To render the same input as HTML, use the built-in templates without specifying 
 dotnet run --project src\RDocs -- render example.rdoc --output example.html
 ```
 
+For customization, `--templates` accepts an existing template directory containing only the page, component, or `style.css` files you want to override; missing files come from the embedded kit. See the [CLI guide](docs/cli.md#render) for errors and details.
+
 The resulting `example.html`, opened in a browser:
 
 ![Generated HTML page showing the Project Notes heading and Write your notes here paragraph](assets/quick-start-html.png)

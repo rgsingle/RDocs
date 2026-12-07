@@ -56,7 +56,7 @@ namespace RDocs.CLI
                         "Write generated output to this path instead of the positional output argument.",
                         true,
                         "-o"),
-                    new("--templates", "HTML template directory (defaults to built-in templates).", true),
+                    new("--templates", "HTML template override directory; missing files use the built-in kit.", true),
                     _lineEndingsOption
                 ]);
 
