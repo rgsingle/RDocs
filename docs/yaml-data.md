@@ -50,10 +50,7 @@ description: >
   a single line with spaces.
 ```
 
-Literal block scalars (`|`) preserve line breaks. Folded scalars (`>`) replace line
-breaks between adjacent non-empty lines with spaces and preserve blank-line counts.
-The default chomping mode keeps one trailing line break, `-` strips trailing line
-breaks, and `+` keeps them all.
+Literal block scalars (`|`) preserve line breaks. Folded scalars (`>`) replace line breaks between adjacent non-empty lines with spaces and preserve blank-line counts. The default chomping mode keeps one trailing line break, `-` strips trailing line breaks, and `+` keeps them all.
 
 Numeric values and booleans can be represented as follows:
 
@@ -85,9 +82,7 @@ nothingEmpty:  # empty value = null
 
 ## Data Imports
 
-Use one or more `%IMPORT` directives before all root YAML data entries to load data
-from `.rdoc` files. Each directive must contain a non-empty sequence of non-empty
-relative paths. Paths are resolved relative to the declaring document.
+Use one or more `%IMPORT` directives before all root YAML data entries to load data from `.rdoc` files. Each directive must contain a non-empty sequence of non-empty relative paths. Paths are resolved relative to the declaring document.
 
 ```YAML
 %IMPORT:
@@ -96,17 +91,6 @@ relative paths. Paths are resolved relative to the declaring document.
 title: Local title
 ```
 
-Imports are processed in declaration and list order, including nested imports. Later
-imports replace earlier values with the same case-sensitive key; local data replaces
-all imported values, and renderer overrides take final precedence. Merging is shallow:
-whole values, including mappings and nulls, are replaced. Only imported YAML data is
-loaded; imported templates are neither parsed nor rendered. Other root directives are
-retained as data and must also follow all imports. Missing files, invalid data, absolute
-paths, late imports, and circular imports produce source-located errors. Each document's
-import graph is checked before normal loading; repeated imports and shared dependencies
-are allowed when they do not form a cycle. The validation traversal is iterative, but
-normal data loading remains recursive and very deep import chains can exhaust the stack.
+Imports are processed in declaration and list order, including nested imports. Later imports replace earlier values with the same case-sensitive key; local data replaces all imported values, and renderer overrides take final precedence. Merging is shallow: whole values, including mappings and nulls, are replaced. Only imported YAML data is loaded; imported templates are neither parsed nor rendered. `%IMPORT` is the only supported root directive; other root directives are rejected. Missing files, invalid data, absolute paths, late imports, and circular imports produce source-located errors. Each document's import graph is checked before normal loading; repeated imports and shared dependencies are allowed when they do not form a cycle. The validation traversal is iterative, but normal data loading remains recursive and very deep import chains can exhaust the stack.
 
-`%IMPORT` only merges YAML data; it does not render the imported document's
-template. To render another document as part of the output, use the template
-`INCLUDE` statement instead (see [reusable template components](markdown-template.md#reusable-template-components)).
+`%IMPORT` only merges YAML data; it does not render the imported document's template. To render another document as part of the output, use the template `INCLUDE` statement instead (see [reusable template components](markdown-template.md#reusable-template-components)).
