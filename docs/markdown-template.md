@@ -1,10 +1,6 @@
 # Markdown Template Section
 
-The Markdown-formatted template section of an `.rdoc` file supports the following
-RDoc template syntax. Template evaluation produces text; for HTML output, a
-separate Markdown parser handles only the [documented subset](architecture.md#markdown-parsing),
-not all Markdown Guide or CommonMark syntax. Non-HTML outputs retain the
-evaluated text without Markdown conversion.
+The Markdown-formatted template section of an `.rdoc` file supports the following RDoc template syntax. Template evaluation produces text; for HTML output, a separate Markdown parser handles only the [documented subset](architecture.md#markdown-parsing), not all Markdown Guide or CommonMark syntax. Non-HTML outputs retain the evaluated text without Markdown conversion.
 
 The library renderer emits literal text and expression results, omits comments, and executes conditionals, loops, and INCLUDE statements. The CLI render command loads an `.rdoc` file and never replaces an existing destination. For a `.html` output, the rendered result is parsed as Markdown and rendered with HTML templates; other extensions receive the raw rendered result.
 
@@ -24,20 +20,15 @@ Parenthetical expressions are evaluated before non-grouped expressions. Place ex
 
 The simplest form of expressions are literals. Literals are representations for values such as strings and numbers. The following literals exist:
 
-`"Hello World"`
-Everything between two double quotes is a string. Strings support C#-style common and Unicode escape sequences, including variable-width hexadecimal escapes such as `"\x41Z"` (`AZ`) and eight-digit escapes such as `"\U0001F600"`. An explicit decimal suffix (`m` or `M`) must fit in the `decimal` range; an out-of-range value is invalid rather than being treated as a `double`. Strings are useful whenever you need text in the template (e.g. as arguments to function calls and filters, or just to extend or include a template).
+`"Hello World"` Everything between two double quotes is a string. Strings support C#-style common and Unicode escape sequences, including variable-width hexadecimal escapes such as `"\x41Z"` (`AZ`) and eight-digit escapes such as `"\U0001F600"`. An explicit decimal suffix (`m` or `M`) must fit in the `decimal` range; an out-of-range value is invalid rather than being treated as a `double`. Strings are useful whenever you need text in the template (e.g. as arguments to function calls and filters, or just to extend or include a template).
 
-`'A'`
-Everything between two single quotes is a C#-style `char` literal, supports C#-style escapes, and must contain exactly one UTF-16 code unit. Supplementary Unicode characters require a string rather than a `char`.
+`'A'` Everything between two single quotes is a C#-style `char` literal, supports C#-style escapes, and must contain exactly one UTF-16 code unit. Supplementary Unicode characters require a string rather than a `char`.
 
-`42`
-Integers are whole numbers without a decimal part. Decimal, hexadecimal, binary, and C# integer suffix forms are supported according to the expression parser's numeric rules. Unsigned long suffixes can be written as `UL` or `LU` in either case, for example `42UL` or `0x2Alu`.
+`42` Integers are whole numbers without a decimal part. Decimal, hexadecimal, binary, and C# integer suffix forms are supported according to the expression parser's numeric rules. Unsigned long suffixes can be written as `UL` or `LU` in either case, for example `42UL` or `0x2Alu`.
 
-`42.23` / `42.1e2`
-Floating point numbers can be written using a `.` as a decimal mark. They can also be written in scientific notation with an upper or lower case `e`. C#-style floating-point and decimal suffix forms are supported.
+`42.23` / `42.1e2` Floating point numbers can be written using a `.` as a decimal mark. They can also be written in scientific notation with an upper or lower case `e`. C#-style floating-point and decimal suffix forms are supported.
 
-`true` / `false`
-Boolean values
+`true` / `false` Boolean values
 
 ### Arithmetic
 
@@ -54,11 +45,9 @@ Logical operators, such as `and` (aliased `&&`), `or` (aliased `||`), and `not` 
 
 ### Other Operators
 
-`()`
-Allows calling certain C# primitive type's member functions. Example: `textString.ToUpper()` calls the `String.ToUpper()` member function.
+`()` Allows calling certain C# primitive type's member functions. Example: `textString.ToUpper()` calls the `String.ToUpper()` member function.
 
-`.`/`[]`
-Allows access only to members declared by RDocs' explicit safe-type/member allowlist. Array elements are accessed using `[index]`, and dictionaries are accessed using `["memberName"]`. When a built-in collection lookup returns `object`, subsequent supported operations use the looked-up value's runtime type while remaining subject to the same member allowlist. Nondeterministic and side-effecting operations, including time construction, random values, filesystem access, and process access, are not exposed. Unsupported member or method access produces an expression parsing error.
+`.`/`[]` Allows access only to members declared by RDocs' explicit safe-type/member allowlist. Array elements are accessed using `[index]`, and dictionaries are accessed using `["memberName"]`. When a built-in collection lookup returns `object`, subsequent supported operations use the looked-up value's runtime type while remaining subject to the same member allowlist. Nondeterministic and side-effecting operations, including time construction, random values, filesystem access, and process access, are not exposed. Unsupported member or method access produces an expression parsing error.
 
 ## Statements
 

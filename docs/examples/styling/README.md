@@ -1,8 +1,6 @@
 # Default HTML styling example
 
-The supplied default HTML page links `rdocs.css`, a dependency-free stylesheet
-delivered alongside the canonical HTML templates. This example uses the default
-shell and a representative RDoc document at two output depths.
+The supplied default HTML page links `rdocs.css`, a dependency-free stylesheet delivered alongside the canonical HTML templates. This example uses the default shell and a representative RDoc document at two output depths.
 
 ## Build the example
 
@@ -17,21 +15,8 @@ Start-Process docs\examples\styling\output\styling-sample.html
 Start-Process docs\examples\styling\output\guide\styling-sample.html
 ```
 
-The project copies the staged stylesheet to `output\assets\rdocs.css`; generated
-pages link it relative to their own locations. `{{assetBasePath}}` is available
-to custom page shells for other assets too. When no project assets are declared
-or when using standalone `render`, the prefix is empty and `rdocs.css` must be
-placed beside each HTML page. RDocs never copies the stylesheet implicitly.
-Application build and publish outputs include it in their `templates` directory.
-A missing stylesheet leaves the page readable with browser defaults; a custom
-page shell can omit or replace the link.
+The project copies the staged stylesheet to `output\assets\rdocs.css`; generated pages link it relative to their own locations. `{{assetBasePath}}` is available to custom page shells for other assets too. When no project assets are declared or when using standalone `render`, the prefix is empty and `rdocs.css` must be placed beside each HTML page. RDocs never copies the stylesheet implicitly. Application build and publish outputs include it in their `templates` directory. A missing stylesheet leaves the page readable with browser defaults; a custom page shell can omit or replace the link.
 
-The stylesheet uses a system font stack, a restrained light palette, a
-comfortable text measure, and responsive spacing. There are no external fonts,
-CDNs, scripts, or other dependencies. The preview covers headings, links,
-inline formatting, a task list with a nested item, a table with left, center,
-and right alignment, a fenced code block, and a blockquote.
+The stylesheet uses a system font stack, a restrained light palette, a comfortable text measure, and responsive spacing. There are no external fonts, CDNs, scripts, or other dependencies. The preview covers headings, links, inline formatting, a task list with a nested item, a table with left, center, and right alignment, a fenced code block, and a blockquote.
 
-Footnote references and definitions are styled as currently emitted; they are
-not converted into navigation links. The styles do not assume future navigation
-or table-of-contents markup.
+Footnote references and definitions are styled as currently emitted; they are not converted into navigation links. The styles do not assume future navigation or table-of-contents markup.
