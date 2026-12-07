@@ -1,0 +1,112 @@
+using RDocs.CLI;
+
+namespace RDocs.Tests.CLI;
+
+/// <summary>Exercises non-destructive initialization of runnable projects.</summary>
+[TestClass]
+public sealed class ProjectInitializerTests
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "rdocs-init-test-" + Guid.NewGuid().ToString("N"));
+
+    /// <summary>Creates an isolated parent directory.</summary>
+    [TestInitialize]
+    public void SetUp() => Directory.CreateDirectory(_root);
+
+    /// <summary>Removes the isolated test directory.</summary>
+    [TestCleanup]
+    public void TearDown()
+    {
+        if (Directory.Exists(_root))
+            Directory.Delete(_root, true);
+    }
+
+    /// <summary>Creates and builds the complete example in a new or empty directory.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Init_NewOrEmptyDirectory_CreatesRunnableProject(bool existing)
+    {
+        string target = Path.Combine(_root, "project");
+        if (existing)
+            Directory.CreateDirectory(target);
+        var console = new MemoryConsole();
+        var application = new RDocApplication(new CommandLineParser(), new DiagnosticPresenter(), console);
+        Assert.AreEqual(0, application.Run(["init", target]), console.Error.ToString());
+        string source = Path.Combine(AppContext.BaseDirectory, "templates");
+        string templates = Path.Combine(target, "templates");
+        var expected = Directory.GetFiles(source).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        var actual = Directory.GetFiles(templates).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        CollectionAssert.AreEqual(expected, actual);
+        foreach (string? name in expected)
+            CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(source, name!)), File.ReadAllBytes(Path.Combine(templates, name!)));
+        string css = Path.Combine(templates, "style.css");
+        File.AppendAllText(css, "\nbody { color: rebeccapurple; }\n");
+        Assert.AreEqual(0, application.Run(["build", Path.Combine(target, "project.yaml")]), console.Error.ToString());
+        StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "index.html")), "<h1>Welcome</h1>");
+        StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "index.html")), "body { color: rebeccapurple; }");
+        Assert.IsFalse(Directory.Exists(Path.Combine(target, "output", "assets")));
+    }
+
+    /// <summary>Rejects occupied targets and missing parents without changing their contents.</summary>
+    [TestMethod]
+    public void Init_InvalidTargets_PreservesExistingContent()
+    {
+        string target = Path.Combine(_root, "project");
+        Directory.CreateDirectory(target);
+        string existing = Path.Combine(target, "keep.txt");
+        File.WriteAllText(existing, "keep");
+        var console = new MemoryConsole();
+        var application = new RDocApplication(new CommandLineParser(), new DiagnosticPresenter(), console);
+        Assert.AreEqual((int)ExitCode.ProcessingFailure, application.Run(["init", target]));
+        StringAssert.Contains(console.Error.ToString(), "not empty");
+        Assert.AreEqual("keep", File.ReadAllText(existing));
+        Assert.AreEqual(1, Directory.GetFileSystemEntries(target).Length);
+        string file = Path.Combine(_root, "existing");
+        File.WriteAllText(file, "preserve");
+        Assert.AreEqual((int)ExitCode.ProcessingFailure, application.Run(["init", file]));
+        Assert.AreEqual("preserve", File.ReadAllText(file));
+        Assert.AreEqual((int)ExitCode.ProcessingFailure, application.Run(["init", Path.Combine(_root, "missing", "project")]));
+        Assert.IsFalse(Directory.Exists(Path.Combine(_root, "missing")));
+    }
+
+    /// <summary>Preserves concurrent content and reports partial publication into an existing directory.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Init_ConcurrentFile_PreservesItAndReportsPartialProject(bool conflictingDirectory)
+    {
+        string target = Path.Combine(_root, "project");
+        Directory.CreateDirectory(target);
+        string concurrent = conflictingDirectory
+            ? Path.Combine(target, "content", "new-user-file.txt")
+            : Path.Combine(target, "new-user-file.txt");
+        var exception = Assert.ThrowsExactly<IOException>(() => ProjectInitializer.Create(target, name =>
+        {
+            if (name == "project.yaml")
+            {
+                if (conflictingDirectory)
+                    Directory.CreateDirectory(Path.GetDirectoryName(concurrent)!);
+                File.WriteAllText(concurrent, "user content");
+            }
+        }));
+        StringAssert.Contains(exception.Message, "changed during initialization");
+        Assert.AreEqual(target, exception.Data["RDocs.InitPartialTarget"]);
+        Assert.AreEqual("user content", File.ReadAllText(concurrent));
+        Assert.IsTrue(File.Exists(Path.Combine(target, "project.yaml")));
+        Assert.IsFalse(Directory.Exists(Path.Combine(target, "templates")));
+        Assert.AreEqual(0, Directory.GetDirectories(_root, ".rdocs-init-*").Length);
+    }
+
+    /// <summary>Validates command arguments and both command help routes.</summary>
+    [TestMethod]
+    public void Init_Parser_ValidatesArgumentsAndHelp()
+    {
+        var parser = new CommandLineParser();
+        Assert.IsFalse(parser.Parse(["init"]).IsSuccess);
+        Assert.IsFalse(parser.Parse(["init", "one", "two"]).IsSuccess);
+        Assert.IsFalse(parser.Parse(["init", "--help", "one"]).IsSuccess);
+        Assert.AreEqual(CommandKind.Init, parser.Parse(["init", "project"]).Command!.Kind);
+        Assert.AreEqual("init", parser.Parse(["init", "--help"]).Command!.HelpTarget);
+        Assert.AreEqual("init", parser.Parse(["help", "init"]).Command!.HelpTarget);
+    }
+}

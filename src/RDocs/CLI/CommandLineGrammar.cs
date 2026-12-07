@@ -10,6 +10,8 @@ namespace RDocs.CLI
     {
         private static readonly CommandOptionDefinition _helpOption =
             new("--help", "Show command help.", false, "-h");
+        private static readonly CommandOptionDefinition _lineEndingsOption =
+            new("--line-endings", "Normalize generated documents to lf or crlf.", true);
 
         /// <summary>
         /// Gets the root command.
@@ -25,6 +27,9 @@ namespace RDocs.CLI
         /// Gets the batch build command.
         /// </summary>
         public CommandDefinition Build { get; }
+
+        /// <summary>Gets the project initialization command.</summary>
+        public CommandDefinition Init { get; }
 
         /// <summary>
         /// Gets the help command.
@@ -51,7 +56,8 @@ namespace RDocs.CLI
                         "Write generated output to this path instead of the positional output argument.",
                         true,
                         "-o"),
-                    new("--templates", "HTML template directory (required for .html output).", true)
+                    new("--templates", "HTML template override directory; missing files use the built-in kit.", true),
+                    _lineEndingsOption
                 ]);
 
             Build = new CommandDefinition(
@@ -59,6 +65,13 @@ namespace RDocs.CLI
                 "Render the documents declared in a project file.",
                 "build",
                 [new("project-file", "YAML project file path.", true)],
+                [_helpOption, _lineEndingsOption]);
+
+            Init = new CommandDefinition(
+                "init",
+                "Create a runnable example project.",
+                "init",
+                [new("directory", "New or empty project directory.", true)],
                 [_helpOption]);
 
             Help = new CommandDefinition(
@@ -73,7 +86,7 @@ namespace RDocs.CLI
                 "RDocs command-line application.",
                 "RDocs",
                 options: [_helpOption],
-                subcommands: [Render, Build, Help]);
+                subcommands: [Render, Build, Init, Help]);
         }
 
         /// <summary>

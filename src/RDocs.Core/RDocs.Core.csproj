@@ -12,6 +12,13 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="RDocs.Tests" />
+    <InternalsVisibleTo Include="RDocs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Rendering\HTML\Templates\*.html;Rendering\HTML\Templates\*.css">
+      <LogicalName>RDocs.HtmlTemplates.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
 </Project>

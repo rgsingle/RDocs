@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using RDocs.Core.Parsing.Markdown;
 
 namespace RDocs.Core.Rendering.HTML
@@ -12,13 +13,14 @@ namespace RDocs.Core.Rendering.HTML
     {
         private readonly MarkdownDocument _document;
         private readonly MarkdownNodeRenderer _nodeRenderer;
-        private readonly string _pageTemplatePath;
+        private readonly HtmlTemplateSource _templates;
+        private readonly string _pageTemplateFilename;
         private readonly string _title;
         private readonly string _assetBasePath;
 
         /// <summary>Captures the document and its directory-based template configuration.</summary>
         /// <param name="document">The parsed Markdown document.</param>
-        /// <param name="templateDirectory">Directory containing trusted HTML templates.</param>
+        /// <param name="templateDirectory">Directory containing trusted template overrides.</param>
         /// <param name="title">Explicit page title, or null to derive it from the first heading.</param>
         /// <param name="pageTemplateFilename">Page template filename within the directory.</param>
         /// <param name="assetBasePath">Relative URL prefix for assets referenced by the page template.</param>
@@ -29,17 +31,30 @@ namespace RDocs.Core.Rendering.HTML
             string pageTemplateFilename = "page.html",
             string assetBasePath = ""
         )
+            : this(document, new HtmlTemplateSource(templateDirectory ?? throw new ArgumentNullException(nameof(templateDirectory))),
+                title, pageTemplateFilename, assetBasePath)
+        {
+        }
+
+        /// <summary>Captures a document and its shared template source.</summary>
+        internal MarkdownRenderer(
+            MarkdownDocument document,
+            HtmlTemplateSource templates,
+            string? title = null,
+            string pageTemplateFilename = "page.html",
+            string assetBasePath = ""
+        )
         {
             ArgumentNullException.ThrowIfNull(document);
-            ArgumentException.ThrowIfNullOrWhiteSpace(templateDirectory);
+            ArgumentNullException.ThrowIfNull(templates);
             ArgumentException.ThrowIfNullOrWhiteSpace(pageTemplateFilename);
             ArgumentNullException.ThrowIfNull(assetBasePath);
             if (!IsValidPageTemplateFilename(pageTemplateFilename))
                 throw new ArgumentException("Page template must be a single filename with a lowercase .html extension.", nameof(pageTemplateFilename));
             _document = document;
-            string directory = Path.GetFullPath(templateDirectory);
-            _nodeRenderer = new MarkdownNodeRenderer(directory);
-            _pageTemplatePath = Path.Combine(directory, pageTemplateFilename);
+            _templates = templates;
+            _nodeRenderer = new MarkdownNodeRenderer(templates);
+            _pageTemplateFilename = pageTemplateFilename;
             _title = title ?? FindTitle(document.Blocks) ?? "Untitled";
             _assetBasePath = assetBasePath;
         }
@@ -55,7 +70,7 @@ namespace RDocs.Core.Rendering.HTML
         /// <summary>Validates the required placeholders of a trusted page template.</summary>
         internal static void ValidatePageTemplate(string template, string source)
         {
-            MarkdownNodeRenderer.ValidateTemplate(template, new[] { "title", "body", "assetBasePath" }, source);
+            MarkdownNodeRenderer.ValidateTemplate(template, new[] { "title", "body", "assetBasePath", "style" }, source);
             if (!template.Contains("{{title}}", StringComparison.Ordinal) || !template.Contains("{{body}}", StringComparison.Ordinal))
                 throw new FormatException($"Markdown HTML page template '{source}' must contain both '{{{{title}}}}' and '{{{{body}}}}'.");
         }
@@ -64,13 +79,21 @@ namespace RDocs.Core.Rendering.HTML
         /// <returns>The complete HTML document.</returns>
         public string Render()
         {
-            string pageTemplate = MarkdownNodeRenderer.ReadTemplate(_pageTemplatePath, "page");
-            ValidatePageTemplate(pageTemplate, _pageTemplatePath);
+            string pageTemplate = _templates.Read(_pageTemplateFilename, "page", out string source);
+            ValidatePageTemplate(pageTemplate, source);
+            string style = pageTemplate.Contains("{{style}}", StringComparison.Ordinal)
+                ? EscapeStyleEndTags(_templates.Read("style.css", "stylesheet", out _))
+                : string.Empty;
             var body = new StringBuilder();
             foreach (MarkdownNode node in _document.Blocks) body.Append(_nodeRenderer.Render(node));
             return MarkdownNodeRenderer.Substitute(pageTemplate, ("title", WebUtility.HtmlEncode(_title)),
-                ("body", body.ToString()), ("assetBasePath", WebUtility.HtmlEncode(_assetBasePath)));
+                ("body", body.ToString()), ("assetBasePath", WebUtility.HtmlEncode(_assetBasePath)), ("style", style));
         }
+
+        /// <summary>Escapes CSS less-than signs that could terminate the surrounding style element.</summary>
+        private static string EscapeStyleEndTags(string style) =>
+            Regex.Replace(style, "</style", match => "\\3C " + match.Value.Substring(1),
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>Finds the first heading in document order and extracts its plain text.</summary>
         private static string? FindTitle(IEnumerable<MarkdownNode> nodes)

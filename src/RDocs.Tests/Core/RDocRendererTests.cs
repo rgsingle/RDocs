@@ -148,7 +148,7 @@ public sealed class RDocRendererTests
         string html = renderer.RenderHTML(Path.Combine(AppContext.BaseDirectory, "templates"));
         StringAssert.Contains(html, "<title>Updated</title>");
         StringAssert.Contains(html, "<h1>Updated</h1><p><strong>Updated</strong></p>");
-        StringAssert.Contains(html, "href=\"rdocs.css\"");
+        StringAssert.Contains(html, "<style>:root {");
     }
 
     /// <summary>Checks custom page templates receive the supplied asset prefix.</summary>
@@ -167,6 +167,41 @@ public sealed class RDocRendererTests
         });
     }
 
+    /// <summary>Renders the embedded kit and rejects missing selections without falling back.</summary>
+    [TestMethod]
+    public void RenderHTML_BuiltInTemplates_RenderAndValidateSelections()
+    {
+        var renderer = CreateIncludeRenderer("html", new() { ["title"] = "Built in" });
+        string html = renderer.RenderHTML(null);
+        Assert.AreEqual(renderer.RenderHTML(Path.Combine(AppContext.BaseDirectory, "templates")), html);
+        StringAssert.Contains(html, "<title>Built in</title>");
+        Assert.AreEqual(html, renderer.RenderHTML(null, "page.html"));
+        StringAssert.Contains(Assert.ThrowsExactly<FileNotFoundException>(() =>
+            renderer.RenderHTML(null, "missing.html")).Message, "missing.html");
+        Assert.ThrowsExactly<ArgumentException>(() => renderer.RenderHTML(null, "../page.html"));
+        Assert.ThrowsExactly<ArgumentException>(() => renderer.RenderHTML(" "));
+    }
+
+    /// <summary>Checks every canonical HTML and CSS file is embedded byte-for-byte.</summary>
+    [TestMethod]
+    public void BuiltInKit_ContainsCanonicalTemplatesAndStylesheet()
+    {
+        var assembly = typeof(RDocRenderer).Assembly;
+        const string prefix = "RDocs.HtmlTemplates.";
+        string directory = Path.Combine(AppContext.BaseDirectory, "templates");
+        var files = Directory.GetFiles(directory).Select(Path.GetFileName).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        var resources = assembly.GetManifestResourceNames().Where(name => name.StartsWith(prefix, StringComparison.Ordinal))
+            .Select(name => name[prefix.Length..]).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        CollectionAssert.AreEqual(files, resources);
+        foreach (string? file in files)
+        {
+            using Stream stream = assembly.GetManifestResourceStream(prefix + file)!;
+            using var memory = new MemoryStream();
+            stream.CopyTo(memory);
+            CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(directory, file!)), memory.ToArray());
+        }
+    }
+
     /// <summary>Checks evaluation failures precede HTML configuration and template errors.</summary>
     [TestMethod]
     public void RenderHTML_EvaluatesBeforeValidatingTemplates()
@@ -175,11 +210,9 @@ public sealed class RDocRendererTests
         Assert.ThrowsExactly<RDocRenderException>(() => invalidDocument.RenderHTML(null));
 
         var renderer = CreateRenderer("literal-empty.rdoc");
-        var missingDirectory = Assert.ThrowsExactly<ArgumentNullException>(() => renderer.RenderHTML(null));
-        Assert.AreEqual("templateDirectory", missingDirectory.ParamName);
         WithTemporaryDirectory(directory =>
         {
-            Assert.ThrowsExactly<FileNotFoundException>(() => renderer.RenderHTML(directory));
+            Assert.ThrowsExactly<FileNotFoundException>(() => renderer.RenderHTML(directory, "missing.html"));
             Assert.ThrowsExactly<ArgumentException>(() => renderer.RenderHTML(directory, "../page.html"));
         });
     }

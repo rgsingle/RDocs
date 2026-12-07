@@ -11,7 +11,7 @@ namespace RDocs.Core.Rendering.HTML
     /// <summary>Renders parsed Markdown as an HTML fragment using trusted component templates.</summary>
     public sealed class MarkdownNodeRenderer
     {
-        private readonly string _templateDirectory;
+        private readonly HtmlTemplateSource _templates;
         private static readonly Dictionary<string, string[]> _placeholders = new(StringComparer.Ordinal)
         {
             ["paragraph.html"] = new[] { "children" }, ["heading.html"] = new[] { "level", "idAttribute", "children" },
@@ -32,11 +32,16 @@ namespace RDocs.Core.Rendering.HTML
         };
 
         /// <summary>Configures the directory containing trusted component templates.</summary>
-        /// <param name="templateDirectory">Directory containing the component files.</param>
+        /// <param name="templateDirectory">Directory containing trusted component overrides.</param>
         public MarkdownNodeRenderer(string templateDirectory)
+            : this(new HtmlTemplateSource(templateDirectory ?? throw new ArgumentNullException(nameof(templateDirectory))))
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(templateDirectory);
-            _templateDirectory = Path.GetFullPath(templateDirectory);
+        }
+
+        /// <summary>Configures a shared trusted template source.</summary>
+        internal MarkdownNodeRenderer(HtmlTemplateSource templates)
+        {
+            _templates = templates ?? throw new ArgumentNullException(nameof(templates));
         }
 
         /// <summary>Renders one node and its descendants without a page wrapper.</summary>
@@ -45,7 +50,7 @@ namespace RDocs.Core.Rendering.HTML
         public string Render(MarkdownNode node)
         {
             ArgumentNullException.ThrowIfNull(node);
-            return RenderNode(node, _templateDirectory);
+            return RenderNode(node, _templates);
         }
 
         /// <summary>Validates placeholder syntax and component-specific names.</summary>
@@ -70,7 +75,7 @@ namespace RDocs.Core.Rendering.HTML
         }
 
         /// <summary>Renders nodes in source order using the configured directory.</summary>
-        private static string RenderNodes(IEnumerable<MarkdownNode> nodes, string templates)
+        private static string RenderNodes(IEnumerable<MarkdownNode> nodes, HtmlTemplateSource templates)
         {
             var result = new StringBuilder();
             foreach (MarkdownNode node in nodes) result.Append(RenderNode(node, templates));
@@ -78,7 +83,7 @@ namespace RDocs.Core.Rendering.HTML
         }
 
         /// <summary>Renders one syntax node and its nested nodes.</summary>
-        private static string RenderNode(MarkdownNode node, string templates)
+        private static string RenderNode(MarkdownNode node, HtmlTemplateSource templates)
         {
             string children = node.Kind == MarkdownKind.Table || node.Kind == MarkdownKind.Image
                 ? string.Empty : RenderNodes(node.Children, templates);
@@ -132,7 +137,7 @@ namespace RDocs.Core.Rendering.HTML
         }
 
         /// <summary>Renders a table cell using the header or body component.</summary>
-        private static string RenderCell(MarkdownNode node, string templates, bool header)
+        private static string RenderCell(MarkdownNode node, HtmlTemplateSource templates, bool header)
         {
             string? alignment = node.Info == "left" || node.Info == "right" || node.Info == "center" ? node.Info : null;
             return Component(templates, header ? "table-header-cell.html" : "table-cell.html",
@@ -180,10 +185,9 @@ namespace RDocs.Core.Rendering.HTML
         }
 
         /// <summary>Loads and substitutes a required component template.</summary>
-        private static string Component(string templates, string filename, params (string Name, string Value)[] values)
+        private static string Component(HtmlTemplateSource templates, string filename, params (string Name, string Value)[] values)
         {
-            string path = Path.Combine(templates, filename);
-            string template = ReadTemplate(path, $"component '{filename}'");
+            string template = templates.Read(filename, $"component '{filename}'", out string path);
             ValidateTemplate(template, _placeholders[filename], path);
             return Substitute(template, values);
         }
@@ -191,7 +195,8 @@ namespace RDocs.Core.Rendering.HTML
         /// <summary>Reads a required template and preserves its path in I/O errors.</summary>
         internal static string ReadTemplate(string path, string role)
         {
-            try { return File.ReadAllText(path); }
+            try { return File.ReadAllText(path, new UTF8Encoding(false, true)); }
+            catch (DecoderFallbackException ex) { throw new FormatException($"Markdown HTML {role} template '{path}' is not valid UTF-8.", ex); }
             catch (FileNotFoundException ex) { throw new FileNotFoundException($"Markdown HTML {role} template '{path}' was not found.", path, ex); }
             catch (DirectoryNotFoundException ex) { throw new DirectoryNotFoundException($"Markdown HTML {role} template directory for '{path}' was not found.", ex); }
             catch (IOException ex) { throw new IOException($"Could not read Markdown HTML {role} template '{path}'.", ex); }

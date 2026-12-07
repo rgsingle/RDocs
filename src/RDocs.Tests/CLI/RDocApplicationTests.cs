@@ -1,4 +1,6 @@
 using RDocs.CLI;
+using System.Security.AccessControl;
+using System.Security.Principal;
 
 namespace RDocs.Tests.CLI;
 
@@ -8,6 +10,134 @@ namespace RDocs.Tests.CLI;
 [TestClass]
 public sealed class RDocApplicationTests
 {
+    /// <summary>Normalizes completed raw and HTML output while preserving default mixed endings.</summary>
+    [TestMethod]
+    [DataRow("lf", ".md")]
+    [DataRow("crlf", ".md")]
+    [DataRow("lf", ".html")]
+    [DataRow("crlf", ".html")]
+    public void Run_Render_LineEndings_ConvertsCompletedDocument(string mode, string extension)
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "mixed.rdoc");
+            string mixed = "# Mixed\r\n\n```\nfirst\r\nsecond\nthird\rfourth\n```\n";
+            File.WriteAllText(input, "---\n" + mixed);
+            string baseline = Path.Combine(directory, "default" + extension);
+            string selected = Path.Combine(directory, "selected" + extension);
+            var console = new MemoryConsole();
+            var application = CreateApplication(console);
+            Assert.AreEqual(0, application.Run(["render", input, baseline]), console.Error.ToString());
+            Assert.AreEqual(0, application.Run(["render", input, selected, "--line-endings", mode]), console.Error.ToString());
+            string original = File.ReadAllText(baseline);
+            string converted = File.ReadAllText(selected);
+            string expected = original.Replace("\r\n", "\n").Replace('\r', '\n');
+            if (mode == "crlf")
+                expected = expected.Replace("\n", "\r\n");
+            Assert.AreEqual(expected, converted);
+            if (extension == ".md")
+                Assert.AreEqual(mixed, original);
+            else
+            {
+                string newline = mode == "crlf" ? "\r\n" : "\n";
+                StringAssert.Contains(converted, "<pre><code>first" + newline + "second" + newline +
+                    "third" + newline + "fourth" + newline + "</code></pre>");
+            }
+            StringAssert.Contains(converted, "first");
+            StringAssert.Contains(converted, "third");
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    /// <summary>Converts inline CSS without rewriting the selected template or stylesheet.</summary>
+    [TestMethod]
+    [DataRow("lf")]
+    [DataRow("crlf")]
+    public void Run_Render_LineEndings_LeavesCustomTemplateUnchanged(string mode)
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "empty.rdoc");
+            string template = Path.Combine(directory, "page.html");
+            string stylesheet = Path.Combine(directory, "style.css");
+            string output = Path.Combine(directory, "result.html");
+            const string page = "<title>{{title}}</title>\r\n<style>{{style}}</style>\n<main>{{body}}</main>";
+            const string css = "a\r\nb\nc\rd";
+            File.WriteAllText(input, "---\n");
+            File.WriteAllText(template, page);
+            File.WriteAllText(stylesheet, css);
+            var console = new MemoryConsole();
+            Assert.AreEqual(0, CreateApplication(console).Run(
+                ["render", input, output, "--templates", directory, "--line-endings", mode]), console.Error.ToString());
+            string expected = "<title>Untitled</title>\n<style>a\nb\nc\nd</style>\n<main></main>";
+            if (mode == "crlf")
+                expected = expected.Replace("\n", "\r\n");
+            Assert.AreEqual(expected, File.ReadAllText(output));
+            Assert.AreEqual(page, File.ReadAllText(template));
+            Assert.AreEqual(css, File.ReadAllText(stylesheet));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    /// <summary>Normalizes each generated project document without changing copied assets.</summary>
+    [TestMethod]
+    [DataRow("lf")]
+    [DataRow("crlf")]
+    public void Run_Build_LineEndings_ConvertsDocumentsButNotAssets(string mode)
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "content", "mixed.rdoc");
+            File.WriteAllText(input, "---\n# Mixed\r\n\n```\nfirst\r\nsecond\nthird\rfourth\n```\n");
+            string asset = Path.Combine(directory, "content", "static", "mixed.txt");
+            byte[] assetBytes = System.Text.Encoding.UTF8.GetBytes("a\r\nb\nc\rd");
+            File.WriteAllBytes(asset, assetBytes);
+            string project = Path.Combine(directory, "project.yaml");
+            const string yaml = "sourceDirectory: content\noutputDirectory: {0}\ndocuments:\n" +
+                "  - input: mixed.rdoc\n    output: result.md\n  - input: mixed.rdoc\n    output: result.html\n" +
+                "assets:\n  source: static\n  destination: assets\n";
+            var console = new MemoryConsole();
+            var application = CreateApplication(console);
+            File.WriteAllText(project, string.Format(yaml, "baseline"));
+            Assert.AreEqual(0, application.Run(["build", project]), console.Error.ToString());
+            File.WriteAllText(project, string.Format(yaml, "converted"));
+            Assert.AreEqual(0, application.Run(["build", project, "--line-endings", mode]), console.Error.ToString());
+            foreach (string name in new[] { "result.md", "result.html" })
+            {
+                string original = File.ReadAllText(Path.Combine(directory, "baseline", name));
+                string expected = original.Replace("\r\n", "\n").Replace('\r', '\n');
+                if (mode == "crlf")
+                    expected = expected.Replace("\n", "\r\n");
+                Assert.AreEqual(expected, File.ReadAllText(Path.Combine(directory, "converted", name)));
+            }
+            CollectionAssert.AreEqual(assetBytes, File.ReadAllBytes(Path.Combine(directory, "converted", "assets", "mixed.txt")));
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "converted", "assets", "style.css")));
+            Assert.AreEqual("---\n# Mixed\r\n\n```\nfirst\r\nsecond\nthird\rfourth\n```\n", File.ReadAllText(input));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    /// <summary>Rejects invalid line-ending choices before reading input or publishing output.</summary>
+    [TestMethod]
+    public void Run_InvalidLineEndings_IsUsageFailure()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            var console = new MemoryConsole();
+            var application = CreateApplication(console);
+            string output = Path.Combine(directory, "result.md");
+            Assert.AreEqual((int)ExitCode.UsageFailure,
+                application.Run(["render", Path.Combine(directory, "missing.rdoc"), output, "--line-endings", "native"]));
+            Assert.IsFalse(File.Exists(output));
+            StringAssert.Contains(console.Error.ToString(), "--line-endings");
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     /// <summary>
     /// Verifies help succeeds and describes the render command.
     /// </summary>
@@ -124,9 +254,9 @@ public sealed class RDocApplicationTests
         }
     }
 
-    /// <summary>Uses an empty asset prefix when rendering a standalone HTML document.</summary>
+    /// <summary>Inlines the selected stylesheet when rendering with the supplied template directory.</summary>
     [TestMethod]
-    public void Run_StandaloneHtml_UsesBesidePageStylesheet()
+    public void Run_StandaloneHtml_InlinesSelectedStylesheet()
     {
         var directory = CreateTemporaryDirectory();
         try
@@ -138,8 +268,8 @@ public sealed class RDocApplicationTests
             Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run(
                 ["render", input, output, "--templates", Path.Combine(AppContext.BaseDirectory, "templates")]),
                 console.Error.ToString());
-            StringAssert.Contains(File.ReadAllText(output), "href=\"rdocs.css\"");
-            Assert.IsFalse(File.Exists(Path.Combine(directory, "rdocs.css")));
+            StringAssert.Contains(File.ReadAllText(output), "<style>:root {");
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "style.css")));
         }
         finally
         {
@@ -147,11 +277,97 @@ public sealed class RDocApplicationTests
         }
     }
 
+    /// <summary>Renders HTML with the embedded stylesheet and no separate CSS file.</summary>
+    [TestMethod]
+    [DataRow("result.html")]
+    [DataRow("result.HTML")]
+    public void Run_HtmlRenderWithoutTemplates_UsesBuiltInKit(string filename)
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "input.rdoc");
+            string output = Path.Combine(directory, filename);
+            File.Copy(Path.Combine(directory, "content", "two.rdoc"), input);
+            var console = new MemoryConsole();
+            Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run(["render", input, output]),
+                console.Error.ToString());
+            StringAssert.Contains(File.ReadAllText(output), "<h1>Second</h1>");
+            StringAssert.Contains(File.ReadAllText(output), "<style>:root {");
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "style.css")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>Builds a project with an omitted template directory through the CLI.</summary>
+    [TestMethod]
+    public void Run_BuildWithoutTemplates_UsesBuiltInKit()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string project = Path.Combine(directory, "builtin.yaml");
+            File.WriteAllText(project,
+                "sourceDirectory: content\noutputDirectory: result\ndocuments:\n  - input: two.rdoc\n    output: nested/index.html\n");
+            var console = new MemoryConsole();
+            Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run(["build", project]),
+                console.Error.ToString());
+            string html = File.ReadAllText(Path.Combine(directory, "result", "nested", "index.html"));
+            StringAssert.Contains(html, "<h1>Second</h1>");
+            StringAssert.Contains(html, "<style>:root {");
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "result", "nested", "style.css")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>Leaves unrelated existing stylesheets alone when rendering built-in HTML.</summary>
+    [TestMethod]
+    public void Run_BuiltInHtml_ProtectsExistingStylesheet()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "content", "two.rdoc");
+            string css = Path.Combine(directory, "style.css");
+            string output = Path.Combine(directory, "result.html");
+            File.WriteAllText(css, "custom stylesheet");
+            var console = new MemoryConsole();
+            Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run(["render", input, output]), console.Error.ToString());
+            Assert.AreEqual("custom stylesheet", File.ReadAllText(css));
+            StringAssert.Contains(File.ReadAllText(output), "<style>:root {");
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    /// <summary>Does not overwrite an existing HTML destination or create a stylesheet.</summary>
+    [TestMethod]
+    public void Run_BuiltInHtml_ExistingOutputDoesNotPublishStylesheet()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string output = Path.Combine(directory, "result.html");
+            File.WriteAllText(output, "previous");
+            var console = new MemoryConsole();
+            Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(
+                ["render", Path.Combine(directory, "content", "two.rdoc"), output]));
+            Assert.AreEqual("previous", File.ReadAllText(output));
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "style.css")));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     /// <summary>
-    /// Reports a missing HTML template as a processing failure without publishing output.
+    /// Reports a missing template directory as a processing failure without publishing output.
     /// </summary>
     [TestMethod]
-    public void Run_HtmlRender_MissingTemplateIsProcessingFailure()
+    public void Run_HtmlRender_MissingTemplateDirectoryIsProcessingFailure()
     {
         var directory = CreateTemporaryDirectory();
         try
@@ -161,13 +377,119 @@ public sealed class RDocApplicationTests
             File.Copy(Path.Combine(directory, "content", "two.rdoc"), input);
             var console = new MemoryConsole();
 
+            string templates = Path.Combine(directory, "missing");
             Assert.AreEqual((int)ExitCode.ProcessingFailure,
-                CreateApplication(console).Run(["render", input, output, "--templates", directory]));
-            StringAssert.Contains(console.Error.ToString(), "page.html");
+                CreateApplication(console).Run(["render", input, output, "--templates", templates]));
+            StringAssert.Contains(console.Error.ToString(), templates);
             Assert.IsFalse(File.Exists(output));
         }
         finally
         {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>Reports an unreadable stylesheet override without publishing output.</summary>
+    [TestMethod]
+    public void Run_HtmlRender_InvalidStylesheetOverrideIsProcessingFailure()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "content", "two.rdoc");
+            string output = Path.Combine(directory, "result.html");
+            File.WriteAllText(Path.Combine(directory, "page.html"), "<title>{{title}}</title><style>{{style}}</style>{{body}}");
+            Directory.CreateDirectory(Path.Combine(directory, "style.css"));
+            var console = new MemoryConsole();
+            Assert.AreEqual((int)ExitCode.ProcessingFailure,
+                CreateApplication(console).Run(["render", input, output, "--templates", directory]));
+            StringAssert.Contains(console.Error.ToString(), "style.css");
+            Assert.IsFalse(File.Exists(output));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    /// <summary>Renders a single file with a sparse component override and embedded page and CSS.</summary>
+    [TestMethod]
+    public void Run_HtmlRender_SparseOverrides_UseBuiltInsPerFile()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string templates = Path.Combine(directory, "sparse");
+            Directory.CreateDirectory(templates);
+            File.WriteAllText(Path.Combine(templates, "heading.html"), "<header>{{children}}</header>");
+            string output = Path.Combine(directory, "result.html");
+            var console = new MemoryConsole();
+            Assert.AreEqual(0, CreateApplication(console).Run(
+                ["render", Path.Combine(directory, "content", "two.rdoc"), output, "--templates", templates]),
+                console.Error.ToString());
+            string html = File.ReadAllText(output);
+            StringAssert.Contains(html, "<title>Second</title>");
+            StringAssert.Contains(html, "<header>Second</header>");
+            StringAssert.Contains(html, "<style>:root {");
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    /// <summary>Rejects an existing override file that is locked against reads.</summary>
+    [TestMethod]
+    public void Run_HtmlRender_LockedOverride_DoesNotFallBack()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string templates = Path.Combine(directory, "sparse");
+            Directory.CreateDirectory(templates);
+            string page = Path.Combine(templates, "page.html");
+            File.WriteAllText(page, "<title>{{title}}</title>{{body}}");
+            string output = Path.Combine(directory, "result.html");
+            using (var locked = new FileStream(page, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                var console = new MemoryConsole();
+                Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(
+                    ["render", Path.Combine(directory, "content", "two.rdoc"), output, "--templates", templates]));
+                StringAssert.Contains(console.Error.ToString(), page);
+                Assert.IsFalse(File.Exists(output));
+            }
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    /// <summary>Rejects an inaccessible directory even when its selected page exists.</summary>
+    [TestMethod]
+    public void Run_HtmlRender_InaccessibleOverrideDirectory_Fails()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var directory = CreateTemporaryDirectory();
+        string templates = Path.Combine(directory, "sparse");
+        Directory.CreateDirectory(templates);
+        File.WriteAllText(Path.Combine(templates, "page.html"), "<title>{{title}}</title>{{body}}");
+        var info = new DirectoryInfo(templates);
+        var restricted = info.GetAccessControl();
+        var rule = new FileSystemAccessRule(
+            WindowsIdentity.GetCurrent().User!, FileSystemRights.ListDirectory, AccessControlType.Deny);
+        bool applied = false;
+        try
+        {
+            restricted.AddAccessRule(rule);
+            info.SetAccessControl(restricted);
+            applied = true;
+            var console = new MemoryConsole();
+            string output = Path.Combine(directory, "result.html");
+            Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(
+                ["render", Path.Combine(directory, "content", "two.rdoc"), output, "--templates", templates]));
+            StringAssert.Contains(console.Error.ToString(), templates);
+            Assert.IsFalse(File.Exists(output));
+        }
+        finally
+        {
+            if (applied)
+            {
+                restricted.RemoveAccessRuleSpecific(rule);
+                info.SetAccessControl(restricted);
+            }
             Directory.Delete(directory, recursive: true);
         }
     }
@@ -381,7 +703,7 @@ public sealed class RDocApplicationTests
     /// Renders the README example as HTML using the supplied templates.
     /// </summary>
     [TestMethod]
-    public void Run_ReadmeExample_RendersHtmlWithStylesheetLink()
+    public void Run_ReadmeExample_RendersHtmlWithInlineStylesheet()
     {
         string readme = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "documentation", "README.md"))
             .Replace("\r\n", "\n");
@@ -401,7 +723,7 @@ public sealed class RDocApplicationTests
             StringAssert.Contains(html, "<title>Project Notes</title>");
             StringAssert.Contains(html, "<h1>Project Notes</h1>");
             StringAssert.Contains(html, "<p>Write your notes here.</p>");
-            StringAssert.Contains(html, "href=\"rdocs.css\"");
+            StringAssert.Contains(html, "<style>:root {");
         }
         finally
         {

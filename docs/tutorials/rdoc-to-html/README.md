@@ -1,54 +1,32 @@
 # Tutorial: one RDoc, then a project, then HTML
 
-Create one data-driven workshop document, render it to Markdown, put the same input into a project, and finally build both Markdown and HTML from that input. No CSS, navigation, or custom HTML is needed.
+Create one data-driven workshop document, render it to Markdown, put the same input into a project, and finally build both Markdown and HTML from that input. No CSS authoring, navigation, or custom HTML is needed.
 
-These instructions use **Windows PowerShell**. Run commands in the working directory stated for each step. Paths containing spaces are supported.
+These instructions use **Windows Command Prompt**. Run commands in the working directory stated for each step.
 
 ## Before you start: get the CLI and supplied templates
 
 Choose **one** setup:
 
-**From this repository:** install the .NET 10 SDK (or a compatible newer SDK) and start PowerShell at the repository root, the folder containing `README.md` and `src`. Build the real application and remember its absolute location:
+**From this repository:** install the .NET 10 SDK (or a compatible newer SDK) and build the application as described in the [quick start](../../../README.md#quick-start). The default build places the executable at `src\RDocs\bin\Debug\net10.0\RDocs.exe`.
 
-```powershell
-dotnet build src\RDocs --configuration Release
-if ($LASTEXITCODE -ne 0) { throw "RDocs build failed" }
-$RDocs = (Resolve-Path src\RDocs\bin\Release\net10.0\RDocs.exe).Path
-$TemplateSource = Join-Path (Split-Path $RDocs) "templates"
-```
+**From a built or published application:** locate its `RDocs.exe` executable.
 
-**From a built or published application:** use its absolute executable path instead (replace the example location with yours):
+The commands below assume the executable's directory is on your `PATH`. Add it using the Windows environment-variable settings, then open a new Command Prompt. Alternatively, replace `RDocs.exe` in each command with the executable's full path in double quotes, such as `"C:\Tools\RDocs\RDocs.exe"`.
 
-```powershell
-$RDocs = "C:\Tools\RDocs\RDocs.exe"
-$TemplateSource = Join-Path (Split-Path $RDocs) "templates"
-```
+Both application build and publish outputs include a `templates` folder beside the executable; use it in step 4. Alternatively, use `src\RDocs.Core\Rendering\HTML\Templates` in the repository. Remember the full path to your chosen folder. There is no root `templates` folder in the repository; do not copy templates from test fixtures.
 
-Both application build and publish outputs include a `templates` folder beside the executable. Copy from that folder in step 4. Alternatively, when starting at the repository root, select the canonical source folder before changing directory:
+Confirm the CLI is available:
 
-```powershell
-$TemplateSource = (Resolve-Path src\RDocs.Core\Rendering\HTML\Templates).Path
-```
-
-There is no root `templates` folder in the repository. Do not copy templates from test fixtures. `$RDocs` and `$TemplateSource` must remain absolute paths because the next step changes working directory. Confirm the setup:
-
-```powershell
-& $RDocs --help
-Get-ChildItem $TemplateSource -Filter *.html
+```console
+RDocs.exe --help
 ```
 
 ## 1. Create your RDoc file
 
-**Working directory: any folder.** Create a fresh tutorial folder so a previous run cannot conflict with the single-document output:
+Create a fresh, writable folder named `RDocsTutorial` so a previous run cannot conflict with the single-document output. Inside it, create empty `content` and `single` folders. Open a Command Prompt with `RDocsTutorial` as its working directory; for example, open that folder in File Explorer, enter `cmd` in its address bar, and press Enter.
 
-```powershell
-$TutorialRoot = Join-Path $env:TEMP ("rdocs-tutorial-" + [guid]::NewGuid().ToString("N"))
-New-Item -ItemType Directory -Path $TutorialRoot | Out-Null
-Set-Location $TutorialRoot
-New-Item -ItemType Directory -Path content, single | Out-Null
-```
-
-**Working directory from now on: `$TutorialRoot`.** In your text editor, create `content\workshop.rdoc` and save this complete file as UTF-8:
+**Working directory from now on: `RDocsTutorial`.** In your text editor, create `content\workshop.rdoc` and save this complete file as UTF-8:
 
 ```rdoc
 title: "Workshop plan"
@@ -72,7 +50,7 @@ The lines above `---` are YAML data. The separator must be on its own line. Belo
 Your folder now contains:
 
 ```text
-rdocs-tutorial-<unique-id>\
+RDocsTutorial\
   content\
     workshop.rdoc
   single\                 (empty)
@@ -80,15 +58,13 @@ rdocs-tutorial-<unique-id>\
 
 ## 2. Render that one document to Markdown
 
-**Working directory: `$TutorialRoot`.**
+**Working directory: `RDocsTutorial`.**
 
-```powershell
-& $RDocs render content\workshop.rdoc --output single\workshop.md
-if ($LASTEXITCODE -ne 0) { throw "Single render failed" }
-Get-Content single\workshop.md
+```console
+RDocs.exe render content\workshop.rdoc --output single\workshop.md
 ```
 
-Expected file contents:
+Open `single\workshop.md` in an editor. Expected file contents:
 
 ```markdown
 # Workshop plan
@@ -110,24 +86,18 @@ The CLI wrote a **Markdown file**, UTF-8 without a byte-order mark. It did not p
 *Step 2: actual `single\workshop.md` from `render`, shown in a readable source viewer. The caption and monospace display belong to the viewer, not to the generated file; this is not CLI-generated HTML.*
 
 ```text
-rdocs-tutorial-<unique-id>\
+RDocsTutorial\
   content\
     workshop.rdoc
   single\
     workshop.md
 ```
 
-**Rerunning:** `render` never overwrites an existing file. Choose another output filename, start a fresh tutorial folder, or deliberately remove just this output before repeating the command:
-
-```powershell
-Remove-Item single\workshop.md
-```
-
-Do not remove it to continue to step 3: that step uses a different destination.
+**Rerunning:** `render` never overwrites an existing file. Choose another output filename, start a fresh tutorial folder, or manually remove only `single\workshop.md` before repeating the command. Do not remove it to continue to step 3: that step uses a different destination.
 
 ## 3. Wrap the same RDoc in a Markdown project
 
-**Working directory: `$TutorialRoot`.** Create `project.yaml` next to `content` with this complete content:
+**Working directory: `RDocsTutorial`.** Create `project.yaml` next to `content` with this complete content:
 
 ```yaml
 sourceDirectory: content
@@ -139,26 +109,18 @@ documents:
 
 You do not move or recreate the RDoc. The project declares what to read and where to write it. Build it:
 
-```powershell
-& $RDocs build project.yaml
-if ($LASTEXITCODE -ne 0) { throw "Markdown project build failed" }
-Get-Content output\workshop.md
+```console
+RDocs.exe build project.yaml
 ```
 
-Build creates `output` when needed. `output\workshop.md` has exactly the same contents shown in step 2. Compare them if you like:
-
-```powershell
-(Get-FileHash single\workshop.md).Hash -eq (Get-FileHash output\workshop.md).Hash
-```
-
-Expected result: `True`.
+Build creates `output` when needed. Open `output\workshop.md` in an editor: it has exactly the same contents shown in step 2. Use your editor's comparison feature to compare the two files if desired.
 
 ![Project build Markdown source showing the same evaluated workshop document](screenshots/project-build-markdown.png)
 
 *Step 3: actual `output\workshop.md` from `build`, shown as Markdown source in the viewer, not as an HTML page. It is identical to step 2's document; only the command and output location differ.*
 
 ```text
-rdocs-tutorial-<unique-id>\
+RDocsTutorial\
   project.yaml
   content\
     workshop.rdoc
@@ -174,14 +136,7 @@ Unlike `render`, `build` **replaces declared outputs**. It keeps unrelated outpu
 
 ## 4. Add HTML rendering to the project
 
-**Working directory: `$TutorialRoot`.** Get the provided HTML templates using the absolute `$TemplateSource` selected during setup:
-
-```powershell
-New-Item -ItemType Directory -Path templates | Out-Null
-Copy-Item (Join-Path $TemplateSource "*.html") -Destination templates
-```
-
-Copy the **whole flat folder's HTML files**, not just `page.html`. There are no component subfolders. Replace `project.yaml` with this complete version:
+**Working directory: `RDocsTutorial`.** Create a `templates` folder inside `RDocsTutorial`. For this walkthrough, copy all `.html` files and `style.css` from the template folder chosen during setup into `RDocsTutorial\templates`. There are no component subfolders. A complete copy is optional: you can instead supply only the files you want to override. Replace `project.yaml` with this complete version:
 
 ```yaml
 sourceDirectory: content
@@ -196,31 +151,26 @@ documents:
 
 The second declaration uses the **same input**. Only its output extension changes. `.html` or `.HTML` selects Markdown-to-HTML rendering after RDoc evaluation; all other extensions receive the evaluated text unchanged. Renaming the output to `.txt`, for example, would still produce the Markdown text from step 2, not HTML.
 
-`templateDirectory` is required for projects with HTML outputs and is also relative to the project file. Without a document `template` setting, the HTML page shell defaults to `page.html`. To explicitly select it, you could add `template: page.html` to the HTML declaration only. Custom page selections must be single filenames ending in lowercase `.html`, not paths.
+`templateDirectory` selects a per-file override directory and is relative to the project file. This tutorial specifies it to use the local copy; if omitted, the embedded kit is used. The supplied directory must exist and be valid and accessible, even if it is empty. Without a document `template` setting, the HTML page shell defaults to `page.html`. To explicitly select it, you could add `template: page.html` to the HTML declaration only. Custom page selections must be single filenames ending in lowercase `.html`, not paths; a named page absent from both the directory and embedded kit fails.
 
-Fragment templates have fixed names, such as `heading.html`, `paragraph.html`, `text.html`, `bold.html`, `unordered-list.html`, and `list-item.html` for this document. RDocs reads the selected page shell and required fragments at render time. Missing or invalid required templates fail then; unused templates are not prevalidated and there is no embedded fallback. Keep the provided files intact.
+Fragment templates have fixed names, such as `heading.html`, `paragraph.html`, `text.html`, `bold.html`, `unordered-list.html`, and `list-item.html` for this document. RDocs reads the selected page shell, required fragments, and the stylesheet referenced by its `{{style}}` placeholder at render time. Each supplied file wins independently; if absent, the matching embedded file is used. A needed unreadable override or malformed HTML template fails instead of falling back; unused templates are not prevalidated. Keep the copied files intact to reproduce this walkthrough.
 
-Build again and inspect the outputs:
+Build again:
 
-```powershell
-& $RDocs build project.yaml
-if ($LASTEXITCODE -ne 0) { throw "Markdown and HTML build failed" }
-Get-ChildItem output
-Get-Content output\workshop.md
-Get-Content output\workshop.html
-Start-Process (Join-Path $TutorialRoot "output\workshop.html")
+```console
+RDocs.exe build project.yaml
 ```
 
-Expected: `workshop.md` is replaced with the same Markdown and `workshop.html` is created. The HTML has `<!DOCTYPE html>`, `<title>Workshop plan</title>`, and evaluated headings, paragraphs, bold text, and a list. Open the `.html` file itself in your browser, not the `.rdoc` or Markdown file.
+Inspect `output\workshop.md` and `output\workshop.html` in an editor. Expected: `workshop.md` is replaced with the same Markdown and `workshop.html` is created. The HTML has `<!DOCTYPE html>`, `<title>Workshop plan</title>`, and evaluated headings, paragraphs, bold text, and a list. Open the `.html` file itself in your browser, not the `.rdoc` or Markdown file.
 
 ![Generated HTML page with Workshop plan heading, bold six participants, three sessions, eighteen total places, and a bulleted checklist](screenshots/project-build-html.png)
 
-*Step 4: the actual generated `output\workshop.html` opened in a browser. The page was captured before the default shell gained its `rdocs.css` link. This tutorial does not copy the stylesheet, so the browser still supplies default fonts, margins, and list styling. To enable the current styling, copy `rdocs.css` from the supplied template folder beside `workshop.html`. No navigation or preview reconstruction was added.*
+*Step 4: an earlier generated `output\workshop.html` opened in a browser, before the default shell included styling. Current output includes the stylesheet inline and will look different. No navigation or preview reconstruction was added.*
 
 Final folder structure, including every supplied canonical template:
 
 ```text
-rdocs-tutorial-<unique-id>\
+RDocsTutorial\
   project.yaml
   content\
     workshop.rdoc
@@ -250,6 +200,7 @@ rdocs-tutorial-<unique-id>\
     page.html
     paragraph.html
     strikethrough.html
+    style.css
     subscript.html
     superscript.html
     table-cell.html
@@ -266,19 +217,16 @@ Keep source, output, and template roots separate; they must not overlap. Documen
 
 ## Run the checked-in examples
 
-The companion [RDoc](content/workshop.rdoc), [Markdown project](project-markdown.yaml), and [mixed-output project](project.yaml) match this walkthrough. The checked-in mixed project uses `templateDirectory: ../../../src/RDocs.Core/Rendering/HTML/Templates` instead of a local copy, so the repository does **not** duplicate the template kit. That root path is relative to `docs/tutorials/rdoc-to-html/project.yaml`. When moving the example outside the checkout, use step 4's `templates` copy and its complete project file instead.
+The companion [RDoc](content/workshop.rdoc), [Markdown project](project-markdown.yaml), and [mixed-output project](project.yaml) match this walkthrough. The checked-in mixed project uses `templateDirectory: ../../../src/RDocs.Core/Rendering/HTML/Templates` instead of a local copy, so the repository does **not** duplicate the template kit. That root path is relative to `docs/tutorials/rdoc-to-html/project.yaml`. When moving the example outside the checkout, use step 4's `templates` copy and its complete project file, or omit `templateDirectory` to use the embedded kit.
 
 **Working directory: repository root.** Build both example stages:
 
-```powershell
+```console
 dotnet run --project src\RDocs -- build docs\tutorials\rdoc-to-html\project-markdown.yaml
-if ($LASTEXITCODE -ne 0) { throw "Markdown example failed" }
 dotnet run --project src\RDocs -- build docs\tutorials\rdoc-to-html\project.yaml
-if ($LASTEXITCODE -ne 0) { throw "Mixed-output example failed" }
-Start-Process (Join-Path (Get-Location).Path "docs\tutorials\rdoc-to-html\output\workshop.html")
 ```
 
-These commands write `workshop.md` and `workshop.html` under this tutorial's ignored `output` folder. They can be repeated because `build` replaces its declared outputs. The standalone `render` example is step 2, using its separate `single` output folder.
+These commands write `workshop.md` and `workshop.html` under this tutorial's ignored `output` folder. Open `docs\tutorials\rdoc-to-html\output\workshop.html` in a browser to view it. The commands can be repeated because `build` replaces its declared outputs. The standalone `render` example is step 2, using its separate `single` output folder.
 
 The screenshots were captured from outputs of the real CLI built from the repository after PR #44. Both Markdown images display generated source in a minimal viewer; the HTML image captures the generated file directly. The arithmetic result, file contents, identical Markdown outputs, repeat build, and single-render no-overwrite behavior were checked.
 

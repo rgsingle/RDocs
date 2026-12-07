@@ -111,10 +111,30 @@ namespace RDocs.CLI
             {
                 "render" => ParseRender(args, 1),
                 "build" => ParseBuild(args),
+                "init" => ParseInit(args),
                 "help" => ParseHelp(args),
                 _ => CommandLineParseResult.Failure(
                     $"Unknown command '{command.Name}'.")
             };
+
+        /// <summary>Parses the target directory for project initialization.</summary>
+        private CommandLineParseResult ParseInit(IReadOnlyList<string> args)
+        {
+            var options = _optionParser.Parse(_grammar.Init, args, 1);
+            if (!options.IsSuccess)
+                return CommandLineParseResult.Failure(options.Error!, _grammar.Init.Name);
+            if (options.HelpRequested)
+            {
+                if (options.PositionalArguments.Count > 0 || options.Values.Count > 1)
+                    return CommandLineParseResult.Failure(
+                        "Help options cannot be combined with other arguments or options.", _grammar.Init.Name);
+                return CommandLineParseResult.Success(CliCommand.Help(_grammar.Init.Name));
+            }
+            var arguments = _argumentParser.Parse(_grammar.Init, options.PositionalArguments);
+            if (!arguments.IsSuccess)
+                return CommandLineParseResult.Failure(arguments.Error!, _grammar.Init.Name);
+            return CommandLineParseResult.Success(CliCommand.Init(arguments.Values["directory"]));
+        }
 
         /// <summary>
         /// Parses the project-file argument for a batch build.
@@ -153,8 +173,10 @@ namespace RDocs.CLI
                     _grammar.Build.Name);
             }
 
+            if (!TryParseLineEndings(options.Values.GetValueOrDefault("--line-endings"), out var lineEndings))
+                return CommandLineParseResult.Failure("Option '--line-endings' must be 'lf' or 'crlf'.", _grammar.Build.Name);
             return CommandLineParseResult.Success(
-                CliCommand.Build(arguments.Values["project-file"]));
+                CliCommand.Build(arguments.Values["project-file"], lineEndings));
         }
 
         /// <summary>
@@ -223,16 +245,25 @@ namespace RDocs.CLI
             }
 
             var templateDirectory = options.Values.GetValueOrDefault("--templates");
-            if (string.Equals(Path.GetExtension(outputPath), ".html", StringComparison.OrdinalIgnoreCase) &&
-                templateDirectory is null)
-            {
-                return CommandLineParseResult.Failure(
-                    "The '--templates' option is required for .html output.",
-                    _grammar.Render.Name);
-            }
-
+            if (!TryParseLineEndings(options.Values.GetValueOrDefault("--line-endings"), out var lineEndings))
+                return CommandLineParseResult.Failure("Option '--line-endings' must be 'lf' or 'crlf'.", _grammar.Render.Name);
             return CommandLineParseResult.Success(
-                CliCommand.Render(inputPath, outputPath, templateDirectory));
+                CliCommand.Render(inputPath, outputPath, templateDirectory, lineEndings));
+        }
+
+        /// <summary>Parses an optional output line-ending selection.</summary>
+        private static bool TryParseLineEndings(string? value, out LineEndingMode? mode)
+        {
+            mode = null;
+            if (value is null)
+                return true;
+            if (string.Equals(value, "lf", StringComparison.OrdinalIgnoreCase))
+                mode = LineEndingMode.Lf;
+            else if (string.Equals(value, "crlf", StringComparison.OrdinalIgnoreCase))
+                mode = LineEndingMode.CrLf;
+            else
+                return false;
+            return true;
         }
 
         /// <summary>

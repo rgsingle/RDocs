@@ -392,6 +392,171 @@ namespace RDocs.Tests.CLI
             Assert.AreEqual("# Second", File.ReadAllText(Path.Combine(Output, "extensionless")).Trim());
         }
 
+        /// <summary>Uses the built-in kit and inlines CSS independently of declared assets.</summary>
+        [TestMethod]
+        public void Build_WithoutTemplateDirectory_UsesBuiltInKit()
+        {
+            File.WriteAllText(ProjectPath,
+                """
+                sourceDirectory: content
+                outputDirectory: output
+                documents:
+                  - input: two.rdoc
+                    output: guide/index.HTML
+                  - input: two.rdoc
+                    output: named.html
+                    template: page.html
+                  - input: two.rdoc
+                    output: raw.md
+                assets:
+                  source: static
+                  destination: assets
+                """);
+
+            using (var project = RDocProject.Load(ProjectPath))
+            {
+                Assert.IsNull(project.TemplateDirectory);
+                project.Render();
+                project.Build();
+            }
+
+            string html = File.ReadAllText(Path.Combine(Output, "guide", "index.HTML"));
+            StringAssert.Contains(html, "<h1>Second</h1>");
+            StringAssert.Contains(html, "<style>:root {");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "named.html")), "<h1>Second</h1>");
+            Assert.AreEqual("# Second", File.ReadAllText(Path.Combine(Output, "raw.md")).Trim());
+            Assert.IsFalse(File.Exists(Path.Combine(Output, "assets", "style.css")));
+        }
+
+        /// <summary>Inlines styles into root and nested pages without publishing CSS files.</summary>
+        [TestMethod]
+        public void Build_BuiltInWithoutAssets_InlinesStylesForEveryPage()
+        {
+            File.WriteAllText(ProjectPath,
+                "sourceDirectory: content\noutputDirectory: output\ndocuments:\n" +
+                "  - input: two.rdoc\n    output: index.html\n" +
+                "  - input: two.rdoc\n    output: nested/one.html\n" +
+                "  - input: two.rdoc\n    output: nested/two.html\n");
+            Build();
+            foreach (string page in new[] { "index.html", "nested/one.html", "nested/two.html" })
+                StringAssert.Contains(File.ReadAllText(Path.Combine(Output, page)), "<style>:root {");
+            Assert.IsFalse(File.Exists(Path.Combine(Output, "style.css")));
+            Assert.IsFalse(File.Exists(Path.Combine(Output, "nested", "style.css")));
+        }
+
+        /// <summary>Preserves unrelated stylesheet files while replacing declared project output.</summary>
+        [TestMethod]
+        public void Build_ExistingStylesheet_IsNotUsedOrOverwritten()
+        {
+            File.WriteAllText(ProjectPath,
+                "sourceDirectory: content\noutputDirectory: output\ndocuments:\n  - input: two.rdoc\n    output: index.html\n");
+            Directory.CreateDirectory(Output);
+            File.WriteAllText(Path.Combine(Output, "index.html"), "previous page");
+            File.WriteAllText(Path.Combine(Output, "style.css"), "custom css");
+            Build();
+            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "index.html")), "<style>:root {");
+            Assert.AreEqual("custom css", File.ReadAllText(Path.Combine(Output, "style.css")));
+        }
+
+        /// <summary>Explicitly declared stylesheet assets retain the existing asset overwrite behavior.</summary>
+        [TestMethod]
+        public void Build_DeclaredStylesheet_RemainsAnIndependentAsset()
+        {
+            File.WriteAllText(ProjectPath,
+                "sourceDirectory: content\noutputDirectory: output\ndocuments:\n  - input: two.rdoc\n    output: index.html\nassets:\n  source: static\n  destination: assets\n");
+            File.WriteAllText(Path.Combine(_root, "content", "static", "rdocs.css"), "declared");
+            Directory.CreateDirectory(Path.Combine(Output, "assets"));
+            File.WriteAllText(Path.Combine(Output, "assets", "rdocs.css"), "old");
+            Build();
+            Assert.AreEqual("declared", File.ReadAllText(Path.Combine(Output, "assets", "rdocs.css")));
+            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "index.html")), "<style>:root {");
+        }
+
+        /// <summary>Allows a declared raw document to use the former implicit stylesheet path.</summary>
+        [TestMethod]
+        public void Build_DocumentNamedStyleCss_DoesNotConflict()
+        {
+            File.WriteAllText(ProjectPath,
+                "sourceDirectory: content\noutputDirectory: output\ndocuments:\n" +
+                "  - input: two.rdoc\n    output: index.html\n" +
+                "  - input: two.rdoc\n    output: style.css\n");
+            Build();
+            Assert.AreEqual("# Second", File.ReadAllText(Path.Combine(Output, "style.css")).Trim());
+            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "index.html")), "<style>:root {");
+        }
+
+        /// <summary>Does not fall back when a selected embedded page is absent.</summary>
+        [TestMethod]
+        public void Build_BuiltInMissingPage_PublishesNothing()
+        {
+            File.WriteAllText(ProjectPath,
+                "sourceDirectory: content\noutputDirectory: output\ndocuments:\n  - input: two.rdoc\n    output: index.html\n    template: missing.html\n");
+            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build());
+            Assert.IsInstanceOfType<FileNotFoundException>(failure.InnerException);
+            StringAssert.Contains(failure.InnerException!.Message, "missing.html");
+            Assert.IsFalse(Directory.Exists(Output));
+        }
+
+        /// <summary>Combines sparse overrides and embedded files for root and nested project pages.</summary>
+        [TestMethod]
+        public void Build_SparseOverrides_UseBuiltInsPerFile()
+        {
+            string templates = Path.Combine(_root, "sparse");
+            Directory.CreateDirectory(templates);
+            File.WriteAllText(Path.Combine(templates, "heading.html"), "<header>{{children}}</header>");
+            File.WriteAllText(Path.Combine(templates, "style.css"), "body { color: red; }");
+            File.WriteAllText(Path.Combine(templates, "custom.html"), "<title>{{title}}</title><style>{{style}}</style><main>{{body}}</main>");
+            File.WriteAllText(Path.Combine(_root, "content", "two.rdoc"), "---\n# A & B");
+            File.WriteAllText(ProjectPath,
+                "sourceDirectory: content\ntemplateDirectory: sparse\noutputDirectory: output\ndocuments:\n" +
+                "  - input: two.rdoc\n    output: index.html\n" +
+                "  - input: two.rdoc\n    output: nested/index.html\n    template: custom.html\n");
+            Build();
+            foreach (string output in new[] { "index.html", "nested/index.html" })
+            {
+                string html = File.ReadAllText(Path.Combine(Output, output));
+                StringAssert.Contains(html, "<title>A &amp; B</title>");
+                StringAssert.Contains(html, "<header>A &amp; B</header>");
+                StringAssert.Contains(html, "<style>body { color: red; }</style>");
+            }
+        }
+
+        /// <summary>Rejects missing, non-directory, and unknown named-page override selections.</summary>
+        [TestMethod]
+        [DataRow("missing")]
+        [DataRow("file")]
+        [DataRow("unknown")]
+        public void Build_InvalidOverrideSelection_PublishesNothing(string choice)
+        {
+            string path = Path.Combine(_root, "sparse");
+            if (choice == "file") File.WriteAllText(path, "not a directory");
+            if (choice == "unknown") Directory.CreateDirectory(path);
+            File.WriteAllText(ProjectPath,
+                "sourceDirectory: content\ntemplateDirectory: sparse\noutputDirectory: output\ndocuments:\n" +
+                "  - input: two.rdoc\n    output: index.html\n" +
+                (choice == "unknown" ? "    template: missing.html\n" : ""));
+            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build());
+            StringAssert.Contains(failure.InnerException!.Message, choice == "unknown" ? "missing.html" : path);
+            Assert.IsFalse(Directory.Exists(Output));
+        }
+
+        /// <summary>Leaves project outputs untouched if a stylesheet override is unreadable.</summary>
+        [TestMethod]
+        public void Build_InvalidStylesheetOverride_PreservesExistingOutput()
+        {
+            File.WriteAllText(Path.Combine(_root, "templates", "page.html"),
+                "<title>{{title}}</title><style>{{style}}</style>{{body}}");
+            Directory.CreateDirectory(Path.Combine(_root, "templates", "style.css"));
+            File.WriteAllText(ProjectPath,
+                "sourceDirectory: content\ntemplateDirectory: templates\noutputDirectory: output\ndocuments:\n  - input: two.rdoc\n    output: index.html\n");
+            Directory.CreateDirectory(Output);
+            File.WriteAllText(Path.Combine(Output, "index.html"), "previous");
+            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build());
+            Assert.AreEqual("document render", failure.Stage);
+            StringAssert.Contains(failure.InnerException!.Message, "style.css");
+            Assert.AreEqual("previous", File.ReadAllText(Path.Combine(Output, "index.html")));
+        }
+
         /// <summary>Defers selected template errors and ignores invalid unused templates.</summary>
         [TestMethod]
         public void Build_InvalidSelectedTemplate_PreservesEarlierAndExistingOutputs()

@@ -114,7 +114,7 @@ namespace RDocs.Tests.Core
         [DataRow("sourceDirectory: content\ntemplateDirectory: templates\noutputDirectory: rendered\ndocuments:\n  - input: one.rdoc\n    output: one.html\n    template: ../page.html\n")]
         [DataRow("sourceDirectory: content\noutputDirectory: rendered\nunknown: value\ndocuments:\n  - input: one.rdoc\n    output: one.md\n")]
         [DataRow("sourceDirectory: content\noutputDirectory: rendered\ndocuments:\n  - input: one.txt\n    output: one.md\n")]
-        [DataRow("sourceDirectory: content\noutputDirectory: rendered\ndocuments:\n  - input: one.rdoc\n    output: one.html\n")]
+        [DataRow("sourceDirectory: content\ntemplateDirectory: ''\noutputDirectory: rendered\ndocuments:\n  - input: one.rdoc\n    output: one.html\n")]
         [DataRow("sourceDirectory: content\noutputDirectory: rendered\ndocuments:\n  - input: one.rdoc\n    output: one.md\n  - input: one.rdoc\n    output: one.md\n")]
         [DataRow("sourceDirectory: content\noutputDirectory: rendered\ndocuments:\n  - input: one.rdoc\n    output: docs\n  - input: one.rdoc\n    output: docs/index.md\n")]
         [DataRow("sourceDirectory: content\noutputDirectory: rendered\ndocuments:\n  - input: one.rdoc\n    output: assets/page.md\nassets:\n  source: static\n  destination: assets\n")]

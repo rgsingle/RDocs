@@ -48,7 +48,20 @@ public sealed class DiagnosticPresenterTests
             "Usage: RDocs render <input> [output] [options]");
         StringAssert.Contains(help, "-o, --output <value>");
         StringAssert.Contains(help, "--templates <value>");
+        StringAssert.Contains(help, "missing files use the built-in kit");
+        StringAssert.Contains(help, "--line-endings <value>");
+        StringAssert.Contains(help, "--line-endings <value> Normalize");
         StringAssert.Contains(help, "-h, --help");
+    }
+
+    /// <summary>Shows the line-ending option in project build help.</summary>
+    [TestMethod]
+    public void WriteHelp_BuildCommand_ShowsLineEndings()
+    {
+        var console = new MemoryConsole();
+        new DiagnosticPresenter().WriteHelp(console, "build");
+        StringAssert.Contains(console.Out.ToString(), "--line-endings <value>");
+        StringAssert.Contains(console.Out.ToString(), "--line-endings <value> Normalize");
     }
 
     /// <summary>

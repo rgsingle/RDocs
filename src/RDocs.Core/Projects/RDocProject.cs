@@ -112,8 +112,6 @@ namespace RDocs.Core.Projects
                 string? template = null;
                 if (html)
                 {
-                    if (templates is null)
-                        throw new InvalidDataException("project.templateDirectory is required for HTML output.");
                     template = entry.ContainsKey("template") ? RequiredString(entry, "template", location) : "page.html";
                     if (!MarkdownRenderer.IsValidPageTemplateFilename(template))
                         throw new InvalidDataException($"{location}.template must be a single filename with a lowercase .html extension.");
@@ -146,6 +144,10 @@ namespace RDocs.Core.Projects
         /// <remarks>Project operations and workspace paths must not be changed concurrently.</remarks>
         /// <param name="writeOutput">Optional callback invoked after each staged document is complete.</param>
         public void Render(Action<string, string, string, string?>? writeOutput = null)
+            => Render(writeOutput, null);
+
+        /// <summary>Renders documents using an optional post-render transformation.</summary>
+        internal void Render(Action<string, string, string, string?>? writeOutput, Func<string, string>? transform)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (_temporaryDirectory is not null)
@@ -163,10 +165,10 @@ namespace RDocs.Core.Projects
                     destination = document.OutputPath;
                     string stagedPath = GetRenderedPath(document.OutputPath);
                     ProjectPaths.CheckPath(document.InputPath);
-                    if (document.Template is not null)
+                    if (document.Template is not null && TemplateDirectory is not null)
                     {
-                        ProjectPaths.CheckPath(TemplateDirectory!);
-                        ProjectPaths.CheckPath(Path.Combine(TemplateDirectory!, document.Template));
+                        ProjectPaths.CheckPath(TemplateDirectory);
+                        ProjectPaths.CheckPath(Path.Combine(TemplateDirectory, document.Template));
                     }
                     string assetBasePath = document.Template is not null && Assets is not null
                         ? GetAssetBasePath(Path.GetDirectoryName(document.OutputPath)!, Assets.DestinationDirectory)
@@ -178,6 +180,8 @@ namespace RDocs.Core.Projects
                     string rendered = html
                         ? renderer.RenderHTML(TemplateDirectory, document.Template, assetBasePath)
                         : renderer.RenderMarkdown();
+                    if (transform is not null)
+                        rendered = transform(rendered);
                     Directory.CreateDirectory(Path.GetDirectoryName(stagedPath)!);
                     using (var stream = new FileStream(stagedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))

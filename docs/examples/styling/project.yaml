@@ -6,6 +6,3 @@ documents:
     output: styling-sample.html
   - input: showcase.rdoc
     output: guide/styling-sample.html
-assets:
-  source: static
-  destination: assets
