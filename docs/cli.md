@@ -29,7 +29,7 @@ RDocs.exe render example.rdoc --output out.html --templates path\to\templates
 
 The built-in `page.html` links `rdocs.css` beside a standalone generated page. Built-in rendering publishes the stylesheet there, reuses an identical file, and fails without overwriting different existing content. With custom templates, `render` does not publish CSS automatically. A project with declared assets instead calculates a relative URL prefix to the asset destination; custom page templates can use the optional `{{assetBasePath}}` placeholder or omit the stylesheet link. An explicitly supplied template directory is authoritative: missing or invalid templates are errors, not a fallback to built-ins.
 
-Other output extensions receive the rendered RDoc text as raw UTF-8 without a byte-order mark; Markdown, HTML, and expression values are not escaped or converted in this mode. A single `render` never overwrites an existing output file. Rendering completes before output is written, and the output is published only after it has been fully written.
+Other output extensions receive the rendered RDoc text as raw UTF-8 without a byte-order mark; Markdown, HTML, and expression values are not escaped or converted in this mode except for an explicitly requested line-ending conversion described below. A single `render` never overwrites an existing output file. Rendering completes before output is written, and the output is published only after it has been fully written.
 
 For built-in HTML, stylesheet conflicts are checked before the page is published. If stylesheet publication succeeds but page publication subsequently fails, the new stylesheet remains and the diagnostic identifies it.
 
@@ -79,6 +79,17 @@ A built-in HTML project publishes `rdocs.css` in the declared asset destination,
 A build writes its resolved project and output roots to standard output, then prints each document after rendering to temporary storage and again after publication, with its selected `HTML` or `raw` mode. It prints each asset file after it is copied as bytes, regardless of extension, and each asset directory after it is prepared. Newly published built-in stylesheets are reported; identical reused stylesheets are not. `published` and `copied` do not indicate whether a destination previously existed. An empty asset tree still reports its prepared directory.
 
 On failure, the diagnostic goes to standard error and identifies whether project loading, document rendering, or final publication failed, with paths where known. Successful operations already printed to standard output remain completed; the failed operation is not reported as successful. A render-stage failure leaves final outputs untouched; a publication-stage failure may leave earlier outputs in place. Temporary render files are removed after the build or on failure. If cleanup fails, the diagnostic also identifies the temporary path and says it may remain.
+
+## Output line endings
+
+Both `render` and `build` accept `--line-endings lf` or `--line-endings crlf`:
+
+```console
+RDocs.exe render example.rdoc --output example.html --line-endings crlf
+RDocs.exe build project.yaml --line-endings lf
+```
+
+By default, rendered output retains its existing line endings. When the option is supplied, all CRLF, LF, and lone CR sequences in each completed generated document are converted to the chosen format before writing, including line endings inside code blocks and other literal content. This applies to HTML and raw/Markdown outputs; copied assets, templates, source documents, stylesheets, and files created by `init` are not converted. Values are case-insensitive; other values are usage errors.
 
 ## Create a project
 

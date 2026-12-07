@@ -8,6 +8,131 @@ namespace RDocs.Tests.CLI;
 [TestClass]
 public sealed class RDocApplicationTests
 {
+    /// <summary>Normalizes completed raw and HTML output while preserving default mixed endings.</summary>
+    [TestMethod]
+    [DataRow("lf", ".md")]
+    [DataRow("crlf", ".md")]
+    [DataRow("lf", ".html")]
+    [DataRow("crlf", ".html")]
+    public void Run_Render_LineEndings_ConvertsCompletedDocument(string mode, string extension)
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "mixed.rdoc");
+            string mixed = "# Mixed\r\n\n```\nfirst\r\nsecond\nthird\rfourth\n```\n";
+            File.WriteAllText(input, "---\n" + mixed);
+            string baseline = Path.Combine(directory, "default" + extension);
+            string selected = Path.Combine(directory, "selected" + extension);
+            var console = new MemoryConsole();
+            var application = CreateApplication(console);
+            Assert.AreEqual(0, application.Run(["render", input, baseline]), console.Error.ToString());
+            Assert.AreEqual(0, application.Run(["render", input, selected, "--line-endings", mode]), console.Error.ToString());
+            string original = File.ReadAllText(baseline);
+            string converted = File.ReadAllText(selected);
+            string expected = original.Replace("\r\n", "\n").Replace('\r', '\n');
+            if (mode == "crlf")
+                expected = expected.Replace("\n", "\r\n");
+            Assert.AreEqual(expected, converted);
+            if (extension == ".md")
+                Assert.AreEqual(mixed, original);
+            else
+            {
+                string newline = mode == "crlf" ? "\r\n" : "\n";
+                StringAssert.Contains(converted, "<pre><code>first" + newline + "second" + newline +
+                    "third" + newline + "fourth" + newline + "</code></pre>");
+            }
+            StringAssert.Contains(converted, "first");
+            StringAssert.Contains(converted, "third");
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    /// <summary>Converts output without rewriting an explicitly supplied template.</summary>
+    [TestMethod]
+    [DataRow("lf")]
+    [DataRow("crlf")]
+    public void Run_Render_LineEndings_LeavesCustomTemplateUnchanged(string mode)
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "empty.rdoc");
+            string template = Path.Combine(directory, "page.html");
+            string output = Path.Combine(directory, "result.html");
+            const string page = "<title>{{title}}</title>\r\n<main>{{body}}</main>\n<!-- a\rb -->";
+            File.WriteAllText(input, "---\n");
+            File.WriteAllText(template, page);
+            var console = new MemoryConsole();
+            Assert.AreEqual(0, CreateApplication(console).Run(
+                ["render", input, output, "--templates", directory, "--line-endings", mode]), console.Error.ToString());
+            string expected = "<title>Untitled</title>\n<main></main>\n<!-- a\nb -->";
+            if (mode == "crlf")
+                expected = expected.Replace("\n", "\r\n");
+            Assert.AreEqual(expected, File.ReadAllText(output));
+            Assert.AreEqual(page, File.ReadAllText(template));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    /// <summary>Normalizes each generated project document without changing copied assets.</summary>
+    [TestMethod]
+    [DataRow("lf")]
+    [DataRow("crlf")]
+    public void Run_Build_LineEndings_ConvertsDocumentsButNotAssets(string mode)
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "content", "mixed.rdoc");
+            File.WriteAllText(input, "---\n# Mixed\r\n\n```\nfirst\r\nsecond\nthird\rfourth\n```\n");
+            string asset = Path.Combine(directory, "content", "static", "mixed.txt");
+            byte[] assetBytes = System.Text.Encoding.UTF8.GetBytes("a\r\nb\nc\rd");
+            File.WriteAllBytes(asset, assetBytes);
+            string project = Path.Combine(directory, "project.yaml");
+            const string yaml = "sourceDirectory: content\noutputDirectory: {0}\ndocuments:\n" +
+                "  - input: mixed.rdoc\n    output: result.md\n  - input: mixed.rdoc\n    output: result.html\n" +
+                "assets:\n  source: static\n  destination: assets\n";
+            var console = new MemoryConsole();
+            var application = CreateApplication(console);
+            File.WriteAllText(project, string.Format(yaml, "baseline"));
+            Assert.AreEqual(0, application.Run(["build", project]), console.Error.ToString());
+            File.WriteAllText(project, string.Format(yaml, "converted"));
+            Assert.AreEqual(0, application.Run(["build", project, "--line-endings", mode]), console.Error.ToString());
+            foreach (string name in new[] { "result.md", "result.html" })
+            {
+                string original = File.ReadAllText(Path.Combine(directory, "baseline", name));
+                string expected = original.Replace("\r\n", "\n").Replace('\r', '\n');
+                if (mode == "crlf")
+                    expected = expected.Replace("\n", "\r\n");
+                Assert.AreEqual(expected, File.ReadAllText(Path.Combine(directory, "converted", name)));
+            }
+            CollectionAssert.AreEqual(assetBytes, File.ReadAllBytes(Path.Combine(directory, "converted", "assets", "mixed.txt")));
+            CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "templates", "rdocs.css")),
+                File.ReadAllBytes(Path.Combine(directory, "converted", "assets", "rdocs.css")));
+            Assert.AreEqual("---\n# Mixed\r\n\n```\nfirst\r\nsecond\nthird\rfourth\n```\n", File.ReadAllText(input));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    /// <summary>Rejects invalid line-ending choices before reading input or publishing output.</summary>
+    [TestMethod]
+    public void Run_InvalidLineEndings_IsUsageFailure()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            var console = new MemoryConsole();
+            var application = CreateApplication(console);
+            string output = Path.Combine(directory, "result.md");
+            Assert.AreEqual((int)ExitCode.UsageFailure,
+                application.Run(["render", Path.Combine(directory, "missing.rdoc"), output, "--line-endings", "native"]));
+            Assert.IsFalse(File.Exists(output));
+            StringAssert.Contains(console.Error.ToString(), "--line-endings");
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     /// <summary>
     /// Verifies help succeeds and describes the render command.
     /// </summary>

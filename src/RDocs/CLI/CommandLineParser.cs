@@ -173,8 +173,10 @@ namespace RDocs.CLI
                     _grammar.Build.Name);
             }
 
+            if (!TryParseLineEndings(options.Values.GetValueOrDefault("--line-endings"), out var lineEndings))
+                return CommandLineParseResult.Failure("Option '--line-endings' must be 'lf' or 'crlf'.", _grammar.Build.Name);
             return CommandLineParseResult.Success(
-                CliCommand.Build(arguments.Values["project-file"]));
+                CliCommand.Build(arguments.Values["project-file"], lineEndings));
         }
 
         /// <summary>
@@ -243,8 +245,25 @@ namespace RDocs.CLI
             }
 
             var templateDirectory = options.Values.GetValueOrDefault("--templates");
+            if (!TryParseLineEndings(options.Values.GetValueOrDefault("--line-endings"), out var lineEndings))
+                return CommandLineParseResult.Failure("Option '--line-endings' must be 'lf' or 'crlf'.", _grammar.Render.Name);
             return CommandLineParseResult.Success(
-                CliCommand.Render(inputPath, outputPath, templateDirectory));
+                CliCommand.Render(inputPath, outputPath, templateDirectory, lineEndings));
+        }
+
+        /// <summary>Parses an optional output line-ending selection.</summary>
+        private static bool TryParseLineEndings(string? value, out LineEndingMode? mode)
+        {
+            mode = null;
+            if (value is null)
+                return true;
+            if (string.Equals(value, "lf", StringComparison.OrdinalIgnoreCase))
+                mode = LineEndingMode.Lf;
+            else if (string.Equals(value, "crlf", StringComparison.OrdinalIgnoreCase))
+                mode = LineEndingMode.CrLf;
+            else
+                return false;
+            return true;
         }
 
         /// <summary>

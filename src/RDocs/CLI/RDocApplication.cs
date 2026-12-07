@@ -95,7 +95,7 @@ namespace RDocs.CLI
 
             bool builtInHtml = command.TemplateDirectory is null &&
                 string.Equals(Path.GetExtension(command.OutputPath), ".html", StringComparison.OrdinalIgnoreCase);
-            return WriteOutput(command.OutputPath!, rendered, builtInHtml);
+            return WriteOutput(command.OutputPath!, LineEndingConverter.Convert(rendered, command.LineEndings), builtInHtml);
         }
 
         /// <summary>
@@ -130,7 +130,7 @@ namespace RDocs.CLI
                     {
                         string selectedMode = mode is null ? string.Empty : $" [{mode}]";
                         _console.Out.WriteLine($"  {operation}: {source} -> {destination}{selectedMode}");
-                    });
+                    }, command.LineEndings is null ? null : rendered => LineEndingConverter.Convert(rendered, command.LineEndings));
                 }
                 catch (RDocProjectBuildException exception)
                 {

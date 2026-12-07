@@ -51,6 +51,47 @@ public sealed class CommandLineParserTests
         Assert.AreEqual("docs/build.yaml", result.Command.ProjectFilePath);
     }
 
+    /// <summary>Parses optional output line endings for both render and build commands.</summary>
+    [TestMethod]
+    [DataRow("lf", LineEndingMode.Lf)]
+    [DataRow("CRLF", LineEndingMode.CrLf)]
+    public void Parse_LineEndings_SelectsRequestedFormat(string value, LineEndingMode expected)
+    {
+        var render = _parser.Parse(["render", "input.rdoc", "output.html", "--line-endings", value]);
+        var legacy = _parser.Parse(["input.rdoc", "output.md", $"--line-endings={value}"]);
+        var build = _parser.Parse(["build", "project.yaml", "--line-endings", value]);
+        Assert.IsTrue(render.IsSuccess);
+        Assert.IsTrue(legacy.IsSuccess);
+        Assert.IsTrue(build.IsSuccess);
+        Assert.AreEqual(expected, render.Command!.LineEndings);
+        Assert.AreEqual(expected, legacy.Command!.LineEndings);
+        Assert.AreEqual(expected, build.Command!.LineEndings);
+        Assert.IsNull(_parser.Parse(["build", "project.yaml"]).Command!.LineEndings);
+        Assert.IsFalse(_parser.Parse(["init", "project", "--line-endings", value]).IsSuccess);
+    }
+
+    /// <summary>Rejects missing, invalid, and duplicate line-ending options as usage errors.</summary>
+    [TestMethod]
+    [DataRow("render")]
+    [DataRow("build")]
+    public void Parse_LineEndings_RejectsInvalidValues(string command)
+    {
+        string[] prefix = command == "render" ? ["render", "input.rdoc", "output.md"] : ["build", "project.yaml"];
+        foreach (string[] suffix in new[]
+        {
+            new[] { "--line-endings" },
+            new[] { "--line-endings=" },
+            new[] { "--line-endings", "native" },
+            new[] { "--line-endings", "lf", "--line-endings", "crlf" }
+        })
+        {
+            var result = _parser.Parse(prefix.Concat(suffix).ToArray());
+            Assert.IsFalse(result.IsSuccess);
+            Assert.AreEqual(command, result.UsageCommand);
+            StringAssert.Contains(result.Error!, "--line-endings");
+        }
+    }
+
     /// <summary>
     /// Accepts omitted HTML templates and preserves an explicitly supplied path.
     /// </summary>

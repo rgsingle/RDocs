@@ -20,6 +20,8 @@ Standalone statement and comment lines are trimmed during parsing; inline sectio
 
 `RenderHTML(templateDirectory, template, assetBasePath)` first calls `RenderMarkdown()`, then parses the resulting text as Markdown and renders it as a complete HTML page. A null template directory selects the kit embedded in Core; an explicit directory is authoritative and does not fall back to embedded files. The page template defaults to `page.html`, and the asset prefix defaults to an empty string. The CLI and project select HTML only for a case-insensitive `.html` output extension; other destinations receive raw text. The CLI's single-file `render` command writes output without replacing an existing destination. The `build` command applies project overrides and replaces declared destinations; it may leave completed outputs in place after a failure. The former public `RDocOutputRenderer` and `RDocRenderer.Render()` APIs have been removed; callers should construct an `RDocRenderer` and select the desired render method.
 
+The CLI optionally normalizes line endings after rendering and before writing each output document, including literal code blocks. Without the option, existing renderer output is preserved. The conversion does not affect assets, source files, or templates.
+
 Counted `FOR` loops have no maximum iteration limit.
 
 ## Markdown Parsing

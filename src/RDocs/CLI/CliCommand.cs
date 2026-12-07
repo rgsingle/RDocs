@@ -40,11 +40,15 @@ namespace RDocs.CLI
         /// <summary>Gets the target directory for project initialization.</summary>
         public string? ProjectDirectory { get; }
 
+        /// <summary>Gets the optional line-ending format for generated documents.</summary>
+        public LineEndingMode? LineEndings { get; }
+
         /// <summary>
         /// Initializes a command whose valid state is provided by a factory method.
         /// </summary>
         private CliCommand(CommandKind kind, string? inputPath, string? outputPath, string? helpTarget, 
-            string? projectFilePath, string? templateDirectory = null, string? projectDirectory = null)
+            string? projectFilePath, string? templateDirectory = null, string? projectDirectory = null,
+            LineEndingMode? lineEndings = null)
         {
             Kind = kind;
             InputPath = inputPath;
@@ -53,6 +57,7 @@ namespace RDocs.CLI
             ProjectFilePath = projectFilePath;
             TemplateDirectory = templateDirectory;
             ProjectDirectory = projectDirectory;
+            LineEndings = lineEndings;
         }
 
         /// <summary>
@@ -65,21 +70,33 @@ namespace RDocs.CLI
         /// Creates a command that renders an input document to an output path.
         /// </summary>
         public static CliCommand Render(string inputPath, string outputPath, string? templateDirectory = null)
+            => Render(inputPath, outputPath, templateDirectory, null);
+
+        /// <summary>Creates a render command with an optional line-ending format.</summary>
+        public static CliCommand Render(string inputPath, string outputPath, string? templateDirectory, LineEndingMode? lineEndings)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(inputPath);
             ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
-            return new(CommandKind.Render, inputPath, outputPath, null, null, templateDirectory);
+            if (lineEndings is not null and not LineEndingMode.Lf and not LineEndingMode.CrLf)
+                throw new ArgumentOutOfRangeException(nameof(lineEndings));
+            return new(CommandKind.Render, inputPath, outputPath, null, null, templateDirectory, lineEndings: lineEndings);
         }
 
         /// <summary>
         /// Creates a command that builds the documents in a project file.
         /// </summary>
         public static CliCommand Build(string projectFilePath)
+            => Build(projectFilePath, null);
+
+        /// <summary>Creates a build command with an optional line-ending format.</summary>
+        public static CliCommand Build(string projectFilePath, LineEndingMode? lineEndings)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(projectFilePath);
+            if (lineEndings is not null and not LineEndingMode.Lf and not LineEndingMode.CrLf)
+                throw new ArgumentOutOfRangeException(nameof(lineEndings));
 
-            return new(CommandKind.Build, null, null, null, projectFilePath);
+            return new(CommandKind.Build, null, null, null, projectFilePath, lineEndings: lineEndings);
         }
 
         /// <summary>Creates a command that initializes a project directory.</summary>

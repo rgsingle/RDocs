@@ -4,6 +4,8 @@ The `build` command uses one project file for document rendering and asset copyi
 
 The project file declares `sourceDirectory` and `outputDirectory`. An optional `templateDirectory` selects custom HTML templates; when omitted, HTML outputs use the built-in kit. Those directory paths are resolved relative to the project file. Optional `data` is a YAML mapping of values applied to each top-level document after its local and imported values.
 
+`build project.yaml --line-endings lf` or `--line-endings crlf` converts line endings in every generated document after rendering, including code blocks. Omitting the option preserves existing output behavior. Asset copies, templates, and source files are not converted. See the [CLI guide](cli.md#output-line-endings) for details.
+
 Each document entry has an `input` relative to `sourceDirectory` and an `output` relative to `outputDirectory`. Inputs are `.rdoc` files. The output extension determines rendering: `.html` outputs parse the evaluated RDoc result as Markdown and render HTML; all other extensions receive the evaluated result as raw text. HTML documents may specify an optional `template` filename. The optional `assets` mapping declares a source directory relative to `sourceDirectory` and a destination directory relative to `outputDirectory`; files and directories are copied recursively with their bytes preserved.
 
 ```yaml

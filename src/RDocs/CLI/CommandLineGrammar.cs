@@ -10,6 +10,8 @@ namespace RDocs.CLI
     {
         private static readonly CommandOptionDefinition _helpOption =
             new("--help", "Show command help.", false, "-h");
+        private static readonly CommandOptionDefinition _lineEndingsOption =
+            new("--line-endings", "Normalize generated documents to lf or crlf.", true);
 
         /// <summary>
         /// Gets the root command.
@@ -54,7 +56,8 @@ namespace RDocs.CLI
                         "Write generated output to this path instead of the positional output argument.",
                         true,
                         "-o"),
-                    new("--templates", "HTML template directory (defaults to built-in templates).", true)
+                    new("--templates", "HTML template directory (defaults to built-in templates).", true),
+                    _lineEndingsOption
                 ]);
 
             Build = new CommandDefinition(
@@ -62,7 +65,7 @@ namespace RDocs.CLI
                 "Render the documents declared in a project file.",
                 "build",
                 [new("project-file", "YAML project file path.", true)],
-                [_helpOption]);
+                [_helpOption, _lineEndingsOption]);
 
             Init = new CommandDefinition(
                 "init",
