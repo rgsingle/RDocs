@@ -86,7 +86,7 @@ public sealed class DiagnosticPresenter
                     names += " <value>";
                 }
 
-                console.Out.WriteLine($"  {names,-22}{option.Description}");
+                console.Out.WriteLine($"  {names,-22} {option.Description}");
             }
         }
 

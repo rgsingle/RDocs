@@ -50,6 +50,7 @@ public sealed class DiagnosticPresenterTests
         StringAssert.Contains(help, "--templates <value>");
         StringAssert.Contains(help, "missing files use the built-in kit");
         StringAssert.Contains(help, "--line-endings <value>");
+        StringAssert.Contains(help, "--line-endings <value> Normalize");
         StringAssert.Contains(help, "-h, --help");
     }
 
@@ -60,6 +61,7 @@ public sealed class DiagnosticPresenterTests
         var console = new MemoryConsole();
         new DiagnosticPresenter().WriteHelp(console, "build");
         StringAssert.Contains(console.Out.ToString(), "--line-endings <value>");
+        StringAssert.Contains(console.Out.ToString(), "--line-endings <value> Normalize");
     }
 
     /// <summary>
