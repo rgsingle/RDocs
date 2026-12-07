@@ -4,6 +4,7 @@ outputDirectory: no-assets-output
 documents:
   - input: sample.rdoc
     output: nested/index.html
+    template: custom.html
   - input: sample.rdoc
     output: custom.html
     template: custom.html

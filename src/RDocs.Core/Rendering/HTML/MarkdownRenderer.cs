@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using RDocs.Core.Parsing.Markdown;
 
 namespace RDocs.Core.Rendering.HTML
@@ -69,7 +70,7 @@ namespace RDocs.Core.Rendering.HTML
         /// <summary>Validates the required placeholders of a trusted page template.</summary>
         internal static void ValidatePageTemplate(string template, string source)
         {
-            MarkdownNodeRenderer.ValidateTemplate(template, new[] { "title", "body", "assetBasePath" }, source);
+            MarkdownNodeRenderer.ValidateTemplate(template, new[] { "title", "body", "assetBasePath", "style" }, source);
             if (!template.Contains("{{title}}", StringComparison.Ordinal) || !template.Contains("{{body}}", StringComparison.Ordinal))
                 throw new FormatException($"Markdown HTML page template '{source}' must contain both '{{{{title}}}}' and '{{{{body}}}}'.");
         }
@@ -80,11 +81,19 @@ namespace RDocs.Core.Rendering.HTML
         {
             string pageTemplate = _templates.Read(_pageTemplateFilename, "page");
             ValidatePageTemplate(pageTemplate, _templates.Describe(_pageTemplateFilename));
+            string style = pageTemplate.Contains("{{style}}", StringComparison.Ordinal)
+                ? EscapeStyleEndTags(_templates.Read("style.css", "stylesheet"))
+                : string.Empty;
             var body = new StringBuilder();
             foreach (MarkdownNode node in _document.Blocks) body.Append(_nodeRenderer.Render(node));
             return MarkdownNodeRenderer.Substitute(pageTemplate, ("title", WebUtility.HtmlEncode(_title)),
-                ("body", body.ToString()), ("assetBasePath", WebUtility.HtmlEncode(_assetBasePath)));
+                ("body", body.ToString()), ("assetBasePath", WebUtility.HtmlEncode(_assetBasePath)), ("style", style));
         }
+
+        /// <summary>Escapes CSS less-than signs that could terminate the surrounding style element.</summary>
+        private static string EscapeStyleEndTags(string style) =>
+            Regex.Replace(style, "</style", match => "\\3C " + match.Value.Substring(1),
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>Finds the first heading in document order and extracts its plain text.</summary>
         private static string? FindTitle(IEnumerable<MarkdownNode> nodes)

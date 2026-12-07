@@ -296,8 +296,6 @@ namespace RDocs.Core.Projects
                 }
 
                 var destinations = new HashSet<string>(ProjectPaths.Comparer);
-                var stylesheets = new HashSet<string>(ProjectPaths.Comparer);
-                byte[]? stylesheetContent = null;
                 foreach (var document in Documents)
                 {
                     stage = "preflight";
@@ -325,31 +323,6 @@ namespace RDocs.Core.Projects
                     source = file.Source;
                     destination = file.Destination;
                     ValidateDestination(file.Destination, destinations);
-                }
-
-                if (TemplateDirectory is null)
-                {
-                    foreach (var document in Documents)
-                    {
-                        if (document.Template is null)
-                            continue;
-                        string directory = Assets is null
-                            ? Path.GetDirectoryName(document.OutputPath)!
-                            : Assets.DestinationDirectory;
-                        string stylesheet = Path.Combine(directory, BuiltInStylesheet.Filename);
-                        if (files.Exists(file => ProjectPaths.Comparer.Equals(file.Destination, stylesheet)) ||
-                            !stylesheets.Add(stylesheet))
-                            continue;
-                        stage = "preflight";
-                        source = "built-in stylesheet";
-                        destination = stylesheet;
-                        foreach (var assetDirectory in directories)
-                            if (ProjectPaths.IsWithin(assetDirectory.Destination, stylesheet))
-                                throw new IOException($"Stylesheet '{stylesheet}' conflicts with asset directory '{assetDirectory.Destination}'.");
-                        ValidateDestination(stylesheet, destinations);
-                        stylesheetContent ??= BuiltInStylesheet.Read();
-                        BuiltInStylesheet.Check(stylesheet, stylesheetContent);
-                    }
                 }
 
                 foreach (var document in Documents)
@@ -386,14 +359,6 @@ namespace RDocs.Core.Projects
                         input.CopyTo(stream);
                     }, ref cleanupError, ref temporaryPath, () =>
                         writeOutput?.Invoke("copied asset", file.Source, file.Destination, null));
-                }
-                foreach (string stylesheet in stylesheets)
-                {
-                    stage = "built-in stylesheet publication";
-                    source = "built-in stylesheet";
-                    destination = stylesheet;
-                    if (BuiltInStylesheet.Publish(stylesheet, stylesheetContent!))
-                        writeOutput?.Invoke("published built-in stylesheet", source, destination, null);
                 }
             }
             catch (Exception exception) when (IsProcessingException(exception))

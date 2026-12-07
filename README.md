@@ -36,13 +36,13 @@ The resulting `example.md` contains:
 Write your notes here.
 ```
 
-To render the same input as HTML, use the built-in templates without specifying a template directory. The command publishes `rdocs.css` beside the page:
+To render the same input as HTML, use the built-in templates without specifying a template directory. The default page includes the built-in stylesheet inline:
 
 ```powershell
 dotnet run --project src\RDocs -- render example.rdoc --output example.html
 ```
 
-The resulting `example.html`, opened in a browser with the supplied stylesheet:
+The resulting `example.html`, opened in a browser:
 
 ![Generated HTML page showing the Project Notes heading and Write your notes here paragraph](assets/quick-start-html.png)
 
@@ -52,7 +52,7 @@ The CLI writes Markdown output as raw UTF-8 (without a byte-order mark). A singl
 dotnet run --project src\RDocs -- build docs\examples\project.yaml
 ```
 
-The project writes `index.md`, `index.html`, `about/index.html`, and `assets/notice.txt` under `docs/examples/output/`. The default HTML shell links `rdocs.css`, but this example does not copy it; see the [styling example](docs/examples/styling/README.md) to add the stylesheet.
+The project writes `index.md`, `index.html`, `about/index.html`, and `assets/notice.txt` under `docs/examples/output/`. Its HTML pages include the stylesheet inline; see the [styling example](docs/examples/styling/README.md).
 
 Create and build a runnable example project with editable templates:
 
@@ -61,7 +61,7 @@ dotnet run --project src\RDocs -- init my-project
 dotnet run --project src\RDocs -- build my-project\project.yaml
 ```
 
-The target must be new or an existing empty directory. The generated `content/static/rdocs.css` supplies the stylesheet for the example build.
+The target must be new or an existing empty directory. Edit `templates/style.css` to change the example's inline styling.
 
 ## Documentation
 
@@ -82,4 +82,4 @@ src/
   RDocs.Tests: MSTest unit test project
 ```
 
-This checkout does not include a root `templates/` directory. The canonical HTML/CSS kit in `src/RDocs.Core/Rendering/HTML/Templates` is embedded in the library, and application build and publish outputs also include it in a `templates/` folder for customization and manual stylesheet copying. See the [CLI guide](docs/cli.md) for invocation forms, output behavior, diagnostics, and exit codes.
+This checkout does not include a root `templates/` directory. The canonical HTML/CSS kit in `src/RDocs.Core/Rendering/HTML/Templates` is embedded in the library, and application build and publish outputs also include it in a `templates/` folder for customization. See the [CLI guide](docs/cli.md) for invocation forms, output behavior, diagnostics, and exit codes.

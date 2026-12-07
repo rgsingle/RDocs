@@ -39,13 +39,12 @@ public sealed class ProjectInitializerTests
         CollectionAssert.AreEqual(expected, actual);
         foreach (string? name in expected)
             CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(source, name!)), File.ReadAllBytes(Path.Combine(templates, name!)));
-        CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(templates, "rdocs.css")),
-            File.ReadAllBytes(Path.Combine(target, "content", "static", "rdocs.css")));
+        string css = Path.Combine(templates, "style.css");
+        File.AppendAllText(css, "\nbody { color: rebeccapurple; }\n");
         Assert.AreEqual(0, application.Run(["build", Path.Combine(target, "project.yaml")]), console.Error.ToString());
         StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "index.html")), "<h1>Welcome</h1>");
-        StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "index.html")), "href=\"assets/rdocs.css\"");
-        CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(templates, "rdocs.css")),
-            File.ReadAllBytes(Path.Combine(target, "output", "assets", "rdocs.css")));
+        StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "index.html")), "body { color: rebeccapurple; }");
+        Assert.IsFalse(Directory.Exists(Path.Combine(target, "output", "assets")));
     }
 
     /// <summary>Rejects occupied targets and missing parents without changing their contents.</summary>

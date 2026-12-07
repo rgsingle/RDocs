@@ -4,8 +4,10 @@ outputDirectory: output
 documents:
   - input: sample.rdoc
     output: index.html
+    template: custom.html
   - input: sample.rdoc
     output: guide/index.html
+    template: custom.html
   - input: sample.rdoc
     output: deep/reference/index.html
     template: custom.html

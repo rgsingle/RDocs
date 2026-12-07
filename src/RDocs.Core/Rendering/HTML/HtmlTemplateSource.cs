@@ -47,7 +47,7 @@ namespace RDocs.Core.Rendering.HTML
                 .OrderBy(name => name, StringComparer.Ordinal)
                 .ToArray();
             if (!files.Contains("page.html", StringComparer.Ordinal) ||
-                !files.Contains("rdocs.css", StringComparer.Ordinal))
+                !files.Contains("style.css", StringComparer.Ordinal))
                 throw new FileNotFoundException("The built-in HTML/CSS kit is incomplete.");
             return files;
         }

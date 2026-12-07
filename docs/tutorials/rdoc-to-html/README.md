@@ -1,6 +1,6 @@
 # Tutorial: one RDoc, then a project, then HTML
 
-Create one data-driven workshop document, render it to Markdown, put the same input into a project, and finally build both Markdown and HTML from that input. No CSS, navigation, or custom HTML is needed.
+Create one data-driven workshop document, render it to Markdown, put the same input into a project, and finally build both Markdown and HTML from that input. No CSS authoring, navigation, or custom HTML is needed.
 
 These instructions use **Windows Command Prompt**. Run commands in the working directory stated for each step.
 
@@ -136,7 +136,7 @@ Unlike `render`, `build` **replaces declared outputs**. It keeps unrelated outpu
 
 ## 4. Add HTML rendering to the project
 
-**Working directory: `RDocsTutorial`.** Create a `templates` folder inside `RDocsTutorial`. Copy all `.html` files from the template folder chosen during setup into `RDocsTutorial\templates`, including every component file, not just `page.html`. There are no component subfolders. Replace `project.yaml` with this complete version:
+**Working directory: `RDocsTutorial`.** Create a `templates` folder inside `RDocsTutorial`. Copy all `.html` files and `style.css` from the template folder chosen during setup into `RDocsTutorial\templates`, including every component file, not just `page.html`. There are no component subfolders. Replace `project.yaml` with this complete version:
 
 ```yaml
 sourceDirectory: content
@@ -153,7 +153,7 @@ The second declaration uses the **same input**. Only its output extension change
 
 `templateDirectory` selects custom templates and is relative to the project file. This tutorial specifies it to use the local copy; if omitted, the embedded kit is used. Without a document `template` setting, the HTML page shell defaults to `page.html`. To explicitly select it, you could add `template: page.html` to the HTML declaration only. Custom page selections must be single filenames ending in lowercase `.html`, not paths.
 
-Fragment templates have fixed names, such as `heading.html`, `paragraph.html`, `text.html`, `bold.html`, `unordered-list.html`, and `list-item.html` for this document. RDocs reads the selected page shell and required fragments at render time. Missing or invalid required templates fail then; unused templates are not prevalidated and a supplied custom directory never falls back to embedded files. Keep the provided files intact.
+Fragment templates have fixed names, such as `heading.html`, `paragraph.html`, `text.html`, `bold.html`, `unordered-list.html`, and `list-item.html` for this document. RDocs reads the selected page shell, required fragments, and the stylesheet referenced by its `{{style}}` placeholder at render time. Missing required files or invalid HTML templates fail then; unused templates are not prevalidated and a supplied custom directory never falls back to embedded files. Keep the provided files intact.
 
 Build again:
 
@@ -165,7 +165,7 @@ Inspect `output\workshop.md` and `output\workshop.html` in an editor. Expected: 
 
 ![Generated HTML page with Workshop plan heading, bold six participants, three sessions, eighteen total places, and a bulleted checklist](screenshots/project-build-html.png)
 
-*Step 4: the actual generated `output\workshop.html` opened in a browser. The page was captured before the default shell gained its `rdocs.css` link. This tutorial does not copy the stylesheet, so the browser still supplies default fonts, margins, and list styling. To enable the current styling, copy `rdocs.css` from the supplied template folder beside `workshop.html`. No navigation or preview reconstruction was added.*
+*Step 4: an earlier generated `output\workshop.html` opened in a browser, before the default shell included styling. Current output includes the stylesheet inline and will look different. No navigation or preview reconstruction was added.*
 
 Final folder structure, including every supplied canonical template:
 
@@ -200,6 +200,7 @@ RDocsTutorial\
     page.html
     paragraph.html
     strikethrough.html
+    style.css
     subscript.html
     superscript.html
     table-cell.html

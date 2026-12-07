@@ -148,7 +148,7 @@ public sealed class RDocRendererTests
         string html = renderer.RenderHTML(Path.Combine(AppContext.BaseDirectory, "templates"));
         StringAssert.Contains(html, "<title>Updated</title>");
         StringAssert.Contains(html, "<h1>Updated</h1><p><strong>Updated</strong></p>");
-        StringAssert.Contains(html, "href=\"rdocs.css\"");
+        StringAssert.Contains(html, "<style>:root {");
     }
 
     /// <summary>Checks custom page templates receive the supplied asset prefix.</summary>

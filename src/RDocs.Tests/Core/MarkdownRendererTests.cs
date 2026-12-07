@@ -17,10 +17,11 @@ namespace RDocs.Tests.Core
             string html = new MarkdownRenderer(document, _templates).Render();
             Assert.AreEqual("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n" +
                 "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
-                "<title>Hello &amp; world</title>\n<link rel=\"stylesheet\" href=\"rdocs.css\">\n</head>\n" +
+                "<title>Hello &amp; world</title>\n<style>" +
+                File.ReadAllText(Path.Combine(_templates, "style.css")).Replace("\r\n", "\n") +
+                "</style>\n</head>\n" +
                 "<body><main class=\"rdoc-content\"><blockquote><h2><strong>Hello</strong> &amp; <code>world</code></h2></blockquote>" +
                 "<p><a>link</a></p></main></body>\n</html>\n", html.Replace("\r\n", "\n"));
-            Assert.IsTrue(File.Exists(Path.Combine(_templates, "rdocs.css")), "The linked stylesheet must be delivered with the templates.");
         }
 
         /// <summary>Checks explicit title escaping, empty explicit titles, and no-heading fallback.</summary>
@@ -60,11 +61,42 @@ namespace RDocs.Tests.Core
         [TestMethod]
         public void Render_AssetBasePath_IsEscapedAndSubstitutedOnce()
         {
-            var document = new MarkdownParser().Parse("# Example");
-            string html = new MarkdownRenderer(document, _templates, assetBasePath: "a&\"<{{title}}/").Render();
-            StringAssert.Contains(html, "href=\"a&amp;&quot;&lt;{{title}}/rdocs.css\"");
-            Assert.ThrowsExactly<ArgumentNullException>(() =>
-                new MarkdownRenderer(document, _templates, assetBasePath: null!));
+            string directory = Path.Combine(Path.GetTempPath(), "rdocs-page-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                File.WriteAllText(Path.Combine(directory, "page.html"), "<title>{{title}}</title><main>{{body}}</main><a href=\"{{assetBasePath}}file.css\">");
+                var document = new MarkdownParser().Parse("");
+                string html = new MarkdownRenderer(document, directory, assetBasePath: "a&\"<{{title}}/").Render();
+                StringAssert.Contains(html, "href=\"a&amp;&quot;&lt;{{title}}/file.css\"");
+                Assert.ThrowsExactly<ArgumentNullException>(() =>
+                    new MarkdownRenderer(document, directory, assetBasePath: null!));
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
+        /// <summary>Reads opted-in CSS on every render and prevents style-element termination.</summary>
+        [TestMethod]
+        public void Render_StylePlaceholder_ReadsAndSafelyInlinesSelectedStylesheet()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "rdocs-page-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                string page = Path.Combine(directory, "page.html");
+                string css = Path.Combine(directory, "style.css");
+                File.WriteAllText(page, "<title>{{title}}</title><style>{{style}}</style><main>{{body}}</main>");
+                var renderer = new MarkdownRenderer(new MarkdownParser().Parse(""), directory);
+                StringAssert.Contains(Assert.ThrowsExactly<FileNotFoundException>(() => renderer.Render()).Message, css);
+                File.WriteAllText(css, "a::after { content: '</StYlE><script>{{title}}</script>'; }\r\n");
+                Assert.AreEqual("<title>Untitled</title><style>a::after { content: '\\3C /StYlE><script>{{title}}</script>'; }\r\n</style><main></main>", renderer.Render());
+                File.WriteAllText(css, "body { color: red; }");
+                StringAssert.Contains(renderer.Render(), "<style>body { color: red; }</style>");
+                File.WriteAllText(page, "<title>{{title}}</title><main>{{body}}</main>");
+                File.Delete(css);
+                Assert.AreEqual("<title>Untitled</title><main></main>", renderer.Render());
+            }
+            finally { Directory.Delete(directory, true); }
         }
 
         /// <summary>Checks absent and malformed selected page templates fail at render time.</summary>

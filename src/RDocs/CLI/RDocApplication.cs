@@ -93,9 +93,7 @@ namespace RDocs.CLI
             if (!TryRenderInput(command.InputPath!, command.OutputPath!, command.TemplateDirectory, overrides, out var rendered))
                 return (int)ExitCode.ProcessingFailure;
 
-            bool builtInHtml = command.TemplateDirectory is null &&
-                string.Equals(Path.GetExtension(command.OutputPath), ".html", StringComparison.OrdinalIgnoreCase);
-            return WriteOutput(command.OutputPath!, LineEndingConverter.Convert(rendered, command.LineEndings), builtInHtml);
+            return WriteOutput(command.OutputPath!, LineEndingConverter.Convert(rendered, command.LineEndings));
         }
 
         /// <summary>
@@ -254,25 +252,16 @@ namespace RDocs.CLI
         /// <summary>
         /// Writes rendered content through a same-directory temporary file without replacing existing output.
         /// </summary>
-        private int WriteOutput(string outputPath, string content, bool builtInHtml)
+        private int WriteOutput(string outputPath, string content)
         {
             string? temporaryPath = null;
             string? fullOutputPath = null;
-            string? stylesheetPath = null;
-            bool stylesheetCreated = false;
             try
             {
                 fullOutputPath = Path.GetFullPath(outputPath);
                 var outputDirectory = Path.GetDirectoryName(fullOutputPath)!;
                 if (File.Exists(fullOutputPath) || Directory.Exists(fullOutputPath))
                     throw new IOException($"Output path '{fullOutputPath}' already exists.");
-                byte[]? stylesheet = null;
-                if (builtInHtml)
-                {
-                    stylesheetPath = Path.Combine(outputDirectory, BuiltInStylesheet.Filename);
-                    stylesheet = BuiltInStylesheet.Read();
-                    BuiltInStylesheet.Check(stylesheetPath, stylesheet);
-                }
                 temporaryPath = Path.Combine(
                     outputDirectory,
                     $".{Path.GetFileName(fullOutputPath)}.{Guid.NewGuid():N}.tmp");
@@ -287,8 +276,6 @@ namespace RDocs.CLI
                     writer.Write(content);
                 }
 
-                if (stylesheet is not null)
-                    stylesheetCreated = BuiltInStylesheet.Publish(stylesheetPath!, stylesheet);
                 File.Move(temporaryPath, fullOutputPath);
                 return (int)ExitCode.Success;
             }
@@ -300,11 +287,6 @@ namespace RDocs.CLI
                     (File.Exists(fullOutputPath) || Directory.Exists(fullOutputPath))
                     ? $"Output path '{fullOutputPath}' already exists; existing files are not overwritten."
                     : $"Unable to write output '{outputPath}': {exception.Message}";
-                if (stylesheetCreated)
-                    message += $" Built-in stylesheet '{stylesheetPath}' was published and remains in place.";
-                if (exception.Data["RDocs.CleanupError"] is Exception stylesheetCleanup)
-                    message += $" Stylesheet temporary file '{exception.Data["RDocs.TemporaryPath"]}' cleanup also failed: {stylesheetCleanup.Message}";
-
                 if (temporaryPath is not null)
                 {
                     try

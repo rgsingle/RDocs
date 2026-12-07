@@ -13,8 +13,7 @@ namespace RDocs.CLI
     {
         private const string ProjectYaml =
             "sourceDirectory: content\ntemplateDirectory: templates\noutputDirectory: output\n" +
-            "documents:\n  - input: index.rdoc\n    output: index.html\n" +
-            "assets:\n  source: static\n  destination: assets\n";
+            "documents:\n  - input: index.rdoc\n    output: index.html\n";
         private const string ExampleDocument =
             "title: \"Welcome\"\n---\n# {{ title }}\n\nYour RDocs project is ready.\n";
 
@@ -49,15 +48,13 @@ namespace RDocs.CLI
                 createdDirectories.Add(stage);
                 string templates = Path.Combine(stage, "templates");
                 string content = Path.Combine(stage, "content");
-                string assets = Path.Combine(content, "static");
-                foreach (string path in new[] { templates, content, assets })
+                foreach (string path in new[] { templates, content })
                 {
                     Directory.CreateDirectory(path);
                     createdDirectories.Add(path);
                 }
                 foreach (string filename in HtmlTemplateSource.BuiltInFiles())
                     Write(Path.Combine(templates, filename), HtmlTemplateSource.ReadBuiltInBytes(filename), createdFiles);
-                Write(Path.Combine(assets, BuiltInStylesheet.Filename), BuiltInStylesheet.Read(), createdFiles);
                 Write(Path.Combine(content, "index.rdoc"), Encoding.UTF8.GetBytes(ExampleDocument), createdFiles);
                 Write(Path.Combine(stage, "project.yaml"), Encoding.UTF8.GetBytes(ProjectYaml), createdFiles);
 

@@ -392,7 +392,7 @@ namespace RDocs.Tests.CLI
             Assert.AreEqual("# Second", File.ReadAllText(Path.Combine(Output, "extensionless")).Trim());
         }
 
-        /// <summary>Uses the built-in kit and publishes CSS at the declared asset destination.</summary>
+        /// <summary>Uses the built-in kit and inlines CSS independently of declared assets.</summary>
         [TestMethod]
         public void Build_WithoutTemplateDirectory_UsesBuiltInKit()
         {
@@ -422,50 +422,45 @@ namespace RDocs.Tests.CLI
 
             string html = File.ReadAllText(Path.Combine(Output, "guide", "index.HTML"));
             StringAssert.Contains(html, "<h1>Second</h1>");
-            StringAssert.Contains(html, "href=\"../assets/rdocs.css\"");
+            StringAssert.Contains(html, "<style>:root {");
             StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "named.html")), "<h1>Second</h1>");
             Assert.AreEqual("# Second", File.ReadAllText(Path.Combine(Output, "raw.md")).Trim());
-            CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "templates", "rdocs.css")),
-                File.ReadAllBytes(Path.Combine(Output, "assets", "rdocs.css")));
+            Assert.IsFalse(File.Exists(Path.Combine(Output, "assets", "style.css")));
         }
 
-        /// <summary>Publishes one stylesheet per page directory and reuses matching existing files.</summary>
+        /// <summary>Inlines styles into root and nested pages without publishing CSS files.</summary>
         [TestMethod]
-        public void Build_BuiltInWithoutAssets_PublishesAndReusesStylesheets()
+        public void Build_BuiltInWithoutAssets_InlinesStylesForEveryPage()
         {
             File.WriteAllText(ProjectPath,
                 "sourceDirectory: content\noutputDirectory: output\ndocuments:\n" +
                 "  - input: two.rdoc\n    output: index.html\n" +
                 "  - input: two.rdoc\n    output: nested/one.html\n" +
                 "  - input: two.rdoc\n    output: nested/two.html\n");
-            Directory.CreateDirectory(Output);
-            byte[] css = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "templates", "rdocs.css"));
-            File.WriteAllBytes(Path.Combine(Output, "rdocs.css"), css);
             Build();
-            CollectionAssert.AreEqual(css, File.ReadAllBytes(Path.Combine(Output, "rdocs.css")));
-            CollectionAssert.AreEqual(css, File.ReadAllBytes(Path.Combine(Output, "nested", "rdocs.css")));
-            Assert.IsTrue(File.Exists(Path.Combine(Output, "nested", "two.html")));
+            foreach (string page in new[] { "index.html", "nested/one.html", "nested/two.html" })
+                StringAssert.Contains(File.ReadAllText(Path.Combine(Output, page)), "<style>:root {");
+            Assert.IsFalse(File.Exists(Path.Combine(Output, "style.css")));
+            Assert.IsFalse(File.Exists(Path.Combine(Output, "nested", "style.css")));
         }
 
-        /// <summary>Rejects conflicting built-in CSS before replacing any project output.</summary>
+        /// <summary>Preserves unrelated stylesheet files while replacing declared project output.</summary>
         [TestMethod]
-        public void Build_BuiltInStylesheetConflict_PreservesExistingOutputs()
+        public void Build_ExistingStylesheet_IsNotUsedOrOverwritten()
         {
             File.WriteAllText(ProjectPath,
                 "sourceDirectory: content\noutputDirectory: output\ndocuments:\n  - input: two.rdoc\n    output: index.html\n");
             Directory.CreateDirectory(Output);
             File.WriteAllText(Path.Combine(Output, "index.html"), "previous page");
-            File.WriteAllText(Path.Combine(Output, "rdocs.css"), "custom css");
-            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build());
-            Assert.AreEqual("preflight", failure.Stage);
-            StringAssert.Contains(failure.InnerException!.Message, "different content");
-            Assert.AreEqual("previous page", File.ReadAllText(Path.Combine(Output, "index.html")));
-            Assert.AreEqual("custom css", File.ReadAllText(Path.Combine(Output, "rdocs.css")));
+            File.WriteAllText(Path.Combine(Output, "style.css"), "custom css");
+            Build();
+            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "index.html")), "<style>:root {");
+            Assert.AreEqual("custom css", File.ReadAllText(Path.Combine(Output, "style.css")));
         }
 
         /// <summary>Explicitly declared stylesheet assets retain the existing asset overwrite behavior.</summary>
         [TestMethod]
-        public void Build_DeclaredStylesheet_TakesPrecedenceOverBuiltIn()
+        public void Build_DeclaredStylesheet_RemainsAnIndependentAsset()
         {
             File.WriteAllText(ProjectPath,
                 "sourceDirectory: content\noutputDirectory: output\ndocuments:\n  - input: two.rdoc\n    output: index.html\nassets:\n  source: static\n  destination: assets\n");
@@ -474,19 +469,20 @@ namespace RDocs.Tests.CLI
             File.WriteAllText(Path.Combine(Output, "assets", "rdocs.css"), "old");
             Build();
             Assert.AreEqual("declared", File.ReadAllText(Path.Combine(Output, "assets", "rdocs.css")));
+            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "index.html")), "<style>:root {");
         }
 
-        /// <summary>Rejects a document destination conflicting with the implicit stylesheet.</summary>
+        /// <summary>Allows a declared raw document to use the former implicit stylesheet path.</summary>
         [TestMethod]
-        public void Build_DocumentConflictsWithBuiltInStylesheet_PublishesNothing()
+        public void Build_DocumentNamedStyleCss_DoesNotConflict()
         {
             File.WriteAllText(ProjectPath,
                 "sourceDirectory: content\noutputDirectory: output\ndocuments:\n" +
                 "  - input: two.rdoc\n    output: index.html\n" +
-                "  - input: two.rdoc\n    output: rdocs.css\n");
-            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build());
-            Assert.AreEqual("preflight", failure.Stage);
-            Assert.IsFalse(Directory.Exists(Output));
+                "  - input: two.rdoc\n    output: style.css\n");
+            Build();
+            Assert.AreEqual("# Second", File.ReadAllText(Path.Combine(Output, "style.css")).Trim());
+            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "index.html")), "<style>:root {");
         }
 
         /// <summary>Does not fall back when a selected embedded page is absent.</summary>
@@ -499,6 +495,22 @@ namespace RDocs.Tests.CLI
             Assert.IsInstanceOfType<FileNotFoundException>(failure.InnerException);
             StringAssert.Contains(failure.InnerException!.Message, "missing.html");
             Assert.IsFalse(Directory.Exists(Output));
+        }
+
+        /// <summary>Leaves project outputs untouched if a custom page's stylesheet is missing.</summary>
+        [TestMethod]
+        public void Build_MissingSelectedStylesheet_PreservesExistingOutput()
+        {
+            File.WriteAllText(Path.Combine(_root, "templates", "page.html"),
+                "<title>{{title}}</title><style>{{style}}</style>{{body}}");
+            File.WriteAllText(ProjectPath,
+                "sourceDirectory: content\ntemplateDirectory: templates\noutputDirectory: output\ndocuments:\n  - input: two.rdoc\n    output: index.html\n");
+            Directory.CreateDirectory(Output);
+            File.WriteAllText(Path.Combine(Output, "index.html"), "previous");
+            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build());
+            Assert.AreEqual("document render", failure.Stage);
+            StringAssert.Contains(failure.InnerException!.Message, "style.css");
+            Assert.AreEqual("previous", File.ReadAllText(Path.Combine(Output, "index.html")));
         }
 
         /// <summary>Defers selected template errors and ignores invalid unused templates.</summary>

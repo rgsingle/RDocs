@@ -48,7 +48,7 @@ public sealed class RDocApplicationTests
         finally { Directory.Delete(directory, recursive: true); }
     }
 
-    /// <summary>Converts output without rewriting an explicitly supplied template.</summary>
+    /// <summary>Converts inline CSS without rewriting the selected template or stylesheet.</summary>
     [TestMethod]
     [DataRow("lf")]
     [DataRow("crlf")]
@@ -59,18 +59,22 @@ public sealed class RDocApplicationTests
         {
             string input = Path.Combine(directory, "empty.rdoc");
             string template = Path.Combine(directory, "page.html");
+            string stylesheet = Path.Combine(directory, "style.css");
             string output = Path.Combine(directory, "result.html");
-            const string page = "<title>{{title}}</title>\r\n<main>{{body}}</main>\n<!-- a\rb -->";
+            const string page = "<title>{{title}}</title>\r\n<style>{{style}}</style>\n<main>{{body}}</main>";
+            const string css = "a\r\nb\nc\rd";
             File.WriteAllText(input, "---\n");
             File.WriteAllText(template, page);
+            File.WriteAllText(stylesheet, css);
             var console = new MemoryConsole();
             Assert.AreEqual(0, CreateApplication(console).Run(
                 ["render", input, output, "--templates", directory, "--line-endings", mode]), console.Error.ToString());
-            string expected = "<title>Untitled</title>\n<main></main>\n<!-- a\nb -->";
+            string expected = "<title>Untitled</title>\n<style>a\nb\nc\nd</style>\n<main></main>";
             if (mode == "crlf")
                 expected = expected.Replace("\n", "\r\n");
             Assert.AreEqual(expected, File.ReadAllText(output));
             Assert.AreEqual(page, File.ReadAllText(template));
+            Assert.AreEqual(css, File.ReadAllText(stylesheet));
         }
         finally { Directory.Delete(directory, recursive: true); }
     }
@@ -108,8 +112,7 @@ public sealed class RDocApplicationTests
                 Assert.AreEqual(expected, File.ReadAllText(Path.Combine(directory, "converted", name)));
             }
             CollectionAssert.AreEqual(assetBytes, File.ReadAllBytes(Path.Combine(directory, "converted", "assets", "mixed.txt")));
-            CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "templates", "rdocs.css")),
-                File.ReadAllBytes(Path.Combine(directory, "converted", "assets", "rdocs.css")));
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "converted", "assets", "style.css")));
             Assert.AreEqual("---\n# Mixed\r\n\n```\nfirst\r\nsecond\nthird\rfourth\n```\n", File.ReadAllText(input));
         }
         finally { Directory.Delete(directory, recursive: true); }
@@ -249,9 +252,9 @@ public sealed class RDocApplicationTests
         }
     }
 
-    /// <summary>Uses an empty asset prefix when rendering a standalone HTML document.</summary>
+    /// <summary>Inlines the selected stylesheet when rendering with the supplied template directory.</summary>
     [TestMethod]
-    public void Run_StandaloneHtml_UsesBesidePageStylesheet()
+    public void Run_StandaloneHtml_InlinesSelectedStylesheet()
     {
         var directory = CreateTemporaryDirectory();
         try
@@ -263,8 +266,8 @@ public sealed class RDocApplicationTests
             Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run(
                 ["render", input, output, "--templates", Path.Combine(AppContext.BaseDirectory, "templates")]),
                 console.Error.ToString());
-            StringAssert.Contains(File.ReadAllText(output), "href=\"rdocs.css\"");
-            Assert.IsFalse(File.Exists(Path.Combine(directory, "rdocs.css")));
+            StringAssert.Contains(File.ReadAllText(output), "<style>:root {");
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "style.css")));
         }
         finally
         {
@@ -272,7 +275,7 @@ public sealed class RDocApplicationTests
         }
     }
 
-    /// <summary>Renders HTML with embedded templates and publishes the stylesheet.</summary>
+    /// <summary>Renders HTML with the embedded stylesheet and no separate CSS file.</summary>
     [TestMethod]
     [DataRow("result.html")]
     [DataRow("result.HTML")]
@@ -288,9 +291,8 @@ public sealed class RDocApplicationTests
             Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run(["render", input, output]),
                 console.Error.ToString());
             StringAssert.Contains(File.ReadAllText(output), "<h1>Second</h1>");
-            StringAssert.Contains(File.ReadAllText(output), "href=\"rdocs.css\"");
-            CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "templates", "rdocs.css")),
-                File.ReadAllBytes(Path.Combine(directory, "rdocs.css")));
+            StringAssert.Contains(File.ReadAllText(output), "<style>:root {");
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "style.css")));
         }
         finally
         {
@@ -313,8 +315,8 @@ public sealed class RDocApplicationTests
                 console.Error.ToString());
             string html = File.ReadAllText(Path.Combine(directory, "result", "nested", "index.html"));
             StringAssert.Contains(html, "<h1>Second</h1>");
-            StringAssert.Contains(html, "href=\"rdocs.css\"");
-            Assert.IsTrue(File.Exists(Path.Combine(directory, "result", "nested", "rdocs.css")));
+            StringAssert.Contains(html, "<style>:root {");
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "result", "nested", "style.css")));
         }
         finally
         {
@@ -322,7 +324,7 @@ public sealed class RDocApplicationTests
         }
     }
 
-    /// <summary>Reuses an identical stylesheet but rejects different existing content before output.</summary>
+    /// <summary>Leaves unrelated existing stylesheets alone when rendering built-in HTML.</summary>
     [TestMethod]
     public void Run_BuiltInHtml_ProtectsExistingStylesheet()
     {
@@ -330,25 +332,18 @@ public sealed class RDocApplicationTests
         try
         {
             string input = Path.Combine(directory, "content", "two.rdoc");
-            string css = Path.Combine(directory, "rdocs.css");
+            string css = Path.Combine(directory, "style.css");
             string output = Path.Combine(directory, "result.html");
-            byte[] expected = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "templates", "rdocs.css"));
-            File.WriteAllBytes(css, expected);
+            File.WriteAllText(css, "custom stylesheet");
             var console = new MemoryConsole();
             Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run(["render", input, output]), console.Error.ToString());
-            CollectionAssert.AreEqual(expected, File.ReadAllBytes(css));
-            File.Delete(output);
-            File.WriteAllText(css, "custom stylesheet");
-            console = new MemoryConsole();
-            Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(["render", input, output]));
-            StringAssert.Contains(console.Error.ToString(), "different content");
             Assert.AreEqual("custom stylesheet", File.ReadAllText(css));
-            Assert.IsFalse(File.Exists(output));
+            StringAssert.Contains(File.ReadAllText(output), "<style>:root {");
         }
         finally { Directory.Delete(directory, recursive: true); }
     }
 
-    /// <summary>Does not publish CSS when an HTML destination already exists.</summary>
+    /// <summary>Does not overwrite an existing HTML destination or create a stylesheet.</summary>
     [TestMethod]
     public void Run_BuiltInHtml_ExistingOutputDoesNotPublishStylesheet()
     {
@@ -361,7 +356,7 @@ public sealed class RDocApplicationTests
             Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(
                 ["render", Path.Combine(directory, "content", "two.rdoc"), output]));
             Assert.AreEqual("previous", File.ReadAllText(output));
-            Assert.IsFalse(File.Exists(Path.Combine(directory, "rdocs.css")));
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "style.css")));
         }
         finally { Directory.Delete(directory, recursive: true); }
     }
@@ -389,6 +384,25 @@ public sealed class RDocApplicationTests
         {
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    /// <summary>Reports a missing stylesheet selected by a custom page without publishing output.</summary>
+    [TestMethod]
+    public void Run_HtmlRender_MissingSelectedStylesheetIsProcessingFailure()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "content", "two.rdoc");
+            string output = Path.Combine(directory, "result.html");
+            File.WriteAllText(Path.Combine(directory, "page.html"), "<title>{{title}}</title><style>{{style}}</style>{{body}}");
+            var console = new MemoryConsole();
+            Assert.AreEqual((int)ExitCode.ProcessingFailure,
+                CreateApplication(console).Run(["render", input, output, "--templates", directory]));
+            StringAssert.Contains(console.Error.ToString(), "style.css");
+            Assert.IsFalse(File.Exists(output));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
     }
 
     /// <summary>
@@ -600,7 +614,7 @@ public sealed class RDocApplicationTests
     /// Renders the README example as HTML using the supplied templates.
     /// </summary>
     [TestMethod]
-    public void Run_ReadmeExample_RendersHtmlWithStylesheetLink()
+    public void Run_ReadmeExample_RendersHtmlWithInlineStylesheet()
     {
         string readme = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "documentation", "README.md"))
             .Replace("\r\n", "\n");
@@ -620,7 +634,7 @@ public sealed class RDocApplicationTests
             StringAssert.Contains(html, "<title>Project Notes</title>");
             StringAssert.Contains(html, "<h1>Project Notes</h1>");
             StringAssert.Contains(html, "<p>Write your notes here.</p>");
-            StringAssert.Contains(html, "href=\"rdocs.css\"");
+            StringAssert.Contains(html, "<style>:root {");
         }
         finally
         {
