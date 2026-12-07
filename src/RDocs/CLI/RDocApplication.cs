@@ -56,8 +56,32 @@ namespace RDocs.CLI
             {
                 CommandKind.Render => Render(command),
                 CommandKind.Build => Build(command),
+                CommandKind.Init => Init(command),
                 _ => throw new InvalidOperationException($"Unsupported command kind '{command.Kind}'.")
             };
+        }
+
+        /// <summary>Creates a runnable project without replacing existing content.</summary>
+        private int Init(CliCommand command)
+        {
+            try
+            {
+                string path = ProjectInitializer.Create(command.ProjectDirectory!);
+                _console.Out.WriteLine($"Created project: {path}");
+                return (int)ExitCode.Success;
+            }
+            catch (Exception exception) when (
+                exception is IOException or UnauthorizedAccessException or ArgumentException or
+                    NotSupportedException or SecurityException)
+            {
+                string message = $"Unable to initialize project '{command.ProjectDirectory}': {exception.Message}";
+                if (exception.Data["RDocs.InitPartialTarget"] is string partial)
+                    message += $" Some project files were created in '{partial}' and remain in place.";
+                if (exception.Data["RDocs.InitCleanupError"] is Exception cleanup)
+                    message += $" Staging cleanup also failed: {cleanup.Message}";
+                _diagnostics.WriteProcessingError(_console, message);
+                return (int)ExitCode.ProcessingFailure;
+            }
         }
 
         /// <summary>
@@ -69,7 +93,9 @@ namespace RDocs.CLI
             if (!TryRenderInput(command.InputPath!, command.OutputPath!, command.TemplateDirectory, overrides, out var rendered))
                 return (int)ExitCode.ProcessingFailure;
 
-            return WriteOutput(command.OutputPath!, rendered);
+            bool builtInHtml = command.TemplateDirectory is null &&
+                string.Equals(Path.GetExtension(command.OutputPath), ".html", StringComparison.OrdinalIgnoreCase);
+            return WriteOutput(command.OutputPath!, rendered, builtInHtml);
         }
 
         /// <summary>
@@ -228,14 +254,25 @@ namespace RDocs.CLI
         /// <summary>
         /// Writes rendered content through a same-directory temporary file without replacing existing output.
         /// </summary>
-        private int WriteOutput(string outputPath, string content)
+        private int WriteOutput(string outputPath, string content, bool builtInHtml)
         {
             string? temporaryPath = null;
             string? fullOutputPath = null;
+            string? stylesheetPath = null;
+            bool stylesheetCreated = false;
             try
             {
                 fullOutputPath = Path.GetFullPath(outputPath);
                 var outputDirectory = Path.GetDirectoryName(fullOutputPath)!;
+                if (File.Exists(fullOutputPath) || Directory.Exists(fullOutputPath))
+                    throw new IOException($"Output path '{fullOutputPath}' already exists.");
+                byte[]? stylesheet = null;
+                if (builtInHtml)
+                {
+                    stylesheetPath = Path.Combine(outputDirectory, BuiltInStylesheet.Filename);
+                    stylesheet = BuiltInStylesheet.Read();
+                    BuiltInStylesheet.Check(stylesheetPath, stylesheet);
+                }
                 temporaryPath = Path.Combine(
                     outputDirectory,
                     $".{Path.GetFileName(fullOutputPath)}.{Guid.NewGuid():N}.tmp");
@@ -250,6 +287,8 @@ namespace RDocs.CLI
                     writer.Write(content);
                 }
 
+                if (stylesheet is not null)
+                    stylesheetCreated = BuiltInStylesheet.Publish(stylesheetPath!, stylesheet);
                 File.Move(temporaryPath, fullOutputPath);
                 return (int)ExitCode.Success;
             }
@@ -261,6 +300,10 @@ namespace RDocs.CLI
                     (File.Exists(fullOutputPath) || Directory.Exists(fullOutputPath))
                     ? $"Output path '{fullOutputPath}' already exists; existing files are not overwritten."
                     : $"Unable to write output '{outputPath}': {exception.Message}";
+                if (stylesheetCreated)
+                    message += $" Built-in stylesheet '{stylesheetPath}' was published and remains in place.";
+                if (exception.Data["RDocs.CleanupError"] is Exception stylesheetCleanup)
+                    message += $" Stylesheet temporary file '{exception.Data["RDocs.TemporaryPath"]}' cleanup also failed: {stylesheetCleanup.Message}";
 
                 if (temporaryPath is not null)
                 {

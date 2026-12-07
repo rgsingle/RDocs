@@ -112,8 +112,6 @@ namespace RDocs.Core.Projects
                 string? template = null;
                 if (html)
                 {
-                    if (templates is null)
-                        throw new InvalidDataException("project.templateDirectory is required for HTML output.");
                     template = entry.ContainsKey("template") ? RequiredString(entry, "template", location) : "page.html";
                     if (!MarkdownRenderer.IsValidPageTemplateFilename(template))
                         throw new InvalidDataException($"{location}.template must be a single filename with a lowercase .html extension.");
@@ -163,10 +161,10 @@ namespace RDocs.Core.Projects
                     destination = document.OutputPath;
                     string stagedPath = GetRenderedPath(document.OutputPath);
                     ProjectPaths.CheckPath(document.InputPath);
-                    if (document.Template is not null)
+                    if (document.Template is not null && TemplateDirectory is not null)
                     {
-                        ProjectPaths.CheckPath(TemplateDirectory!);
-                        ProjectPaths.CheckPath(Path.Combine(TemplateDirectory!, document.Template));
+                        ProjectPaths.CheckPath(TemplateDirectory);
+                        ProjectPaths.CheckPath(Path.Combine(TemplateDirectory, document.Template));
                     }
                     string assetBasePath = document.Template is not null && Assets is not null
                         ? GetAssetBasePath(Path.GetDirectoryName(document.OutputPath)!, Assets.DestinationDirectory)
@@ -292,6 +290,8 @@ namespace RDocs.Core.Projects
                 }
 
                 var destinations = new HashSet<string>(ProjectPaths.Comparer);
+                var stylesheets = new HashSet<string>(ProjectPaths.Comparer);
+                byte[]? stylesheetContent = null;
                 foreach (var document in Documents)
                 {
                     stage = "preflight";
@@ -319,6 +319,31 @@ namespace RDocs.Core.Projects
                     source = file.Source;
                     destination = file.Destination;
                     ValidateDestination(file.Destination, destinations);
+                }
+
+                if (TemplateDirectory is null)
+                {
+                    foreach (var document in Documents)
+                    {
+                        if (document.Template is null)
+                            continue;
+                        string directory = Assets is null
+                            ? Path.GetDirectoryName(document.OutputPath)!
+                            : Assets.DestinationDirectory;
+                        string stylesheet = Path.Combine(directory, BuiltInStylesheet.Filename);
+                        if (files.Exists(file => ProjectPaths.Comparer.Equals(file.Destination, stylesheet)) ||
+                            !stylesheets.Add(stylesheet))
+                            continue;
+                        stage = "preflight";
+                        source = "built-in stylesheet";
+                        destination = stylesheet;
+                        foreach (var assetDirectory in directories)
+                            if (ProjectPaths.IsWithin(assetDirectory.Destination, stylesheet))
+                                throw new IOException($"Stylesheet '{stylesheet}' conflicts with asset directory '{assetDirectory.Destination}'.");
+                        ValidateDestination(stylesheet, destinations);
+                        stylesheetContent ??= BuiltInStylesheet.Read();
+                        BuiltInStylesheet.Check(stylesheet, stylesheetContent);
+                    }
                 }
 
                 foreach (var document in Documents)
@@ -355,6 +380,14 @@ namespace RDocs.Core.Projects
                         input.CopyTo(stream);
                     }, ref cleanupError, ref temporaryPath, () =>
                         writeOutput?.Invoke("copied asset", file.Source, file.Destination, null));
+                }
+                foreach (string stylesheet in stylesheets)
+                {
+                    stage = "built-in stylesheet publication";
+                    source = "built-in stylesheet";
+                    destination = stylesheet;
+                    if (BuiltInStylesheet.Publish(stylesheet, stylesheetContent!))
+                        writeOutput?.Invoke("published built-in stylesheet", source, destination, null);
                 }
             }
             catch (Exception exception) when (IsProcessingException(exception))

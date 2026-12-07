@@ -37,11 +37,14 @@ namespace RDocs.CLI
         /// </summary>
         public string? TemplateDirectory { get; }
 
+        /// <summary>Gets the target directory for project initialization.</summary>
+        public string? ProjectDirectory { get; }
+
         /// <summary>
         /// Initializes a command whose valid state is provided by a factory method.
         /// </summary>
         private CliCommand(CommandKind kind, string? inputPath, string? outputPath, string? helpTarget, 
-            string? projectFilePath, string? templateDirectory = null)
+            string? projectFilePath, string? templateDirectory = null, string? projectDirectory = null)
         {
             Kind = kind;
             InputPath = inputPath;
@@ -49,6 +52,7 @@ namespace RDocs.CLI
             HelpTarget = helpTarget;
             ProjectFilePath = projectFilePath;
             TemplateDirectory = templateDirectory;
+            ProjectDirectory = projectDirectory;
         }
 
         /// <summary>
@@ -76,6 +80,13 @@ namespace RDocs.CLI
             ArgumentException.ThrowIfNullOrWhiteSpace(projectFilePath);
 
             return new(CommandKind.Build, null, null, null, projectFilePath);
+        }
+
+        /// <summary>Creates a command that initializes a project directory.</summary>
+        public static CliCommand Init(string projectDirectory)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(projectDirectory);
+            return new(CommandKind.Init, null, null, null, null, projectDirectory: projectDirectory);
         }
 
     }

@@ -12,7 +12,8 @@ namespace RDocs.Core.Rendering.HTML
     {
         private readonly MarkdownDocument _document;
         private readonly MarkdownNodeRenderer _nodeRenderer;
-        private readonly string _pageTemplatePath;
+        private readonly HtmlTemplateSource _templates;
+        private readonly string _pageTemplateFilename;
         private readonly string _title;
         private readonly string _assetBasePath;
 
@@ -29,17 +30,30 @@ namespace RDocs.Core.Rendering.HTML
             string pageTemplateFilename = "page.html",
             string assetBasePath = ""
         )
+            : this(document, new HtmlTemplateSource(templateDirectory ?? throw new ArgumentNullException(nameof(templateDirectory))),
+                title, pageTemplateFilename, assetBasePath)
+        {
+        }
+
+        /// <summary>Captures a document and its shared template source.</summary>
+        internal MarkdownRenderer(
+            MarkdownDocument document,
+            HtmlTemplateSource templates,
+            string? title = null,
+            string pageTemplateFilename = "page.html",
+            string assetBasePath = ""
+        )
         {
             ArgumentNullException.ThrowIfNull(document);
-            ArgumentException.ThrowIfNullOrWhiteSpace(templateDirectory);
+            ArgumentNullException.ThrowIfNull(templates);
             ArgumentException.ThrowIfNullOrWhiteSpace(pageTemplateFilename);
             ArgumentNullException.ThrowIfNull(assetBasePath);
             if (!IsValidPageTemplateFilename(pageTemplateFilename))
                 throw new ArgumentException("Page template must be a single filename with a lowercase .html extension.", nameof(pageTemplateFilename));
             _document = document;
-            string directory = Path.GetFullPath(templateDirectory);
-            _nodeRenderer = new MarkdownNodeRenderer(directory);
-            _pageTemplatePath = Path.Combine(directory, pageTemplateFilename);
+            _templates = templates;
+            _nodeRenderer = new MarkdownNodeRenderer(templates);
+            _pageTemplateFilename = pageTemplateFilename;
             _title = title ?? FindTitle(document.Blocks) ?? "Untitled";
             _assetBasePath = assetBasePath;
         }
@@ -64,8 +78,8 @@ namespace RDocs.Core.Rendering.HTML
         /// <returns>The complete HTML document.</returns>
         public string Render()
         {
-            string pageTemplate = MarkdownNodeRenderer.ReadTemplate(_pageTemplatePath, "page");
-            ValidatePageTemplate(pageTemplate, _pageTemplatePath);
+            string pageTemplate = _templates.Read(_pageTemplateFilename, "page");
+            ValidatePageTemplate(pageTemplate, _templates.Describe(_pageTemplateFilename));
             var body = new StringBuilder();
             foreach (MarkdownNode node in _document.Blocks) body.Append(_nodeRenderer.Render(node));
             return MarkdownNodeRenderer.Substitute(pageTemplate, ("title", WebUtility.HtmlEncode(_title)),

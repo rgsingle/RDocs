@@ -147,6 +147,100 @@ public sealed class RDocApplicationTests
         }
     }
 
+    /// <summary>Renders HTML with embedded templates and publishes the stylesheet.</summary>
+    [TestMethod]
+    [DataRow("result.html")]
+    [DataRow("result.HTML")]
+    public void Run_HtmlRenderWithoutTemplates_UsesBuiltInKit(string filename)
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "input.rdoc");
+            string output = Path.Combine(directory, filename);
+            File.Copy(Path.Combine(directory, "content", "two.rdoc"), input);
+            var console = new MemoryConsole();
+            Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run(["render", input, output]),
+                console.Error.ToString());
+            StringAssert.Contains(File.ReadAllText(output), "<h1>Second</h1>");
+            StringAssert.Contains(File.ReadAllText(output), "href=\"rdocs.css\"");
+            CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "templates", "rdocs.css")),
+                File.ReadAllBytes(Path.Combine(directory, "rdocs.css")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>Builds a project with an omitted template directory through the CLI.</summary>
+    [TestMethod]
+    public void Run_BuildWithoutTemplates_UsesBuiltInKit()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string project = Path.Combine(directory, "builtin.yaml");
+            File.WriteAllText(project,
+                "sourceDirectory: content\noutputDirectory: result\ndocuments:\n  - input: two.rdoc\n    output: nested/index.html\n");
+            var console = new MemoryConsole();
+            Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run(["build", project]),
+                console.Error.ToString());
+            string html = File.ReadAllText(Path.Combine(directory, "result", "nested", "index.html"));
+            StringAssert.Contains(html, "<h1>Second</h1>");
+            StringAssert.Contains(html, "href=\"rdocs.css\"");
+            Assert.IsTrue(File.Exists(Path.Combine(directory, "result", "nested", "rdocs.css")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>Reuses an identical stylesheet but rejects different existing content before output.</summary>
+    [TestMethod]
+    public void Run_BuiltInHtml_ProtectsExistingStylesheet()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "content", "two.rdoc");
+            string css = Path.Combine(directory, "rdocs.css");
+            string output = Path.Combine(directory, "result.html");
+            byte[] expected = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "templates", "rdocs.css"));
+            File.WriteAllBytes(css, expected);
+            var console = new MemoryConsole();
+            Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run(["render", input, output]), console.Error.ToString());
+            CollectionAssert.AreEqual(expected, File.ReadAllBytes(css));
+            File.Delete(output);
+            File.WriteAllText(css, "custom stylesheet");
+            console = new MemoryConsole();
+            Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(["render", input, output]));
+            StringAssert.Contains(console.Error.ToString(), "different content");
+            Assert.AreEqual("custom stylesheet", File.ReadAllText(css));
+            Assert.IsFalse(File.Exists(output));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    /// <summary>Does not publish CSS when an HTML destination already exists.</summary>
+    [TestMethod]
+    public void Run_BuiltInHtml_ExistingOutputDoesNotPublishStylesheet()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string output = Path.Combine(directory, "result.html");
+            File.WriteAllText(output, "previous");
+            var console = new MemoryConsole();
+            Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(
+                ["render", Path.Combine(directory, "content", "two.rdoc"), output]));
+            Assert.AreEqual("previous", File.ReadAllText(output));
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "rdocs.css")));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     /// <summary>
     /// Reports a missing HTML template as a processing failure without publishing output.
     /// </summary>

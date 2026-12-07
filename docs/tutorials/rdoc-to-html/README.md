@@ -196,9 +196,9 @@ documents:
 
 The second declaration uses the **same input**. Only its output extension changes. `.html` or `.HTML` selects Markdown-to-HTML rendering after RDoc evaluation; all other extensions receive the evaluated text unchanged. Renaming the output to `.txt`, for example, would still produce the Markdown text from step 2, not HTML.
 
-`templateDirectory` is required for projects with HTML outputs and is also relative to the project file. Without a document `template` setting, the HTML page shell defaults to `page.html`. To explicitly select it, you could add `template: page.html` to the HTML declaration only. Custom page selections must be single filenames ending in lowercase `.html`, not paths.
+`templateDirectory` selects custom templates and is relative to the project file. This tutorial specifies it to use the local copy; if omitted, the embedded kit is used. Without a document `template` setting, the HTML page shell defaults to `page.html`. To explicitly select it, you could add `template: page.html` to the HTML declaration only. Custom page selections must be single filenames ending in lowercase `.html`, not paths.
 
-Fragment templates have fixed names, such as `heading.html`, `paragraph.html`, `text.html`, `bold.html`, `unordered-list.html`, and `list-item.html` for this document. RDocs reads the selected page shell and required fragments at render time. Missing or invalid required templates fail then; unused templates are not prevalidated and there is no embedded fallback. Keep the provided files intact.
+Fragment templates have fixed names, such as `heading.html`, `paragraph.html`, `text.html`, `bold.html`, `unordered-list.html`, and `list-item.html` for this document. RDocs reads the selected page shell and required fragments at render time. Missing or invalid required templates fail then; unused templates are not prevalidated and a supplied custom directory never falls back to embedded files. Keep the provided files intact.
 
 Build again and inspect the outputs:
 

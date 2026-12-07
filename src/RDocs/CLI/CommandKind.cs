@@ -18,6 +18,9 @@ namespace RDocs.CLI
         /// <summary>
         /// Renders the documents declared by a project file.
         /// </summary>
-        Build
+        Build,
+
+        /// <summary>Creates a runnable example project.</summary>
+        Init
     }
 }

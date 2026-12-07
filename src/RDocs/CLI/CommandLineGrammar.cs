@@ -26,6 +26,9 @@ namespace RDocs.CLI
         /// </summary>
         public CommandDefinition Build { get; }
 
+        /// <summary>Gets the project initialization command.</summary>
+        public CommandDefinition Init { get; }
+
         /// <summary>
         /// Gets the help command.
         /// </summary>
@@ -51,7 +54,7 @@ namespace RDocs.CLI
                         "Write generated output to this path instead of the positional output argument.",
                         true,
                         "-o"),
-                    new("--templates", "HTML template directory (required for .html output).", true)
+                    new("--templates", "HTML template directory (defaults to built-in templates).", true)
                 ]);
 
             Build = new CommandDefinition(
@@ -59,6 +62,13 @@ namespace RDocs.CLI
                 "Render the documents declared in a project file.",
                 "build",
                 [new("project-file", "YAML project file path.", true)],
+                [_helpOption]);
+
+            Init = new CommandDefinition(
+                "init",
+                "Create a runnable example project.",
+                "init",
+                [new("directory", "New or empty project directory.", true)],
                 [_helpOption]);
 
             Help = new CommandDefinition(
@@ -73,7 +83,7 @@ namespace RDocs.CLI
                 "RDocs command-line application.",
                 "RDocs",
                 options: [_helpOption],
-                subcommands: [Render, Build, Help]);
+                subcommands: [Render, Build, Init, Help]);
         }
 
         /// <summary>

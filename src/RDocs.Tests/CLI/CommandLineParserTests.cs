@@ -52,16 +52,16 @@ public sealed class CommandLineParserTests
     }
 
     /// <summary>
-    /// Requires a template directory only for HTML output and preserves the supplied path.
+    /// Accepts omitted HTML templates and preserves an explicitly supplied path.
     /// </summary>
     [TestMethod]
     [DataRow("output.html")]
     [DataRow("output.HTML")]
-    public void Parse_HtmlRender_RequiresTemplates(string output)
+    public void Parse_HtmlRender_TemplatesAreOptional(string output)
     {
         var missing = _parser.Parse(["render", "input.rdoc", output]);
-        Assert.IsFalse(missing.IsSuccess);
-        StringAssert.Contains(missing.Error!, "--templates");
+        Assert.IsTrue(missing.IsSuccess);
+        Assert.IsNull(missing.Command!.TemplateDirectory);
 
         var supplied = _parser.Parse(["render", "input.rdoc", output, "--templates", "templates"]);
         Assert.IsTrue(supplied.IsSuccess);
