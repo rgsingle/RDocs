@@ -378,6 +378,42 @@ public sealed class RDocApplicationTests
     }
 
     /// <summary>
+    /// Renders the README example as HTML using the supplied templates.
+    /// </summary>
+    [TestMethod]
+    public void Run_ReadmeExample_RendersHtmlWithStylesheetLink()
+    {
+        string readme = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "documentation", "README.md"))
+            .Replace("\r\n", "\n");
+        string directory = Path.Combine(Path.GetTempPath(), $"RDocs-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        string input = Path.Combine(directory, "example.rdoc");
+        string output = Path.Combine(directory, "example.html");
+        try
+        {
+            File.WriteAllText(input, ReadCodeBlock(readme, "rdoc"));
+            var console = new MemoryConsole();
+
+            Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run([
+                "render", input, "--output", output, "--templates", Path.Combine(AppContext.BaseDirectory, "templates")
+            ]), console.Error.ToString());
+            string html = File.ReadAllText(output);
+            StringAssert.Contains(html, "<title>Project Notes</title>");
+            StringAssert.Contains(html, "<h1>Project Notes</h1>");
+            StringAssert.Contains(html, "<p>Write your notes here.</p>");
+            StringAssert.Contains(html, "href=\"rdocs.css\"");
+        }
+        finally
+        {
+            if (File.Exists(input))
+                File.Delete(input);
+            if (File.Exists(output))
+                File.Delete(output);
+            Directory.Delete(directory);
+        }
+    }
+
+    /// <summary>
     /// Reads the first fenced code block with the requested language from documentation.
     /// </summary>
     private static string ReadCodeBlock(string documentation, string language)
