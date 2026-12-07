@@ -26,15 +26,11 @@ public sealed class YamlDeserializationResult
     /// <summary>
     /// Initializes a parsed YAML document.
     /// </summary>
-    public YamlDeserializationResult(
-        IReadOnlyDictionary<string, object?> data,
-        IReadOnlyList<YamlDirective> directives,
-        SourceLocation? firstDataLocation = null)
+    public YamlDeserializationResult(IReadOnlyDictionary<string, object?> data, IReadOnlyList<YamlDirective> directives, SourceLocation? firstDataLocation = null)
     {
-        Data = new ReadOnlyDictionary<string, object?>(
-            new Dictionary<string, object?>(data, System.StringComparer.Ordinal));
-        Directives = new ReadOnlyCollection<YamlDirective>(
-            new List<YamlDirective>(directives));
+        Data = new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>(data, System.StringComparer.Ordinal));
+
+        Directives = new ReadOnlyCollection<YamlDirective>(new List<YamlDirective>(directives));
         FirstDataLocation = firstDataLocation;
     }
 }

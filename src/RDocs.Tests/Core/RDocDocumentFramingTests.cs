@@ -18,7 +18,7 @@ public sealed class RDocDocumentFramingTests
     {
         var document = new RDocDocument(Fixture("Framing", "without-yaml.rdoc"));
 
-        Assert.IsEmpty(document.Data);
+        Assert.IsEmpty(document.Header.Data);
         Assert.AreEqual("# No YAML\nbody\n", document.Template.Text);
     }
 
@@ -30,7 +30,7 @@ public sealed class RDocDocumentFramingTests
     {
         var document = new RDocDocument(Fixture("Framing", "later-separator.rdoc"));
 
-        Assert.AreEqual("Example", document.Data["title"]);
+        Assert.AreEqual("Example", document.Header.Data["title"]);
         Assert.AreEqual("Before\n---\nAfter\n", document.Template.Text);
     }
 
@@ -41,7 +41,7 @@ public sealed class RDocDocumentFramingTests
     public void Parse_BlanksBeforeOnlySeparator_ThrowsLocatedException()
     {
         var exception = Assert.ThrowsExactly<DocumentParseException>(() =>
-            new RDocDocument(Path.GetFullPath("blank.rdoc"), "\n---\nbody"));
+            new RDocDocument(Fixture("DocumentCases", "blank-before-separator.rdoc")));
 
         Assert.IsNotNull(exception.Location);
         Assert.AreEqual(2, exception.Location.Value.Line);
@@ -54,7 +54,7 @@ public sealed class RDocDocumentFramingTests
     public void Parse_MissingSeparator_ThrowsDocumentParseException()
     {
         Assert.ThrowsExactly<DocumentParseException>(() =>
-            new RDocDocument(Path.GetFullPath("missing.rdoc"), "title: Missing"));
+            new RDocDocument(Fixture("DocumentCases", "missing-separator.rdoc")));
     }
 
     /// <summary>

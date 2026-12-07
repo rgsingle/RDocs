@@ -185,28 +185,27 @@ public sealed class RDocTemplateTests
     [TestMethod]
     public void Document_InvalidExpression_IsRejectedOnlyWhenRendered()
     {
-        var path = Path.GetFullPath("expression.rdoc");
-        var document = new RDocDocument(path, "---\n{{ 1 + }}");
+        var document = new RDocDocument(DocumentFixture("expression-invalid.rdoc"));
         Assert.IsNotNull(document.Template);
         var renderer = new RDocRenderer(document,
             new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
-        Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+        Assert.ThrowsExactly<RDocRenderException>(() => renderer.RenderMarkdown());
     }
 
     /// <summary>
     /// Verifies statement expressions are not parsed during template validation.
     /// </summary>
     [TestMethod]
-    [DataRow("{% IF 1 + %}{% ENDIF %}")]
-    [DataRow("{% FOR item IN 1 + %}{% ENDFOR %}")]
-    [DataRow("{% FOREACH item IN 1 + %}{% ENDFOR %}")]
-    public void Document_InvalidStatementExpression_IsRejectedOnlyWhenRendered(string text)
+    [DataRow("statement-if.rdoc")]
+    [DataRow("statement-for.rdoc")]
+    [DataRow("statement-foreach.rdoc")]
+    public void Document_InvalidStatementExpression_IsRejectedOnlyWhenRendered(string filename)
     {
-        var document = new RDocDocument(Path.GetFullPath("expression.rdoc"), "---\n" + text);
+        var document = new RDocDocument(DocumentFixture(filename));
         document.Template.Validate();
         var renderer = new RDocRenderer(document,
             new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
-        Assert.ThrowsExactly<RDocRenderException>(() => renderer.Render());
+        Assert.ThrowsExactly<RDocRenderException>(() => renderer.RenderMarkdown());
     }
 
     /// <summary>
@@ -215,12 +214,11 @@ public sealed class RDocTemplateTests
     [TestMethod]
     public void Document_NestedLoopCollision_IsRejectedDuringRendering()
     {
-        const string text = "{% FOR item IN 0 %}{% FOREACH item IN items %}{% ENDFOR %}{% ENDFOR %}";
-        var document = new RDocDocument(Path.GetFullPath("nested.rdoc"), "---\n" + text);
+        var document = new RDocDocument(DocumentFixture("nested-loop.rdoc"));
         document.Template.Validate();
         var renderer = new RDocRenderer(document,
             new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
-        var error = Assert.ThrowsExactly<TemplateParseException>(() => renderer.Render());
+        var error = Assert.ThrowsExactly<TemplateParseException>(() => renderer.RenderMarkdown());
         Assert.AreEqual(document.RawText.IndexOf("item IN items", StringComparison.Ordinal), error.Location?.Offset);
     }
 
@@ -228,16 +226,20 @@ public sealed class RDocTemplateTests
     /// Verifies all loop binding forms reject enclosing bindings during rendering.
     /// </summary>
     [TestMethod]
-    [DataRow("{% FOR clash IN 0 %}{% FOR clash IN 0 %}{% ENDFOR %}{% ENDFOR %}")]
-    [DataRow("{% FOR clash IN 0 %}{% FOREACH clash IN items %}{% ENDFOR %}{% ENDFOR %}")]
-    [DataRow("{% FOR clash IN 0 %}{% FOREACH first, clash IN items %}{% ENDFOR %}{% ENDFOR %}")]
-    [DataRow("{% FOREACH item IN items INDEX clash %}{% FOREACH first IN items INDEX clash %}{% ENDFOR %}{% ENDFOR %}")]
-    public void Document_EnclosingBindingForms_AreCheckedAtRender(string text)
+    [DataRow("enclosing-for.rdoc")]
+    [DataRow("enclosing-foreach.rdoc")]
+    [DataRow("enclosing-tuple.rdoc")]
+    [DataRow("enclosing-index.rdoc")]
+    public void Document_EnclosingBindingForms_AreCheckedAtRender(string filename)
     {
-        var document = new RDocDocument(Path.GetFullPath("nested.rdoc"), "---\n" + text);
+        var document = new RDocDocument(DocumentFixture(filename));
         var renderer = new RDocRenderer(document,
             new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
-        var error = Assert.ThrowsExactly<TemplateParseException>(() => renderer.Render());
+        var error = Assert.ThrowsExactly<TemplateParseException>(() => renderer.RenderMarkdown());
         Assert.AreEqual(document.RawText.LastIndexOf("clash", StringComparison.Ordinal), error.Location?.Offset);
     }
+
+    /// <summary>Gets a document fixture used by rendering validation tests.</summary>
+    private static string DocumentFixture(string filename) =>
+        Path.Combine(AppContext.BaseDirectory, "Fixtures", "DocumentCases", filename);
 }

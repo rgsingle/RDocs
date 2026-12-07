@@ -5,21 +5,35 @@ RDocs currently parses document framing, YAML, and template syntax. The library 
 ## Document Pipeline
 
 `RDocDocument` separates YAML from Markdown/template text and preserves their
-original line endings. `SimpleYamlDeserializer` returns local data and ordered,
+original line endings. Documents are read as UTF-8 without special handling for
+a leading U+FEFF character; it remains part of the source and does not make a
+following separator begin at the start of a line. `Header.RawYAML` exposes the original YAML text;
+`Header.Data` exposes the local, case-sensitive mapping; `Header.EffectiveData`
+exposes imported values merged with local values. `Header.Imports` exposes the
+original `%IMPORT` operands, and `Header.ResolvedImports` exposes corresponding
+absolute paths. Both lists preserve declaration/item order and duplicates.
+`RDocHeader` retains original directives and source locations internally.
+Nested YAML data collections retain their existing mutable value types. The former direct
+`RDocDocument.RawYaml` and `RDocDocument.Data` properties have been removed.
+`SimpleYamlDeserializer` returns local data and ordered,
 source-located generic root directives without interpreting their values.
-`RDocDocument` resolves ordered `%IMPORT` directives before local data, recursively
-merging imported YAML data without parsing imported templates. Later imports override
-earlier ones and local data wins; merging is shallow. Circular imports are rejected
+`RDocHeader` resolves paths relative to their declaring document, validates the
+import graph, then loads and merges imported data.
+`%IMPORT` is the only supported root directive; unknown root directives are
+rejected with a source-located error. Imported YAML data is recursively merged
+without parsing imported templates. Later imports override earlier ones and local data wins; merging is shallow. Circular imports are rejected
 with a source-located diagnostic at the import that closes the cycle. Shared and
-repeated non-circular imports are allowed. Other
-directives are retained as data. It accepts absolute paths, either loading from disk or
-parsing supplied source text. Direct path-constructor callers observe underlying file I/O exceptions.
+repeated non-circular imports are allowed. It loads from an absolute path, and callers
+observe underlying file I/O exceptions. The former constructor accepting supplied
+source text has been removed.
 
 ## Flat Template Sections
 
-`RDocDocument.Template` owns an `RDocTemplate` containing raw template text and
-an immutable, source-ordered list of raw, expression, comment, and statement
-syntax sections, located directly in `Parsing/Templates`. Its single-use `Parse`
+`RDocDocument.Template` owns an `RDocTemplate` whose `Text` property contains the
+raw template text; the former `RDocDocument.RawTemplate` property has been
+removed. The template also contains an immutable, source-ordered list of raw,
+expression, comment, and statement syntax sections, located directly in
+`Parsing/Templates`. Its single-use `Parse`
 implements delimiter scanning and resolves INCLUDE
 paths relative to the source file, requiring each target to exist. `Validate`
 checks statement operands, reserved names, and block structure without parsing
@@ -40,10 +54,12 @@ an `RDocDocument` and a `ReadOnlyDictionary<string, object?>` of overrides, reje
 null arguments, retains the document reference, and shallow-copies override entries
 using case-sensitive ordinal keys. Its getter-only `Document` and `Overrides`
 properties expose that configuration; nested override objects remain shared with
-the caller. `Render()` copies document data and applies overrides, replacing
+the caller. `RenderMarkdown()` copies document data and applies overrides, replacing
 same-named values (including null) and adding new keys without modifying document data.
 
-`string Render()` traverses template sections in order, preserving literal text, omitting comments, and evaluating expressions against the merged data. Results are formatted with invariant culture, with null emitted as empty text. Expression failures are reported as source-located `RDocRenderException` instances. Conditionals and loops scan for their matching boundaries. Loop bindings cannot collide with visible variables and leave scope when the loop ends; enumerators are disposed. Empty templates return an empty string. INCLUDE renders the resolved child using its own data and explicitly mapped overrides; circular INCLUDE references are rejected. The CLI's single-file `render` command writes output without replacing an existing destination. The `build` command applies project overrides and selects raw output or Markdown-to-HTML rendering from each declared output extension; it replaces declared destinations and may leave completed outputs in place after a failure.
+`string RenderMarkdown()` traverses template sections in order, preserving literal text, omitting comments, and evaluating expressions against the merged data. Results are formatted with invariant culture, with null emitted as empty text. Expression failures are reported as source-located `RDocRenderException` instances. Conditionals and loops scan for their matching boundaries. Loop bindings cannot collide with visible variables and leave scope when the loop ends; enumerators are disposed. Empty templates return an empty string. INCLUDE renders the resolved child using its own data and explicitly mapped overrides; circular INCLUDE references are rejected.
+
+`RenderHTML(templateDirectory, template, assetBasePath)` first calls `RenderMarkdown()`, then parses the resulting text as Markdown and renders it as a complete HTML page. The page template defaults to `page.html`, and the asset prefix defaults to an empty string. The CLI and project select HTML only for a case-insensitive `.html` output extension; other destinations receive raw text. The CLI's single-file `render` command writes output without replacing an existing destination. The `build` command applies project overrides and replaces declared destinations; it may leave completed outputs in place after a failure. The former public `RDocOutputRenderer` and `RDocRenderer.Render()` APIs have been removed; callers should construct an `RDocRenderer` and select the desired render method.
 
 Counted `FOR` loops have no maximum iteration limit.
 

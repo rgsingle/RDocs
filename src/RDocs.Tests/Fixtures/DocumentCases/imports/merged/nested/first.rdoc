@@ -1,0 +1,8 @@
+%IMPORT:
+  - ../base.rdoc
+first: yes
+shared: first
+map:
+  a: first
+---
+{{ unterminated

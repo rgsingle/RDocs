@@ -1,0 +1,3 @@
+data: parent
+---
+{% INCLUDE "child.rdoc" WITH data + "!" AS data %}

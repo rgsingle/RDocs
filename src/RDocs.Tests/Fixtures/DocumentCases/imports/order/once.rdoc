@@ -1,0 +1,4 @@
+%IMPORT:
+  - one.rdoc
+  - two.rdoc
+---

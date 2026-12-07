@@ -1,0 +1,4 @@
+%IMPORT:
+  - base.rdoc
+shared: one
+---

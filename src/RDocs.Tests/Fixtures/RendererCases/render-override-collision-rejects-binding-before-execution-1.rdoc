@@ -1,0 +1,3 @@
+title: Original
+---
+{% IF false %}{% FOR clash IN 1 %}{% ENDFOR %}{% ENDIF %}

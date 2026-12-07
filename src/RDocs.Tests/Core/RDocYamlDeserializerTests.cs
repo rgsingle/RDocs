@@ -20,15 +20,15 @@ public sealed class RDocYamlDeserializerTests
     public void Load_CompleteYaml_DeserializesStructuredValues()
     {
         var document = new RDocDocument(Fixture("complete.rdoc"));
-        var person = (Dictionary<string, object?>)document.Data["person"]!;
+        var person = (Dictionary<string, object?>)document.Header.Data["person"]!;
         var tags = (List<object?>)person["tags"]!;
 
-        Assert.AreEqual("It's RDocs", document.Data["name"]);
-        Assert.AreEqual("C:\\Windows\\System32", document.Data["path"]);
+        Assert.AreEqual("It's RDocs", document.Header.Data["name"]);
+        Assert.AreEqual("C:\\Windows\\System32", document.Header.Data["path"]);
         Assert.AreEqual(42, person["age"]);
         CollectionAssert.AreEqual(new object?[] { "parser", "yaml" }, tags.ToArray());
-        Assert.AreEqual("Roses are red\nViolets are blue\n", document.Data["poem"]);
-        Assert.AreEqual("A long paragraph split across lines\n", document.Data["description"]);
+        Assert.AreEqual("Roses are red\nViolets are blue\n", document.Header.Data["poem"]);
+        Assert.AreEqual("A long paragraph split across lines\n", document.Header.Data["description"]);
     }
 
     /// <summary>
@@ -39,16 +39,16 @@ public sealed class RDocYamlDeserializerTests
     {
         var document = new RDocDocument(Fixture("complete.rdoc"));
 
-        Assert.AreEqual(true, document.Data["enabled"]);
-        Assert.AreEqual(false, document.Data["disabled"]);
-        Assert.IsNull(document.Data["nil"]);
-        Assert.IsNull(document.Data["tilde"]);
-        Assert.IsNull(document.Data["missing"]);
-        Assert.AreEqual(19.99d, document.Data["price"]);
-        Assert.AreEqual(6.022e23d, document.Data["scientific"]);
-        Assert.AreEqual(26, document.Data["hex"]);
-        Assert.AreEqual(10, document.Data["octal"]);
-        Assert.AreEqual(10, document.Data["binary"]);
+        Assert.AreEqual(true, document.Header.Data["enabled"]);
+        Assert.AreEqual(false, document.Header.Data["disabled"]);
+        Assert.IsNull(document.Header.Data["nil"]);
+        Assert.IsNull(document.Header.Data["tilde"]);
+        Assert.IsNull(document.Header.Data["missing"]);
+        Assert.AreEqual(19.99d, document.Header.Data["price"]);
+        Assert.AreEqual(6.022e23d, document.Header.Data["scientific"]);
+        Assert.AreEqual(26, document.Header.Data["hex"]);
+        Assert.AreEqual(10, document.Header.Data["octal"]);
+        Assert.AreEqual(10, document.Header.Data["binary"]);
     }
 
     /// <summary>
@@ -59,8 +59,8 @@ public sealed class RDocYamlDeserializerTests
     {
         var document = new RDocDocument(Fixture("complete.rdoc"));
 
-        var created = (DateTime)document.Data["created"]!;
-        var when = (DateTimeOffset)document.Data["occurred"]!;
+        var created = (DateTime)document.Header.Data["created"]!;
+        var when = (DateTimeOffset)document.Header.Data["occurred"]!;
         Assert.AreEqual(new DateTime(2025, 1, 2, 3, 4, 5, DateTimeKind.Unspecified), created);
         Assert.AreEqual(TimeSpan.FromHours(5.5), when.Offset);
         Assert.AreEqual(new DateTimeOffset(2025, 1, 2, 3, 4, 5, TimeSpan.FromHours(5.5)), when);
@@ -156,16 +156,14 @@ public sealed class RDocYamlDeserializerTests
     }
 
     /// <summary>
-    /// Verifies BOM adjustment keeps YAML diagnostics at original source columns.
+    /// Verifies a leading character remains part of a YAML key.
     /// </summary>
     [TestMethod]
-    public void Deserialize_BomDuplicateKey_PreservesSourceLocation()
+    public void Deserialize_LeadingCharacter_IsPartOfKey()
     {
-        var exception = Assert.ThrowsExactly<DocumentParseException>(
-            () => new SimpleYamlDeserializer("\uFEFFname: first\nname: second\n", "bom.rdoc").Deserialize());
-
-        Assert.AreEqual(2, exception.Location?.Line);
-        Assert.AreEqual(1, exception.Location?.Column);
+        var result = new SimpleYamlDeserializer("\uFEFFname: first\nname: second\n", "source.rdoc").Deserialize();
+        Assert.AreEqual("first", result.Data["\uFEFFname"]);
+        Assert.AreEqual("second", result.Data["name"]);
     }
 
     /// <summary>
@@ -435,13 +433,13 @@ public sealed class RDocYamlDeserializerTests
     }
 
     /// <summary>
-    /// Verifies CRLF and BOM handling retain original diagnostic coordinates.
+    /// Verifies CRLF and leading characters retain original diagnostic coordinates.
     /// </summary>
     [TestMethod]
-    public void Deserialize_CrLfBomError_PreservesSourceLocation()
+    public void Deserialize_CrLfLeadingCharacterError_PreservesSourceLocation()
     {
         var exception = Assert.ThrowsExactly<DocumentParseException>(
-            () => Deserialize("\uFEFFname: first\r\nname: second\r\n"));
+            () => Deserialize("\uFEFFname: first\r\n\uFEFFname: second\r\n"));
 
         Assert.AreEqual(2, exception.Location?.Line);
         Assert.AreEqual(1, exception.Location?.Column);

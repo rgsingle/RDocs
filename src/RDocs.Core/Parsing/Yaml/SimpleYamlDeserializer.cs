@@ -17,11 +17,6 @@ public sealed class SimpleYamlDeserializer
     private readonly string _sourceName;
 
     /// <summary>
-    /// Stores whether the YAML stream begins with a byte-order mark character.
-    /// </summary>
-    private readonly bool _hasBom;
-
-    /// <summary>
     /// Stores the YAML source lines.
     /// </summary>
     private readonly List<YamlLine> _lines;
@@ -50,7 +45,6 @@ public sealed class SimpleYamlDeserializer
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceName);
 
         _sourceName = sourceName;
-        _hasBom = content.StartsWith('\uFEFF');
         _lines = CreateLines(content);
         _directives = new List<YamlDirective>();
     }
@@ -94,9 +88,6 @@ public sealed class SimpleYamlDeserializer
             var text = content[offset..end];
             if (text.EndsWith('\r'))
                 text = text[..^1];
-
-            if (number == 1 && text.StartsWith('\uFEFF'))
-                text = text[1..];
 
             lines.Add(new YamlLine(text, number, offset, newline >= 0));
             if (newline < 0)
@@ -884,8 +875,7 @@ public sealed class SimpleYamlDeserializer
         }
 
         var line = _lines[lineIndex];
-        var bomOffset = line.Number == 1 && _hasBom ? 1 : 0;
-        return new SourceLocation(_sourceName, line.Offset + column + bomOffset, line.Number, column + bomOffset + 1);
+        return new SourceLocation(_sourceName, line.Offset + column, line.Number, column + 1);
     }
 
     /// <summary>

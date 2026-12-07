@@ -1,0 +1,3 @@
+title: Original
+---
+{% FOR i IN 2 %}{% IF i == 0 %}{% IF false %}x{% ELSEIF true %}a{% ELSE %}b{% ENDIF %}{% ELSEIF i == 1 %}c{% ELSE %}d{% ENDIF %}{% ENDFOR %}

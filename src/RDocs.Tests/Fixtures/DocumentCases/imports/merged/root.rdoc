@@ -1,0 +1,8 @@
+%IMPORT:
+  - nested/first.rdoc
+%IMPORT:
+  - second.rdoc
+shared: parent
+local: yes
+---
+{{ shared }}

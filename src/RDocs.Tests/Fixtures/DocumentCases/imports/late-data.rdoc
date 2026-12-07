@@ -1,0 +1,5 @@
+name: local
+%IMPORT:
+  - missing.rdoc
+---
+Body

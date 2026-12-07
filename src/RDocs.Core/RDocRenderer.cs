@@ -1,4 +1,6 @@
 using RDocs.Core.Parsing.Templates;
+using RDocs.Core.Parsing.Markdown;
+using RDocs.Core.Rendering.HTML;
 using RDocs.Dynamic;
 using System;
 using System.Collections;
@@ -44,20 +46,38 @@ public sealed class RDocRenderer
         ArgumentNullException.ThrowIfNull(overrides);
 
         Document = document;
-        Overrides = new ReadOnlyDictionary<string, object?>(
-            new Dictionary<string, object?>(overrides, StringComparer.Ordinal));
+        Overrides = new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>(overrides, StringComparer.Ordinal));
     }
 
     /// <summary>
-    /// Renders the document, including referenced documents, while omitting comments.
+    /// Renders the evaluated Markdown as a complete HTML page.
     /// </summary>
+    /// <param name="templateDirectory">Directory containing the HTML templates.</param>
+    /// <param name="template">Optional page template filename; defaults to page.html.</param>
+    /// <param name="assetBasePath">Relative URL prefix for assets in the page template.</param>
+    /// <returns>The rendered HTML page.</returns>
+    public string RenderHTML(string? templateDirectory, string? template = null, string assetBasePath = "")
+    {
+        string markdown = RenderMarkdown();
+        ArgumentException.ThrowIfNullOrWhiteSpace(templateDirectory);
+        return new MarkdownRenderer(
+            new MarkdownParser().Parse(markdown),
+            templateDirectory,
+            pageTemplateFilename: template ?? "page.html",
+            assetBasePath: assetBasePath).Render();
+    }
+
+    /// <summary>
+    /// Renders the document and its includes as evaluated Markdown or other raw text.
+    /// </summary>
+    /// <returns>The evaluated document text.</returns>
     /// <exception cref="RDocRenderException">
     /// An expression, control statement, or include cannot be evaluated.
     /// </exception>
-    public string Render() => Render(new HashSet<string>(
-        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal));
+    public string RenderMarkdown() =>
+        RenderMarkdown(new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal));
 
-    private string Render(HashSet<string> activeIncludes)
+    private string RenderMarkdown(HashSet<string> activeIncludes)
     {
         var path = Path.GetFullPath(Document.FilePath);
         activeIncludes.Add(path);
@@ -73,7 +93,7 @@ public sealed class RDocRenderer
 
     private string RenderDocument(HashSet<string> activeIncludes)
     {
-        var data = new Dictionary<string, object?>(Document.Data, StringComparer.Ordinal);
+        var data = new Dictionary<string, object?>(Document.Header.EffectiveData, StringComparer.Ordinal);
         foreach (var entry in Overrides)
             data[entry.Key] = entry.Value;
 
@@ -282,7 +302,7 @@ public sealed class RDocRenderer
             throw new RDocRenderException($"Unable to read included document '{path}'.", include.KeywordLocation, exception);
         }
 
-        return new RDocRenderer(document, new ReadOnlyDictionary<string, object?>(overrides)).Render(activeIncludes);
+        return new RDocRenderer(document, new ReadOnlyDictionary<string, object?>(overrides)).RenderMarkdown(activeIncludes);
     }
 
     private static string? FormatExpression(

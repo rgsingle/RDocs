@@ -1,0 +1,7 @@
+%IMPORT:
+  - ./one.rdoc
+  - two.rdoc
+%IMPORT:
+  - ./one.rdoc
+shared: local
+---

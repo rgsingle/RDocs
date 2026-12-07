@@ -1,0 +1,2 @@
+---
+{% FOREACH item IN items INDEX clash %}{% FOREACH first IN items INDEX clash %}{% ENDFOR %}{% ENDFOR %}

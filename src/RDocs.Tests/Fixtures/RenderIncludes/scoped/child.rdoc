@@ -1,0 +1,7 @@
+%IMPORT:
+  - defaults.rdoc
+title: child
+entry: default
+nullable: not-null
+---
+[{{ title }}:{{ entry }}:{{ extra }}:{{ nullable }}]

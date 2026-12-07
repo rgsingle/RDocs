@@ -1,0 +1,3 @@
+title: Original
+---
+{% FOR math IN 2 %}{{ math }}{% ENDFOR %}{% FOREACH True, False, Null IN tuples INDEX And %}{{ True }}{{ False }}{{ Null }}{{ And }}{% ENDFOR %}

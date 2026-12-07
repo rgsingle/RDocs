@@ -1,0 +1,3 @@
+title: Original
+---
+before {% INCLUDE "child.rdoc" WITH title AS entry, nil AS nullable %} after
