@@ -36,6 +36,20 @@ The resulting `example.md` contains:
 Write your notes here.
 ```
 
+To render the same input as HTML, supply the HTML template directory and place the supplied stylesheet beside the output. The check below avoids replacing an existing `rdocs.css`:
+
+```powershell
+if (Test-Path rdocs.css) { throw "rdocs.css already exists; inspect it before proceeding" }
+dotnet run --project src\RDocs -- render example.rdoc --output example.html --templates src\RDocs.Core\Rendering\HTML\Templates
+if ($LASTEXITCODE -ne 0) { throw "HTML render failed" }
+Copy-Item src\RDocs.Core\Rendering\HTML\Templates\rdocs.css rdocs.css
+Start-Process example.html
+```
+
+The resulting `example.html`, opened in a browser with the supplied stylesheet:
+
+![Generated HTML page showing the Project Notes heading and Write your notes here paragraph](assets/quick-start-html.png)
+
 The CLI writes Markdown output as raw UTF-8 (without a byte-order mark). A single `render` does not overwrite an existing output; choose another path or remove the old output before rerunning. For HTML output, it parses the rendered Markdown and uses the HTML templates. See the [complete example](docs/examples/quick-start.rdoc), including its companion files, for YAML imports, control flow, and `INCLUDE`. Run that example from the repository root with `dotnet run --project src\RDocs -- render docs\examples\quick-start.rdoc --output quick-start.md`. The checked-in [mixed-output project](docs/examples/project.yaml) combines Markdown, HTML, and copied assets in one build. From the repository root, run:
 
 ```console
