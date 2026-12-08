@@ -8,7 +8,7 @@ These instructions use **Windows Command Prompt**. Run commands in the working d
 
 Choose **one** setup:
 
-**From this repository:** install the SDK pinned by `global.json` and build the application as described in the [quick start](../../../README.md#quick-start). The build places the executable at `build\RDocs.exe` at the repository root.
+**From this repository:** install a stable .NET 10 SDK and build the application as described in the [quick start](../../../README.md#quick-start). The build places the executable at `build\RDocs.exe` at the repository root.
 
 **From a built or published application:** locate its `RDocs.exe` executable.
 
