@@ -149,6 +149,38 @@ namespace RDocs.Tests.Core
             Assert.ThrowsExactly<InvalidDataException>(() => RDocProject.Load(projectPath));
         }
 
+        /// <summary>Allows a sibling asset directory with either path separator while retaining source-relative assets.</summary>
+        [TestMethod]
+        [DataRow("../assets")]
+        [DataRow("..\\assets")]
+        public void Load_SiblingAssets_ResolvesWithinProjectRoot(string source)
+        {
+            Directory.CreateDirectory(Path.Combine(_directory, "assets"));
+            string path = WriteProject(
+                "sourceDirectory: content\noutputDirectory: rendered\ndocuments:\n  - input: one.rdoc\n    output: one.html\n" +
+                $"assets:\n  source: {source}\n  destination: assets\n");
+            using var project = RDocProject.Load(path);
+            Assert.AreEqual(Path.Combine(_directory, "assets"), project.Assets!.SourceDirectory);
+        }
+
+        /// <summary>Rejects asset sources outside the project, absolute paths, and output-tree overlaps.</summary>
+        [TestMethod]
+        [DataRow("../../outside")]
+        [DataRow("..\\..\\outside")]
+        [DataRow("..")]
+        [DataRow("/assets")]
+        [DataRow("C:\\assets")]
+        [DataRow("../rendered")]
+        [DataRow("../rendered/assets")]
+        public void Load_UnsafeSiblingAssets_IsRejected(string source)
+        {
+            Directory.CreateDirectory(Path.Combine(_directory, "rendered", "assets"));
+            string path = WriteProject(
+                "sourceDirectory: content\noutputDirectory: rendered\ndocuments:\n  - input: one.rdoc\n    output: one.html\n" +
+                $"assets:\n  source: {source}\n  destination: assets\n");
+            Assert.ThrowsExactly<InvalidDataException>(() => RDocProject.Load(path));
+        }
+
         /// <summary>Copies fixture files into an isolated directory.</summary>
         private static void CopyDirectory(string source, string destination)
         {

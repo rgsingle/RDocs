@@ -12,8 +12,9 @@ namespace RDocs.CLI
     internal static class ProjectInitializer
     {
         private const string ProjectYaml =
-            "sourceDirectory: content\ntemplateDirectory: templates\noutputDirectory: output\n" +
-            "documents:\n  - input: index.rdoc\n    output: index.html\n";
+            "sourceDirectory: content\ntemplateDirectory: html-templates\noutputDirectory: output\n" +
+            "documents:\n  - input: index.rdoc\n    output: index.html\n" +
+            "assets:\n  source: ../assets\n  destination: assets\n";
         private const string ExampleDocument =
             "title: \"Welcome\"\n---\n# {{ title }}\n\nYour RDocs project is ready.\n";
 
@@ -46,15 +47,17 @@ namespace RDocs.CLI
                     throw new IOException($"Staging path '{stage}' already exists.");
                 Directory.CreateDirectory(stage);
                 createdDirectories.Add(stage);
-                string templates = Path.Combine(stage, "templates");
+                string templates = Path.Combine(stage, "html-templates");
                 string content = Path.Combine(stage, "content");
-                foreach (string path in new[] { templates, content })
+                string assets = Path.Combine(stage, "assets");
+                foreach (string path in new[] { templates, content, assets })
                 {
                     Directory.CreateDirectory(path);
                     createdDirectories.Add(path);
                 }
                 foreach (string filename in HtmlTemplateSource.BuiltInFiles())
-                    Write(Path.Combine(templates, filename), HtmlTemplateSource.ReadBuiltInBytes(filename), createdFiles);
+                    Write(Path.Combine(filename == "style.css" ? assets : templates, filename),
+                        HtmlTemplateSource.ReadBuiltInBytes(filename), createdFiles);
                 Write(Path.Combine(content, "index.rdoc"), Encoding.UTF8.GetBytes(ExampleDocument), createdFiles);
                 Write(Path.Combine(stage, "project.yaml"), Encoding.UTF8.GetBytes(ProjectYaml), createdFiles);
 
@@ -68,7 +71,7 @@ namespace RDocs.CLI
                 }
 
                 var moved = new HashSet<string>(ProjectPaths.Comparer);
-                foreach (string name in new[] { "project.yaml", "content", "templates" })
+                foreach (string name in new[] { "project.yaml", "content", "html-templates", "assets" })
                 {
                     ProjectPaths.CheckPath(target);
                     if (!Directory.Exists(target) ||

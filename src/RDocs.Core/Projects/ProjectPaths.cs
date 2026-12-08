@@ -39,6 +39,21 @@ namespace RDocs.Core.Projects
             return path;
         }
 
+        /// <summary>Allows sibling asset sources inside the project while retaining existing source-relative paths.</summary>
+        internal static string ResolveAssetSource(string sourceRoot, string projectRoot, string value)
+        {
+            string normalized = value.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+            if (!Array.Exists(normalized.Split(Path.DirectorySeparatorChar), segment => segment == ".."))
+                return ResolveRelative(sourceRoot, value, "assets.source");
+            if (Path.IsPathRooted(normalized) || normalized.Contains(':'))
+                throw new InvalidDataException("assets.source must be a relative path inside its source or project root.");
+            string path = Path.GetFullPath(normalized, sourceRoot);
+            if (Comparer.Equals(Path.TrimEndingDirectorySeparator(path), Path.TrimEndingDirectorySeparator(projectRoot)) ||
+                !IsWithin(path, projectRoot))
+                throw new InvalidDataException("assets.source must not escape the project root.");
+            return path;
+        }
+
         /// <summary>Rejects links or junctions in existing path components.</summary>
         internal static void CheckPath(string path)
         {

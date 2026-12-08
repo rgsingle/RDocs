@@ -18,9 +18,7 @@ namespace RDocs.Tests.Core
             string html = new MarkdownRenderer(document, _templates).Render();
             Assert.AreEqual("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n" +
                 "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
-                "<title>Hello &amp; world</title>\n<style>" +
-                File.ReadAllText(Path.Combine(_templates, "style.css")).Replace("\r\n", "\n") +
-                "</style>\n</head>\n" +
+                "<title>Hello &amp; world</title>\n<link rel=\"stylesheet\" href=\"style.css\">\n</head>\n" +
                 "<body><main class=\"rdoc-content\"><blockquote><h2><strong>Hello</strong> &amp; <code>world</code></h2></blockquote>" +
                 "<p><a>link</a></p></main></body>\n</html>\n", html.Replace("\r\n", "\n"));
         }
@@ -117,7 +115,8 @@ namespace RDocs.Tests.Core
                 string html = renderer.Render();
                 StringAssert.Contains(html, "<title>&lt;unsafe&gt;</title>");
                 StringAssert.Contains(html, "<header>&lt;unsafe&gt;</header>");
-                StringAssert.Contains(html, "<style>body { color: red; }</style>");
+                StringAssert.Contains(html, "<link rel=\"stylesheet\" href=\"style.css\">");
+                Assert.IsFalse(html.Contains("<style>", StringComparison.Ordinal));
                 File.WriteAllText(page, "<title>{{title}}</title><style>{{style}}</style><main>{{body}}</main>");
                 File.Delete(css);
                 html = renderer.Render();
@@ -141,6 +140,8 @@ namespace RDocs.Tests.Core
             try
             {
                 string path = Path.Combine(directory, filename);
+                if (filename == "style.css")
+                    File.WriteAllText(Path.Combine(directory, "page.html"), "<title>{{title}}</title><style>{{style}}</style>{{body}}");
                 File.WriteAllBytes(path, [0xff, 0x61]);
                 var renderer = new MarkdownRenderer(new MarkdownParser().Parse("# Example"), directory);
                 var error = Assert.ThrowsExactly<FormatException>(() => renderer.Render());
@@ -230,7 +231,7 @@ namespace RDocs.Tests.Core
             {
                 string path = Path.Combine(directory, "page.html");
                 var renderer = new MarkdownRenderer(new MarkdownParser().Parse(""), directory);
-                StringAssert.Contains(renderer.Render(), "<style>:root {");
+                StringAssert.Contains(renderer.Render(), "<link rel=\"stylesheet\" href=\"style.css\">");
                 var missing = Assert.ThrowsExactly<FileNotFoundException>(() =>
                     new MarkdownRenderer(new MarkdownParser().Parse(""), directory, pageTemplateFilename: "missing.html").Render());
                 StringAssert.Contains(missing.Message, "missing.html");
