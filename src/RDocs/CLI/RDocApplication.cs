@@ -6,6 +6,7 @@ using System.Security;
 using System.Text;
 using RDocs.Core;
 using RDocs.Core.Projects;
+using RDocs.Core.Rendering.HTML;
 
 namespace RDocs.CLI
 {
@@ -93,7 +94,10 @@ namespace RDocs.CLI
             if (!TryRenderInput(command.InputPath!, command.OutputPath!, command.TemplateDirectory, overrides, out var rendered))
                 return (int)ExitCode.ProcessingFailure;
 
-            return WriteOutput(command.OutputPath!, LineEndingConverter.Convert(rendered, command.LineEndings));
+            bool publishStylesheet = string.Equals(Path.GetExtension(command.OutputPath), ".html", StringComparison.OrdinalIgnoreCase) &&
+                (command.TemplateDirectory is null || !File.Exists(Path.Combine(command.TemplateDirectory, "page.html")));
+            return WriteOutput(command.OutputPath!, LineEndingConverter.Convert(rendered, command.LineEndings),
+                publishStylesheet, command.TemplateDirectory);
         }
 
         /// <summary>
@@ -252,7 +256,7 @@ namespace RDocs.CLI
         /// <summary>
         /// Writes rendered content through a same-directory temporary file without replacing existing output.
         /// </summary>
-        private int WriteOutput(string outputPath, string content)
+        private int WriteOutput(string outputPath, string content, bool publishStylesheet, string? templateDirectory)
         {
             string? temporaryPath = null;
             string? fullOutputPath = null;
@@ -276,6 +280,8 @@ namespace RDocs.CLI
                     writer.Write(content);
                 }
 
+                if (publishStylesheet)
+                    PublishStylesheet(Path.Combine(outputDirectory, "style.css"), templateDirectory);
                 File.Move(temporaryPath, fullOutputPath);
                 return (int)ExitCode.Success;
             }
@@ -306,5 +312,53 @@ namespace RDocs.CLI
             }
         }
 
+        /// <summary>Publishes the selected default CSS atomically without replacing an existing stylesheet.</summary>
+        private static void PublishStylesheet(string path, string? templateDirectory)
+        {
+            if (File.Exists(path))
+                return;
+            string? temporaryPath = null;
+            Exception? failure = null;
+            try
+            {
+                string css = new HtmlTemplateSource(templateDirectory).Read("style.css", "stylesheet", out _);
+                temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, $".style.css.{Guid.NewGuid():N}.tmp");
+                using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+                    writer.Write(css);
+                try
+                {
+                    File.Move(temporaryPath, path);
+                }
+                catch (IOException) when (File.Exists(path))
+                {
+                    // Another writer's stylesheet wins; never replace it.
+                }
+            }
+            catch (Exception exception) when (
+                exception is IOException or UnauthorizedAccessException or ArgumentException or
+                    NotSupportedException or SecurityException or FormatException)
+            {
+                failure = new IOException($"Unable to write stylesheet '{path}': {exception.Message}", exception);
+                throw failure;
+            }
+            finally
+            {
+                if (temporaryPath is not null)
+                {
+                    try
+                    {
+                        File.Delete(temporaryPath);
+                    }
+                    catch (Exception cleanupException) when (
+                        cleanupException is IOException or UnauthorizedAccessException or ArgumentException or
+                            NotSupportedException or SecurityException)
+                    {
+                        string message = $"Temporary stylesheet cleanup failed for '{temporaryPath}': {cleanupException.Message}";
+                        throw new IOException(failure is null ? message : $"{failure.Message} {message}", failure ?? cleanupException);
+                    }
+                }
+            }
+        }
     }
 }

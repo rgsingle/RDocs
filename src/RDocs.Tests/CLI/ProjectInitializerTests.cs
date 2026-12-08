@@ -1,4 +1,5 @@
 using RDocs.CLI;
+using RDocs.Core.Projects;
 
 namespace RDocs.Tests.CLI;
 
@@ -33,18 +34,33 @@ public sealed class ProjectInitializerTests
         var application = new RDocApplication(new CommandLineParser(), new DiagnosticPresenter(), console);
         Assert.AreEqual(0, application.Run(["init", target]), console.Error.ToString());
         string source = Path.Combine(AppContext.BaseDirectory, "templates");
-        string templates = Path.Combine(target, "templates");
-        var expected = Directory.GetFiles(source).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        string templates = Path.Combine(target, "html-templates");
+        var expected = Directory.GetFiles(source, "*.html").Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray();
         var actual = Directory.GetFiles(templates).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray();
         CollectionAssert.AreEqual(expected, actual);
         foreach (string? name in expected)
             CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(source, name!)), File.ReadAllBytes(Path.Combine(templates, name!)));
-        string css = Path.Combine(templates, "style.css");
+        string css = Path.Combine(target, "assets", "style.css");
+        CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(source, "style.css")), File.ReadAllBytes(css));
+        using (var project = RDocProject.Load(Path.Combine(target, "project.yaml")))
+        {
+            Assert.AreEqual(templates, project.TemplateDirectory);
+            Assert.AreEqual(Path.Combine(target, "assets"), project.Assets!.SourceDirectory);
+            Assert.AreEqual(Path.Combine(target, "output", "assets"), project.Assets.DestinationDirectory);
+        }
+        Assert.IsFalse(File.Exists(Path.Combine(templates, "style.css")));
         File.AppendAllText(css, "\nbody { color: rebeccapurple; }\n");
+        File.WriteAllBytes(Path.Combine(target, "assets", "user.bin"), [0xff, 0x00, 0x61]);
+        string projectPath = Path.Combine(target, "project.yaml");
+        File.WriteAllText(projectPath, File.ReadAllText(projectPath).Replace("    output: index.html\n",
+            "    output: index.html\n  - input: index.rdoc\n    output: guide/index.html\n"));
         Assert.AreEqual(0, application.Run(["build", Path.Combine(target, "project.yaml")]), console.Error.ToString());
         StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "index.html")), "<h1>Welcome</h1>");
-        StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "index.html")), "body { color: rebeccapurple; }");
-        Assert.IsFalse(Directory.Exists(Path.Combine(target, "output", "assets")));
+        StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "index.html")), "href=\"assets/style.css\"");
+        StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "guide", "index.html")), "href=\"../assets/style.css\"");
+        CollectionAssert.AreEqual(File.ReadAllBytes(css), File.ReadAllBytes(Path.Combine(target, "output", "assets", "style.css")));
+        CollectionAssert.AreEqual(new byte[] { 0xff, 0x00, 0x61 }, File.ReadAllBytes(Path.Combine(target, "output", "assets", "user.bin")));
+        Assert.IsFalse(File.ReadAllText(Path.Combine(target, "output", "index.html")).Contains("<style>", StringComparison.Ordinal));
     }
 
     /// <summary>Rejects occupied targets and missing parents without changing their contents.</summary>
@@ -93,7 +109,8 @@ public sealed class ProjectInitializerTests
         Assert.AreEqual(target, exception.Data["RDocs.InitPartialTarget"]);
         Assert.AreEqual("user content", File.ReadAllText(concurrent));
         Assert.IsTrue(File.Exists(Path.Combine(target, "project.yaml")));
-        Assert.IsFalse(Directory.Exists(Path.Combine(target, "templates")));
+        Assert.IsFalse(Directory.Exists(Path.Combine(target, "html-templates")));
+        Assert.IsFalse(Directory.Exists(Path.Combine(target, "assets")));
         Assert.AreEqual(0, Directory.GetDirectories(_root, ".rdocs-init-*").Length);
     }
 

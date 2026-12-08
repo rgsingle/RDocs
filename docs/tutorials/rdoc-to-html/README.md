@@ -14,7 +14,13 @@ Choose **one** setup:
 
 The commands below assume the executable's directory is on your `PATH`. From the repository root, run `set "PATH=%CD%\build;%PATH%"` in Command Prompt for the current session, then use that same prompt for the tutorial. Alternatively, add the executable's directory using the Windows environment-variable settings and open a new Command Prompt, or replace `RDocs.exe` in each command with its full path in double quotes, such as `"C:\Tools\RDocs\RDocs.exe"`.
 
-Both application build and publish outputs include a `templates` folder beside the executable; use it in step 4. Alternatively, use `src\RDocs.Core\Rendering\HTML\Templates` in the repository. Remember the full path to your chosen folder. There is no root `templates` folder in the repository; do not copy templates from test fixtures.
+Both application build and publish outputs include a `templates` folder beside the executable; use it in step 4. Alternatively, use `src\RDocs.Core\Rendering\HTML\Templates` in the repository. In the same Command Prompt, set the following variable to the **actual full path** of your chosen folder, replacing the example path:
+
+```console
+set "RDOCS_TEMPLATES=C:\Tools\RDocs\templates"
+```
+
+Keep using this prompt so the variable is available in step 4. There is no root `templates` folder in the repository; do not copy templates from test fixtures. The tutorial does not bundle CSS or an HTML template kit.
 
 Confirm the CLI is available:
 
@@ -136,24 +142,35 @@ Unlike `render`, `build` **replaces declared outputs**. It keeps unrelated outpu
 
 ## 4. Add HTML rendering to the project
 
-**Working directory: `RDocsTutorial`.** Create a `templates` folder inside `RDocsTutorial`. For this walkthrough, copy all `.html` files and `style.css` from the template folder chosen during setup into `RDocsTutorial\templates`. There are no component subfolders. A complete copy is optional: you can instead supply only the files you want to override. Replace `project.yaml` with this complete version:
+**Working directory: `RDocsTutorial`.** Copy the canonical HTML components and stylesheet from the folder selected during setup:
+
+```console
+mkdir html-templates assets
+copy /y "%RDOCS_TEMPLATES%\*.html" html-templates\
+copy /y "%RDOCS_TEMPLATES%\style.css" assets\style.css
+```
+
+These are local working copies, not bundled example files. There are no component subfolders. A complete HTML copy is optional: you can instead supply only the files you want to override. Replace `project.yaml` with this complete version:
 
 ```yaml
 sourceDirectory: content
-templateDirectory: templates
+templateDirectory: html-templates
 outputDirectory: output
 documents:
   - input: workshop.rdoc
     output: workshop.md
   - input: workshop.rdoc
     output: workshop.html
+assets:
+  source: ../assets
+  destination: assets
 ```
 
 The second declaration uses the **same input**. Only its output extension changes. `.html` or `.HTML` selects Markdown-to-HTML rendering after RDoc evaluation; all other extensions receive the evaluated text unchanged. Renaming the output to `.txt`, for example, would still produce the Markdown text from step 2, not HTML.
 
 `templateDirectory` selects a per-file override directory and is relative to the project file. This tutorial specifies it to use the local copy; if omitted, the embedded kit is used. The supplied directory must exist and be valid and accessible, even if it is empty. Without a document `template` setting, the HTML page shell defaults to `page.html`. To explicitly select it, you could add `template: page.html` to the HTML declaration only. Custom page selections must be single filenames ending in lowercase `.html`, not paths; a named page absent from both the directory and embedded kit fails.
 
-Fragment templates have fixed names, such as `heading.html`, `paragraph.html`, `text.html`, `bold.html`, `unordered-list.html`, and `list-item.html` for this document. RDocs reads the selected page shell, required fragments, and the stylesheet referenced by its `{{style}}` placeholder at render time. Each supplied file wins independently; if absent, the matching embedded file is used. A needed unreadable override or malformed HTML template fails instead of falling back; unused templates are not prevalidated. Keep the copied files intact to reproduce this walkthrough.
+Fragment templates have fixed names, such as `heading.html`, `paragraph.html`, `text.html`, `bold.html`, `unordered-list.html`, and `list-item.html` for this document. RDocs reads the selected page shell and required fragments at render time. Each supplied file wins independently; if absent, the matching embedded file is used. A needed unreadable override or malformed HTML template fails instead of falling back; unused templates are not prevalidated. The default shell links to `{{assetBasePath}}style.css`; the asset declaration copies the sibling `assets` folder to `output/assets`. The root page links to `assets/style.css`, and a nested output would automatically link to `../assets/style.css`. Keep the copied files intact to reproduce this walkthrough.
 
 Build again:
 
@@ -165,7 +182,7 @@ Inspect `output\workshop.md` and `output\workshop.html` in an editor. Expected: 
 
 ![Generated HTML page with Workshop plan heading, bold six participants, three sessions, eighteen total places, and a bulleted checklist](screenshots/project-build-html.png)
 
-*Step 4: `output\workshop.html` opened in a browser. The screenshot shows an unstyled page; current output includes the stylesheet inline and will look different.*
+*Step 4: `output\workshop.html` opened in a browser, styled by the copied `assets/style.css`.*
 
 Final folder structure, including every supplied canonical template:
 
@@ -174,12 +191,16 @@ RDocsTutorial\
   project.yaml
   content\
     workshop.rdoc
+  assets\
+    style.css
   single\
     workshop.md
   output\
     workshop.md
     workshop.html
-  templates\
+    assets\
+      style.css
+  html-templates\
     blockquote.html
     bold.html
     definition-description.html
@@ -200,7 +221,6 @@ RDocsTutorial\
     page.html
     paragraph.html
     strikethrough.html
-    style.css
     subscript.html
     superscript.html
     table-cell.html
@@ -217,16 +237,20 @@ Keep source, output, and template roots separate; they must not overlap. Documen
 
 ## Run the checked-in examples
 
-The companion [RDoc](content/workshop.rdoc), [Markdown project](project-markdown.yaml), and [mixed-output project](project.yaml) match this walkthrough. The checked-in mixed project uses `templateDirectory: ../../../src/RDocs.Core/Rendering/HTML/Templates` instead of a local copy, so the repository does **not** duplicate the template kit. That root path is relative to `docs/tutorials/rdoc-to-html/project.yaml`. When moving the example outside the checkout, use step 4's `templates` copy and its complete project file, or omit `templateDirectory` to use the embedded kit.
+The companion [RDoc](content/workshop.rdoc), [Markdown project](project-markdown.yaml), and [mixed-output project](project.yaml) match this walkthrough. They contain no stylesheet or copied template kit. The mixed configuration expects `html-templates` and `assets` in the project you create, not in this checkout's tutorial directory.
 
-**Working directory: repository root.** Build both example stages:
+**Working directory: repository root.** For a quicker CLI-from-scratch version, choose a new `tutorial-example` directory or an existing empty one. `init` exports the canonical HTML/CSS kit; the copy commands add the workshop input and its configurations:
 
 ```console
-RDocs.exe build docs\tutorials\rdoc-to-html\project-markdown.yaml
-RDocs.exe build docs\tutorials\rdoc-to-html\project.yaml
+RDocs.exe init tutorial-example
+copy /y docs\tutorials\rdoc-to-html\content\workshop.rdoc tutorial-example\content\workshop.rdoc
+copy /y docs\tutorials\rdoc-to-html\project-markdown.yaml tutorial-example\project-markdown.yaml
+copy /y docs\tutorials\rdoc-to-html\project.yaml tutorial-example\project.yaml
+RDocs.exe build tutorial-example\project-markdown.yaml
+RDocs.exe build tutorial-example\project.yaml
 ```
 
-These commands write `workshop.md` and `workshop.html` under this tutorial's ignored `output` folder. Open `docs\tutorials\rdoc-to-html\output\workshop.html` in a browser to view it. The commands can be repeated because `build` replaces its declared outputs. The standalone `render` example is step 2, using its separate `single` output folder.
+These commands replace the freshly generated sample configuration and write `workshop.md` and `workshop.html` under `tutorial-example\output`. Open `tutorial-example\output\workshop.html` in a browser to view it. Repeat just the two build commands to rebuild; `init` rejects a nonempty directory. The standalone `render` example is step 2, using its separate `single` output folder.
 
 Both Markdown images display generated source in a minimal viewer; the HTML image captures the generated file directly.
 

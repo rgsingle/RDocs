@@ -1,8 +1,11 @@
 sourceDirectory: content
-templateDirectory: ../../../src/RDocs.Core/Rendering/HTML/Templates
+templateDirectory: html-templates
 outputDirectory: output
 documents:
   - input: workshop.rdoc
     output: workshop.md
   - input: workshop.rdoc
     output: workshop.html
+assets:
+  source: ../assets
+  destination: assets

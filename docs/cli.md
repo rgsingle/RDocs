@@ -29,7 +29,11 @@ The input is evaluated as an RDoc before output is written. An output path with 
 RDocs.exe render example.rdoc --output out.html --templates path\to\templates
 ```
 
-For each page, component, and `style.css`, a supplied file overrides the matching embedded file; an absent file falls back to the embedded kit. The supplied directory itself must exist and be valid and accessible. A needed override that is unreadable or a malformed HTML template fails rather than falling back; a named page absent from both sources fails. Unused files are not validated. The default `page.html` uses `{{style}}` to inline the resolved `style.css` in a `<style>` element. A custom page shell may omit `{{style}}`, in which case it does not require the stylesheet. CSS syntax is not validated. Custom page templates can also use the optional `{{assetBasePath}}` placeholder for explicitly managed assets; a project with declared assets calculates a relative URL prefix to their destination.
+For each page and component, a supplied file overrides the matching embedded file; an absent file falls back to the embedded kit. The supplied directory itself must exist and be valid and accessible. A needed override that is unreadable or a malformed HTML template fails rather than falling back; a named page absent from both sources fails. Unused files are not validated.
+
+The default `page.html` links to `{{assetBasePath}}style.css`. A standalone HTML render using the embedded page writes `style.css` beside the output HTML, using a stylesheet override from `--templates` if present or the embedded CSS otherwise. An existing output CSS file is left untouched, without reading the stylesheet source. A directory at that path or a real write failure is an error; HTML is not published if CSS publication fails. CSS is published without overwriting existing files, before the final HTML move; a later HTML publication failure can leave the CSS in place. The output parent directory must already exist.
+
+A supplied custom page controls its own styling and does not trigger automatic CSS publication. Custom pages may still use `{{style}}` inside a `<style>` element to inline `style.css`, resolved independently from the template directory or embedded kit. CSS syntax is not validated. `{{assetBasePath}}` is empty for standalone rendering; a project with declared assets calculates a relative URL prefix to their destination.
 
 Other output extensions receive the rendered RDoc text as raw UTF-8 without a byte-order mark; Markdown, HTML, and expression values are not escaped or converted in this mode except for an explicitly requested line-ending conversion described below. A single `render` never overwrites an existing output file. Rendering completes before output is written, and the output is published only after it has been fully written.
 
@@ -54,11 +58,11 @@ assets:
   destination: assets
 ```
 
-See [`docs/examples/project.yaml`](examples/project.yaml) for a runnable mixed-output project. Project directory paths are relative to the project file; document `input` paths are relative to `sourceDirectory`, while document `output` paths and asset destinations are relative to `outputDirectory`. Document inputs must be `.rdoc` files. The output extension selects the behavior: `.html` (case-insensitive) invokes Markdown-to-HTML rendering, while other extensions receive the rendered RDoc text unchanged. An optional document `template` selects a page shell and is valid only for `.html` outputs; it must be a lowercase `.html` filename available in the override directory or embedded kit.
+See [`docs/examples/project.yaml`](examples/project.yaml) for a mixed-output configuration and the [example setup](project-configuration.md#example) for commands that initialize its CSS/templates and copy its content into a fresh project. The examples do not bundle duplicate stylesheets or template kits. Project directory paths are relative to the project file; document `input` paths are relative to `sourceDirectory`, while document `output` paths and asset destinations are relative to `outputDirectory`. Document inputs must be `.rdoc` files. The output extension selects the behavior: `.html` (case-insensitive) invokes Markdown-to-HTML rendering, while other extensions receive the rendered RDoc text unchanged. An optional document `template` selects a page shell and is valid only for `.html` outputs; it must be a lowercase `.html` filename available in the override directory or embedded kit.
 
 `templateDirectory` is optional; when omitted, HTML output uses the embedded kit. If supplied, it provides per-file overrides as described above; when rendering HTML, the directory must be valid and accessible even if it contains no overrides. Raw output does not read the template directory. `data`, when present, is a YAML mapping applied to each listed document after its imported and local YAML data. Keys are case-sensitive, and matching values are replaced shallowly, including by null. Project data is scoped to each top-level document: included documents receive their own data and only values explicitly passed with `INCLUDE ... WITH`. Omit `data` to apply no overrides. The project uses the same YAML subset as [document data](yaml-data.md).
 
-For example, this project uses the built-in kit without an asset declaration:
+For example, this project uses the built-in HTML kit and copies a sibling assets directory:
 
 ```yaml
 sourceDirectory: content
@@ -68,9 +72,12 @@ documents:
     output: index.html
   - input: guide.rdoc
     output: guide/index.html
+assets:
+  source: ../assets
+  destination: assets
 ```
 
-Both pages include the built-in stylesheet inline; no stylesheet asset is published.
+Place `style.css` in the project's `assets` directory (or start with `init` below). The root page links to `assets/style.css`; the nested page links to `../assets/style.css`. Project builds copy only declared assets; they do not automatically add CSS. Without an asset declaration, the default page links to `style.css` beside each HTML page and you must supply that file yourself.
 
 Build first renders every document into a temporary directory, then publishes those rendered documents and copies declared assets into the output directory. The output directory is created if needed; declared files replace existing files, and unrelated files are preserved. A document render failure occurs before publication, so it leaves final outputs untouched. A later publication failure can leave earlier published files in place. See the [project configuration guide](project-configuration.md) for path restrictions and the complete HTML template requirements.
 
@@ -93,7 +100,21 @@ By default, rendered output retains its existing line endings. When the option i
 
 `RDocs.exe init my-project` creates a runnable example in a new directory or an existing empty directory. Its parent must already exist. Existing files, nonempty directories, and linked paths are rejected; nothing is overwritten. On a conflict during initialization, previously created project files may remain and are reported.
 
-The project contains `project.yaml`, a `content/index.rdoc` example, and the complete editable HTML/CSS kit in `templates`. Build it with `RDocs.exe build my-project\project.yaml`; edit `templates/style.css` to change the inline styling.
+The project contains `project.yaml`, a `content/index.rdoc` example, HTML components in `html-templates`, and the default stylesheet in `assets/style.css`. Build it with `RDocs.exe build my-project\project.yaml`; edit `assets/style.css` to change styling. The generated paths are declared separately:
+
+```yaml
+sourceDirectory: content
+templateDirectory: html-templates
+outputDirectory: output
+documents:
+  - input: index.rdoc
+    output: index.html
+assets:
+  source: ../assets
+  destination: assets
+```
+
+Asset sources remain relative to `sourceDirectory`, so `../assets` selects the project-root sibling of `content`. The build copies the entire assets folder to `output/assets`; generated pages reference it correctly even when their output paths are nested.
 
 ## Help
 

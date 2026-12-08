@@ -127,10 +127,12 @@ namespace RDocs.Core.Projects
                 if (rawAssets is not IReadOnlyDictionary<string, object?> assetMapping)
                     throw new InvalidDataException("project.assets must be a YAML mapping.");
                 ValidateProperties(assetMapping, new[] { "source", "destination" }, "assets");
-                string assetSource = ProjectPaths.ResolveRelative(source, RequiredString(assetMapping, "source", "assets"), "assets.source");
+                string assetSource = ProjectPaths.ResolveAssetSource(source, directory, RequiredString(assetMapping, "source", "assets"));
                 ProjectPaths.CheckPath(assetSource);
                 if (!Directory.Exists(assetSource))
                     throw new DirectoryNotFoundException($"Asset source directory '{assetSource}' does not exist.");
+                if (ProjectPaths.Overlaps(assetSource, output))
+                    throw new InvalidDataException("Asset source and output directories must not overlap.");
                 string assetDestination = ProjectPaths.ResolveRelative(output, RequiredString(assetMapping, "destination", "assets"), "assets.destination");
                 foreach (var document in documents)
                     if (ProjectPaths.Overlaps(document.OutputPath, assetDestination))

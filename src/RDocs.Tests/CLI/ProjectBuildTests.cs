@@ -233,6 +233,24 @@ namespace RDocs.Tests.CLI
             }
         }
 
+        /// <summary>Rejects a sibling asset root redirected by a link before any output is published.</summary>
+        [TestMethod]
+        public void Build_LinkedSiblingAssetDirectory_IsRejected()
+        {
+            string link = Path.Combine(_root, "assets");
+            CreateDirectoryLink(link, Path.Combine(_root, "content", "static"));
+            try
+            {
+                File.WriteAllText(ProjectPath,
+                    "sourceDirectory: content\noutputDirectory: output\ndocuments:\n" +
+                    "  - input: two.rdoc\n    output: index.html\nassets:\n  source: ../assets\n  destination: assets\n");
+                var exception = Assert.ThrowsExactly<IOException>(() => RDocProject.Load(ProjectPath));
+                StringAssert.Contains(exception.Message, "Symbolic links and junctions");
+                Assert.IsFalse(Directory.Exists(Output));
+            }
+            finally { Directory.Delete(link); }
+        }
+
         /// <summary>Rejects a linked output subtree before it can redirect writes.</summary>
         [TestMethod]
         public void Build_LinkedOutputAncestor_IsRejected()
@@ -257,16 +275,35 @@ namespace RDocs.Tests.CLI
             }
         }
 
-        /// <summary>Runs the checked-in project example as an isolated public CLI process.</summary>
+        /// <summary>Builds documented examples from initialized projects rather than bundled CSS or template copies.</summary>
         [TestMethod]
-        public void Build_DocumentedExample_PublicCliBuildsCopiedExample()
+        [DataRow("mixed", "index.html", "about/index.html", "Example Site")]
+        [DataRow("styling", "styling-sample.html", "guide/styling-sample.html", "A field guide to clear docs")]
+        [DataRow("tutorial", "workshop.html", null, "Workshop plan")]
+        public void Build_DocumentedExamples_PublicCliBuildsInitializedProject(
+            string example, string rootPage, string? nestedPage, string title)
         {
-            string workspaceRoot = Path.Combine(_root, "example-workspace");
-            string exampleRoot = Path.Combine(workspaceRoot, "docs", "examples");
-            CopyDirectory(Path.Combine(AppContext.BaseDirectory, "examples"), exampleRoot);
-            CopyDirectory(Path.Combine(AppContext.BaseDirectory, "templates"),
-                Path.Combine(workspaceRoot, "src", "RDocs.Core", "Rendering", "HTML", "Templates"));
+            string source = example == "tutorial"
+                ? Path.Combine(AppContext.BaseDirectory, "tutorial")
+                : Path.Combine(AppContext.BaseDirectory, "examples", example == "mixed" ? "" : example);
+            string exampleRoot = Path.Combine(_root, example + "-example");
+            var console = new RDocs.Tests.CLI.MemoryConsole();
+            var application = new RDocs.CLI.RDocApplication(new RDocs.CLI.CommandLineParser(),
+                new RDocs.CLI.DiagnosticPresenter(), console);
+            Assert.AreEqual(0, application.Run(["init", exampleRoot]), console.Error.ToString());
+            string content = Path.Combine(source, example == "mixed" ? "site-content" : "content");
+            foreach (string input in Directory.GetFiles(content, "*.rdoc"))
+                File.Copy(input, Path.Combine(exampleRoot, "content", Path.GetFileName(input)), overwrite: true);
+            if (example == "mixed")
+                File.Copy(Path.Combine(content, "static", "notice.txt"), Path.Combine(exampleRoot, "assets", "notice.txt"));
             string projectPath = Path.Combine(exampleRoot, "project.yaml");
+            File.Copy(Path.Combine(source, "project.yaml"), projectPath, overwrite: true);
+            if (example == "tutorial")
+            {
+                string markdownProject = Path.Combine(exampleRoot, "project-markdown.yaml");
+                File.Copy(Path.Combine(source, "project-markdown.yaml"), markdownProject);
+                Assert.AreEqual(0, application.Run(["build", markdownProject]), console.Error.ToString());
+            }
 
             string cliAssembly = typeof(RDocs.CLI.RDocApplication).Assembly.Location;
             var start = new ProcessStartInfo("dotnet")
@@ -287,11 +324,25 @@ namespace RDocs.Tests.CLI
             process.WaitForExit();
 
             Assert.AreEqual(0, process.ExitCode, standardOutput + standardError);
-            StringAssert.Contains(File.ReadAllText(Path.Combine(exampleRoot, "output", "index.html")), "Example Site");
-            StringAssert.Contains(File.ReadAllText(Path.Combine(exampleRoot, "output", "about", "index.html")), "About");
+            string html = File.ReadAllText(Path.Combine(exampleRoot, "output", rootPage));
+            StringAssert.Contains(html, $"<title>{title}</title>");
+            StringAssert.Contains(html, "href=\"assets/style.css\"");
+            if (nestedPage is not null)
+                StringAssert.Contains(File.ReadAllText(Path.Combine(exampleRoot, "output",
+                    nestedPage.Replace('/', Path.DirectorySeparatorChar))), "href=\"../assets/style.css\"");
+            if (example == "mixed")
+            {
+                StringAssert.Contains(File.ReadAllText(Path.Combine(exampleRoot, "output", "about", "index.html")), "About");
+                CollectionAssert.AreEqual(
+                    File.ReadAllBytes(Path.Combine(content, "static", "notice.txt")),
+                    File.ReadAllBytes(Path.Combine(exampleRoot, "output", "assets", "notice.txt")));
+            }
+            if (example == "tutorial")
+                StringAssert.Contains(File.ReadAllText(Path.Combine(exampleRoot, "output", "workshop.md")),
+                    "Total participant places: 18.");
             CollectionAssert.AreEqual(
-                File.ReadAllBytes(Path.Combine(exampleRoot, "site-content", "static", "notice.txt")),
-                File.ReadAllBytes(Path.Combine(exampleRoot, "output", "assets", "notice.txt")));
+                File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "templates", "style.css")),
+                File.ReadAllBytes(Path.Combine(exampleRoot, "output", "assets", "style.css")));
         }
 
         /// <summary>Builds fixture pages through the public CLI and resolves encoded stylesheet URLs.</summary>
@@ -392,7 +443,7 @@ namespace RDocs.Tests.CLI
             Assert.AreEqual("# Second", File.ReadAllText(Path.Combine(Output, "extensionless")).Trim());
         }
 
-        /// <summary>Uses the built-in kit and inlines CSS independently of declared assets.</summary>
+        /// <summary>Links built-in pages to the declared assets without inventing asset content.</summary>
         [TestMethod]
         public void Build_WithoutTemplateDirectory_UsesBuiltInKit()
         {
@@ -422,15 +473,16 @@ namespace RDocs.Tests.CLI
 
             string html = File.ReadAllText(Path.Combine(Output, "guide", "index.HTML"));
             StringAssert.Contains(html, "<h1>Second</h1>");
-            StringAssert.Contains(html, "<style>:root {");
+            StringAssert.Contains(html, "<link rel=\"stylesheet\" href=\"../assets/style.css\">");
             StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "named.html")), "<h1>Second</h1>");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "named.html")), "href=\"assets/style.css\"");
             Assert.AreEqual("# Second", File.ReadAllText(Path.Combine(Output, "raw.md")).Trim());
             Assert.IsFalse(File.Exists(Path.Combine(Output, "assets", "style.css")));
         }
 
-        /// <summary>Inlines styles into root and nested pages without publishing CSS files.</summary>
+        /// <summary>Leaves stylesheet provisioning explicit for projects without declared assets.</summary>
         [TestMethod]
-        public void Build_BuiltInWithoutAssets_InlinesStylesForEveryPage()
+        public void Build_BuiltInWithoutAssets_LinksStylesForEveryPage()
         {
             File.WriteAllText(ProjectPath,
                 "sourceDirectory: content\noutputDirectory: output\ndocuments:\n" +
@@ -439,14 +491,14 @@ namespace RDocs.Tests.CLI
                 "  - input: two.rdoc\n    output: nested/two.html\n");
             Build();
             foreach (string page in new[] { "index.html", "nested/one.html", "nested/two.html" })
-                StringAssert.Contains(File.ReadAllText(Path.Combine(Output, page)), "<style>:root {");
+                StringAssert.Contains(File.ReadAllText(Path.Combine(Output, page)), "<link rel=\"stylesheet\" href=\"style.css\">");
             Assert.IsFalse(File.Exists(Path.Combine(Output, "style.css")));
             Assert.IsFalse(File.Exists(Path.Combine(Output, "nested", "style.css")));
         }
 
         /// <summary>Preserves unrelated stylesheet files while replacing declared project output.</summary>
         [TestMethod]
-        public void Build_ExistingStylesheet_IsNotUsedOrOverwritten()
+        public void Build_ExistingStylesheet_IsLinkedButNotOverwritten()
         {
             File.WriteAllText(ProjectPath,
                 "sourceDirectory: content\noutputDirectory: output\ndocuments:\n  - input: two.rdoc\n    output: index.html\n");
@@ -454,7 +506,7 @@ namespace RDocs.Tests.CLI
             File.WriteAllText(Path.Combine(Output, "index.html"), "previous page");
             File.WriteAllText(Path.Combine(Output, "style.css"), "custom css");
             Build();
-            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "index.html")), "<style>:root {");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "index.html")), "href=\"style.css\"");
             Assert.AreEqual("custom css", File.ReadAllText(Path.Combine(Output, "style.css")));
         }
 
@@ -469,7 +521,7 @@ namespace RDocs.Tests.CLI
             File.WriteAllText(Path.Combine(Output, "assets", "rdocs.css"), "old");
             Build();
             Assert.AreEqual("declared", File.ReadAllText(Path.Combine(Output, "assets", "rdocs.css")));
-            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "index.html")), "<style>:root {");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "index.html")), "href=\"assets/style.css\"");
         }
 
         /// <summary>Allows a declared raw document to use the former implicit stylesheet path.</summary>
@@ -482,7 +534,7 @@ namespace RDocs.Tests.CLI
                 "  - input: two.rdoc\n    output: style.css\n");
             Build();
             Assert.AreEqual("# Second", File.ReadAllText(Path.Combine(Output, "style.css")).Trim());
-            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "index.html")), "<style>:root {");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(Output, "index.html")), "href=\"style.css\"");
         }
 
         /// <summary>Does not fall back when a selected embedded page is absent.</summary>
@@ -517,7 +569,10 @@ namespace RDocs.Tests.CLI
                 string html = File.ReadAllText(Path.Combine(Output, output));
                 StringAssert.Contains(html, "<title>A &amp; B</title>");
                 StringAssert.Contains(html, "<header>A &amp; B</header>");
-                StringAssert.Contains(html, "<style>body { color: red; }</style>");
+                if (output == "index.html")
+                    StringAssert.Contains(html, "<link rel=\"stylesheet\" href=\"style.css\">");
+                else
+                    StringAssert.Contains(html, "<style>body { color: red; }</style>");
             }
         }
 
