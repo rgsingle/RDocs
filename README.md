@@ -6,8 +6,8 @@
 
 ## Quick Start
 
-Install the .NET SDK version specified in `global.json`, then run this from
-Windows Command Prompt at the repository root:
+Install a stable .NET 10 SDK, then run this from Windows Command Prompt at the
+repository root:
 
 ```console
 scripts\build.bat

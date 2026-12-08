@@ -1,7 +1,7 @@
 # Building the CLI
 
-Install the exact .NET SDK specified in `global.json` (10.0.404). On Windows
-x64, run from Command Prompt at the repository root:
+Install any stable .NET 10 SDK. On Windows x64, run from Command Prompt at the
+repository root:
 
 ```cmd
 scripts\build.bat
@@ -16,10 +16,10 @@ but not PowerShell; running the executable does not require an installed .NET
 runtime.
 
 Releases are manual; no GitHub Actions workflow publishes them. Executables are
-unsigned. SDK and dependency pins make the build process repeatable but do not
-guarantee bit-for-bit identical output across environments.
+unsigned. Dependency lock files keep package resolution consistent; different
+SDK versions or environments can produce different build output.
 
-When intentionally changing dependencies or the SDK, update the pin and run
+When intentionally changing dependencies, run
 `dotnet restore src\RDocs.slnx --use-lock-file --force-evaluate`, review the
 lock-file changes and rerun `scripts\build.bat`. The solution-wide runtime
 identifier keeps ordinary and Windows build restores consistent.
