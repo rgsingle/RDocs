@@ -4,10 +4,10 @@ The supplied default HTML page inlines `style.css`, a dependency-free stylesheet
 
 ## Build the example
 
-From the repository root, build the example:
+After [building the CLI and setting `PATH`](../../../README.md#quick-start), run the example from the repository root in Command Prompt:
 
 ```console
-dotnet run --project src\RDocs -- build docs\examples\styling\project.yaml
+RDocs.exe build docs\examples\styling\project.yaml
 ```
 
 Open `docs\examples\styling\output\styling-sample.html` and `docs\examples\styling\output\guide\styling-sample.html` in a browser.

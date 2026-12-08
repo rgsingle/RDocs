@@ -1,5 +1,13 @@
 # Command-Line Interface
 
+Build the Windows x64 CLI as described in the [quick start](../README.md#quick-start).
+The executable is `build\RDocs.exe` at the repository root. The examples below
+use Windows Command Prompt and assume that directory is on `PATH`; alternatively,
+replace `RDocs.exe` with its quoted absolute path.
+
+Examples using the same output filename are alternatives; `render` does not
+overwrite an existing file.
+
 ## Render
 
 The `render` command takes one input `.rdoc` path and one output path:
@@ -13,12 +21,6 @@ The output path can be supplied positionally or with `--output` (`-o`):
 ```console
 RDocs.exe render example.rdoc out.md
 RDocs.exe render example.rdoc -o out.md
-```
-
-The original two-path command form remains supported:
-
-```console
-RDocs.exe example.rdoc out.md
 ```
 
 The input is evaluated as an RDoc before output is written. An output path with a case-insensitive `.html` extension is rendered as HTML: the RDoc result is parsed as Markdown and rendered with built-in HTML templates by default. To override templates, select a flat HTML template directory with `--templates`; this option applies only to `.html` output:

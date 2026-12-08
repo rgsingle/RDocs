@@ -8,11 +8,11 @@ These instructions use **Windows Command Prompt**. Run commands in the working d
 
 Choose **one** setup:
 
-**From this repository:** install the .NET 10 SDK (or a compatible newer SDK) and build the application as described in the [quick start](../../../README.md#quick-start). The default build places the executable at `src\RDocs\bin\Debug\net10.0\RDocs.exe`.
+**From this repository:** install the SDK pinned by `global.json` and build the application as described in the [quick start](../../../README.md#quick-start). The build places the executable at `build\RDocs.exe` at the repository root.
 
 **From a built or published application:** locate its `RDocs.exe` executable.
 
-The commands below assume the executable's directory is on your `PATH`. Add it using the Windows environment-variable settings, then open a new Command Prompt. Alternatively, replace `RDocs.exe` in each command with the executable's full path in double quotes, such as `"C:\Tools\RDocs\RDocs.exe"`.
+The commands below assume the executable's directory is on your `PATH`. From the repository root, run `set "PATH=%CD%\build;%PATH%"` in Command Prompt for the current session, then use that same prompt for the tutorial. Alternatively, add the executable's directory using the Windows environment-variable settings and open a new Command Prompt, or replace `RDocs.exe` in each command with its full path in double quotes, such as `"C:\Tools\RDocs\RDocs.exe"`.
 
 Both application build and publish outputs include a `templates` folder beside the executable; use it in step 4. Alternatively, use `src\RDocs.Core\Rendering\HTML\Templates` in the repository. Remember the full path to your chosen folder. There is no root `templates` folder in the repository; do not copy templates from test fixtures.
 
@@ -24,7 +24,7 @@ RDocs.exe --help
 
 ## 1. Create your RDoc file
 
-Create a fresh, writable folder named `RDocsTutorial` so a previous run cannot conflict with the single-document output. Inside it, create empty `content` and `single` folders. Open a Command Prompt with `RDocsTutorial` as its working directory; for example, open that folder in File Explorer, enter `cmd` in its address bar, and press Enter.
+Create a fresh, writable folder named `RDocsTutorial` so a previous run cannot conflict with the single-document output. Inside it, create empty `content` and `single` folders. In the Command Prompt where you set `PATH`, change to `RDocsTutorial` with `cd /d` and the folder's full path. If `RDocs.exe` is already on your system `PATH`, you can instead open the folder in File Explorer, enter `cmd` in its address bar, and press Enter.
 
 **Working directory from now on: `RDocsTutorial`.** In your text editor, create `content\workshop.rdoc` and save this complete file as UTF-8:
 
@@ -165,7 +165,7 @@ Inspect `output\workshop.md` and `output\workshop.html` in an editor. Expected: 
 
 ![Generated HTML page with Workshop plan heading, bold six participants, three sessions, eighteen total places, and a bulleted checklist](screenshots/project-build-html.png)
 
-*Step 4: an earlier generated `output\workshop.html` opened in a browser, before the default shell included styling. Current output includes the stylesheet inline and will look different. No navigation or preview reconstruction was added.*
+*Step 4: `output\workshop.html` opened in a browser. The screenshot shows an unstyled page; current output includes the stylesheet inline and will look different.*
 
 Final folder structure, including every supplied canonical template:
 
@@ -222,12 +222,12 @@ The companion [RDoc](content/workshop.rdoc), [Markdown project](project-markdown
 **Working directory: repository root.** Build both example stages:
 
 ```console
-dotnet run --project src\RDocs -- build docs\tutorials\rdoc-to-html\project-markdown.yaml
-dotnet run --project src\RDocs -- build docs\tutorials\rdoc-to-html\project.yaml
+RDocs.exe build docs\tutorials\rdoc-to-html\project-markdown.yaml
+RDocs.exe build docs\tutorials\rdoc-to-html\project.yaml
 ```
 
 These commands write `workshop.md` and `workshop.html` under this tutorial's ignored `output` folder. Open `docs\tutorials\rdoc-to-html\output\workshop.html` in a browser to view it. The commands can be repeated because `build` replaces its declared outputs. The standalone `render` example is step 2, using its separate `single` output folder.
 
-The screenshots were captured from outputs of the real CLI built from the repository after PR #44. Both Markdown images display generated source in a minimal viewer; the HTML image captures the generated file directly. The arithmetic result, file contents, identical Markdown outputs, repeat build, and single-render no-overwrite behavior were checked.
+Both Markdown images display generated source in a minimal viewer; the HTML image captures the generated file directly.
 
 For more options, see the [CLI guide](../../cli.md), [project configuration](../../project-configuration.md), and [RDoc format](../../rdoc-format.md).
