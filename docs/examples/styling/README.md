@@ -4,7 +4,7 @@ The supplied default HTML page inlines `style.css`, a dependency-free stylesheet
 
 ## Build the example
 
-After [building the CLI](../../../README.md#quick-start), run the example from the repository root in Command Prompt:
+After [building the CLI and setting `PATH`](../../../README.md#quick-start), run the example from the repository root in Command Prompt:
 
 ```console
 RDocs.exe build docs\examples\styling\project.yaml
