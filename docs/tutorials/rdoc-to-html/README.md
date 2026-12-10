@@ -4,7 +4,7 @@ Create one data-driven workshop document, render it to Markdown, put the same in
 
 These instructions use **Windows Command Prompt**. Run commands in the working directory stated for each step.
 
-## Before you start: get the CLI and supplied templates
+## Before you start: get the CLI
 
 Choose **one** setup:
 
@@ -14,13 +14,7 @@ Choose **one** setup:
 
 The commands below assume the executable's directory is on your `PATH`. From the repository root, run `set "PATH=%CD%\build;%PATH%"` in Command Prompt for the current session, then use that same prompt for the tutorial. Alternatively, add the executable's directory using the Windows environment-variable settings and open a new Command Prompt, or replace `RDocs.exe` in each command with its full path in double quotes, such as `"C:\Tools\RDocs\RDocs.exe"`.
 
-Both application build and publish outputs include a `templates` folder beside the executable; use it in step 4. Alternatively, use `src\RDocs.Core\Rendering\HTML\Templates` in the repository. In the same Command Prompt, set the following variable to the **actual full path** of your chosen folder, replacing the example path:
-
-```console
-set "RDOCS_TEMPLATES=C:\Tools\RDocs\templates"
-```
-
-Keep using this prompt so the variable is available in step 4. There is no root `templates` folder in the repository; do not copy templates from test fixtures. The tutorial does not bundle CSS or an HTML template kit.
+The tutorial does not bundle CSS or an HTML template kit. The initialized project includes editable copies from the built-in kit.
 
 Confirm the CLI is available:
 
@@ -30,7 +24,15 @@ RDocs.exe --help
 
 ## 1. Create your RDoc file
 
-Create a fresh, writable folder named `RDocsTutorial` so a previous run cannot conflict with the single-document output. Inside it, create empty `content` and `single` folders. In the Command Prompt where you set `PATH`, change to `RDocsTutorial` with `cd /d` and the folder's full path. If `RDocs.exe` is already on your system `PATH`, you can instead open the folder in File Explorer, enter `cmd` in its address bar, and press Enter.
+In a writable parent folder, use a new `RDocsTutorial` directory (or an existing empty one) to avoid conflicts with previous output:
+
+```console
+RDocs.exe init RDocsTutorial
+cd RDocsTutorial
+mkdir single
+```
+
+`init` creates the project configuration, a sample document, HTML templates, and a stylesheet. Keep these files; the tutorial adds its own document and replaces the sample configuration.
 
 **Working directory from now on: `RDocsTutorial`.** In your text editor, create `content\workshop.rdoc` and save this complete file as UTF-8:
 
@@ -57,8 +59,13 @@ Your folder now contains:
 
 ```text
 RDocsTutorial\
+  project.yaml
+  assets\
+    style.css
   content\
+    index.rdoc
     workshop.rdoc
+  html-templates\         (initialized HTML templates)
   single\                 (empty)
 ```
 
@@ -93,8 +100,13 @@ The CLI wrote a **Markdown file**, UTF-8 without a byte-order mark. It did not p
 
 ```text
 RDocsTutorial\
+  project.yaml
+  assets\
+    style.css
   content\
+    index.rdoc
     workshop.rdoc
+  html-templates\         (initialized HTML templates)
   single\
     workshop.md
 ```
@@ -103,7 +115,7 @@ RDocsTutorial\
 
 ## 3. Wrap the same RDoc in a Markdown project
 
-**Working directory: `RDocsTutorial`.** Create `project.yaml` next to `content` with this complete content:
+**Working directory: `RDocsTutorial`.** Replace the initialized `project.yaml` next to `content` with this complete content:
 
 ```yaml
 sourceDirectory: content
@@ -128,8 +140,12 @@ Build creates `output` when needed. Open `output\workshop.md` in an editor: it h
 ```text
 RDocsTutorial\
   project.yaml
+  assets\
+    style.css
   content\
+    index.rdoc
     workshop.rdoc
+  html-templates\         (initialized HTML templates)
   single\
     workshop.md
   output\
@@ -142,15 +158,7 @@ Unlike `render`, `build` **replaces declared outputs**. It keeps unrelated outpu
 
 ## 4. Add HTML rendering to the project
 
-**Working directory: `RDocsTutorial`.** Copy the canonical HTML components and stylesheet from the folder selected during setup:
-
-```console
-mkdir html-templates assets
-copy /y "%RDOCS_TEMPLATES%\*.html" html-templates\
-copy /y "%RDOCS_TEMPLATES%\style.css" assets\style.css
-```
-
-These are local working copies, not bundled example files. There are no component subfolders. A complete HTML copy is optional: you can instead supply only the files you want to override. Replace `project.yaml` with this complete version:
+**Working directory: `RDocsTutorial`.** Use the editable `html-templates` and `assets\style.css` created by `init`; no copying is needed. There are no component subfolders. A complete HTML kit is optional: you can instead supply only the files you want to override. Replace `project.yaml` with this complete version:
 
 ```yaml
 sourceDirectory: content
@@ -168,9 +176,9 @@ assets:
 
 The second declaration uses the **same input**. Only its output extension changes. `.html` or `.HTML` selects Markdown-to-HTML rendering after RDoc evaluation; all other extensions receive the evaluated text unchanged. Renaming the output to `.txt`, for example, would still produce the Markdown text from step 2, not HTML.
 
-`templateDirectory` selects a per-file override directory and is relative to the project file. This tutorial specifies it to use the local copy; if omitted, the embedded kit is used. The supplied directory must exist and be valid and accessible, even if it is empty. Without a document `template` setting, the HTML page shell defaults to `page.html`. To explicitly select it, you could add `template: page.html` to the HTML declaration only. Custom page selections must be single filenames ending in lowercase `.html`, not paths; a named page absent from both the directory and embedded kit fails.
+`templateDirectory` selects a per-file override directory and is relative to the project file. This tutorial specifies it to use the initialized templates; if omitted, the embedded kit is used. The supplied directory must exist and be valid and accessible, even if it is empty. Without a document `template` setting, the HTML page shell defaults to `page.html`. To explicitly select it, you could add `template: page.html` to the HTML declaration only. Custom page selections must be single filenames ending in lowercase `.html`, not paths; a named page absent from both the directory and embedded kit fails.
 
-Fragment templates have fixed names, such as `heading.html`, `paragraph.html`, `text.html`, `bold.html`, `unordered-list.html`, and `list-item.html` for this document. RDocs reads the selected page shell and required fragments at render time. Each supplied file wins independently; if absent, the matching embedded file is used. A needed unreadable override or malformed HTML template fails instead of falling back; unused templates are not prevalidated. The default shell links to `{{assetBasePath}}style.css`; the asset declaration copies the sibling `assets` folder to `output/assets`. The root page links to `assets/style.css`, and a nested output would automatically link to `../assets/style.css`. Keep the copied files intact to reproduce this walkthrough.
+Fragment templates have fixed names, such as `heading.html`, `paragraph.html`, `text.html`, `bold.html`, `unordered-list.html`, and `list-item.html` for this document. RDocs reads the selected page shell and required fragments at render time. Each supplied file wins independently; if absent, the matching embedded file is used. A needed unreadable override or malformed HTML template fails instead of falling back; unused templates are not prevalidated. The default shell links to `{{assetBasePath}}style.css`; the asset declaration copies the sibling `assets` folder to `output/assets`. The root page links to `assets/style.css`, and a nested output would automatically link to `../assets/style.css`. Keep the initialized files intact to reproduce this walkthrough.
 
 Build again:
 
@@ -182,7 +190,7 @@ Inspect `output\workshop.md` and `output\workshop.html` in an editor. Expected: 
 
 ![Generated HTML page with Workshop plan heading, bold six participants, three sessions, eighteen total places, and a bulleted checklist](screenshots/project-build-html.png)
 
-*Step 4: `output\workshop.html` opened in a browser, styled by the copied `assets/style.css`.*
+*Step 4: `output\workshop.html` opened in a browser, styled by the initialized `assets/style.css`.*
 
 Final folder structure, including every supplied canonical template:
 
@@ -190,6 +198,7 @@ Final folder structure, including every supplied canonical template:
 RDocsTutorial\
   project.yaml
   content\
+    index.rdoc
     workshop.rdoc
   assets\
     style.css

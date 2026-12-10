@@ -17,7 +17,7 @@ RDocs.exe build styling-example\project.yaml
 
 Open `styling-example\output\styling-sample.html` and `styling-example\output\guide\styling-sample.html` in a browser. Repeat only the build command to rebuild; `init` rejects a nonempty directory.
 
-The project copies its generated `assets/style.css` to `output/assets/style.css`. The default shell's `{{assetBasePath}}` placeholder produces `assets/style.css` for the root page and `../assets/style.css` for the nested page. Edit `styling-example\assets\style.css` to customize styling or `styling-example\html-templates` to customize HTML components. Project builds do not generate implicit stylesheets. Custom shells may still opt into inline CSS with `{{style}}`. Application build and publish outputs also include the full kit in their `templates` directory.
+The project copies its generated `assets/style.css` to `output/assets/style.css`. The default shell's `{{assetBasePath}}` placeholder produces `assets/style.css` for the root page and `../assets/style.css` for the nested page. Edit `styling-example\assets\style.css` to customize styling or `styling-example\html-templates` to customize HTML components. Project builds do not generate implicit stylesheets. Custom shells may still opt into inline CSS with `{{style}}`.
 
 The stylesheet uses a system font stack, a restrained light palette, a comfortable text measure, and responsive spacing. There are no external fonts, CDNs, scripts, or other dependencies. The preview covers headings, links, inline formatting, a task list with a nested item, a table with left, center, and right alignment, a fenced code block, and a blockquote.
 

@@ -98,4 +98,4 @@ src/
   RDocs.Tests: MSTest unit test project
 ```
 
-This checkout does not include a root `templates/` directory. The canonical HTML/CSS kit in `src/RDocs.Core/Rendering/HTML/Templates` is embedded in the library, and application build and publish outputs also include it in a `templates/` folder for customization. See the [CLI guide](docs/cli.md) for invocation forms, output behavior, diagnostics, and exit codes.
+This checkout does not include a root `templates/` directory. The canonical HTML/CSS kit in `src/RDocs.Core/Rendering/HTML/Templates` is embedded in the library. Published applications do not include a separate template directory; use `init` to create a project with editable templates. Publishing to an existing directory does not remove templates left by earlier publishes, so use a clean destination. See the [CLI guide](docs/cli.md) for invocation forms, output behavior, diagnostics, and exit codes.
