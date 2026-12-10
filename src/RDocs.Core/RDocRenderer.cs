@@ -294,7 +294,7 @@ public sealed class RDocRenderer
         RDocDocument document;
         try
         {
-            document = new RDocDocument(path);
+            document = new RDocDocument(path, Document.Dependency);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

@@ -14,6 +14,7 @@ public sealed class RDocTemplate
 {
     private readonly string _text;
     private readonly List<int> _lineStarts;
+    private readonly Action<string>? _dependency;
     private IReadOnlyList<TemplateSection>? _sections;
     private string _sourceName = string.Empty;
     private int _cursor;
@@ -35,10 +36,16 @@ public sealed class RDocTemplate
     /// <summary>
     /// Initializes a template from raw text.
     /// </summary>
-    public RDocTemplate(string text)
+    public RDocTemplate(string text) : this(text, null)
+    {
+    }
+
+    /// <summary>Creates a template that records resolved dependency paths.</summary>
+    internal RDocTemplate(string text, Action<string>? dependency)
     {
         ArgumentNullException.ThrowIfNull(text);
         _text = text;
+        _dependency = dependency;
         _lineStarts = BuildLineStarts(text);
     }
 
@@ -200,6 +207,7 @@ public sealed class RDocTemplate
         {
             throw new TemplateParseException($"Invalid INCLUDE path '{target}'.", statement.PayloadLocation, exception);
         }
+        _dependency?.Invoke(path);
         if (!File.Exists(path))
             throw new TemplateParseException($"INCLUDE target '{target}' does not exist.", statement.PayloadLocation);
         return path;

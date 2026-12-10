@@ -110,7 +110,8 @@ namespace RDocs.CLI
             command.Name switch
             {
                 "render" => ParseRender(args, 1),
-                "build" => ParseBuild(args),
+                "build" => ParseBuild(args, _grammar.Build, false),
+                "build-live" => ParseBuild(args, _grammar.BuildLive, true),
                 "init" => ParseInit(args),
                 "help" => ParseHelp(args),
                 _ => CommandLineParseResult.Failure(
@@ -139,14 +140,14 @@ namespace RDocs.CLI
         /// <summary>
         /// Parses the project-file argument for a batch build.
         /// </summary>
-        private CommandLineParseResult ParseBuild(IReadOnlyList<string> args)
+        private CommandLineParseResult ParseBuild(IReadOnlyList<string> args, CommandDefinition definition, bool live)
         {
-            var options = _optionParser.Parse(_grammar.Build, args, 1);
+            var options = _optionParser.Parse(definition, args, 1);
             if (!options.IsSuccess)
             {
                 return CommandLineParseResult.Failure(
                     options.Error!,
-                    _grammar.Build.Name);
+                    definition.Name);
             }
 
             if (options.HelpRequested)
@@ -156,27 +157,28 @@ namespace RDocs.CLI
                 {
                     return CommandLineParseResult.Failure(
                         "Help options cannot be combined with other arguments or options.",
-                        _grammar.Build.Name);
+                        definition.Name);
                 }
 
                 return CommandLineParseResult.Success(
-                    CliCommand.Help(_grammar.Build.Name));
+                    CliCommand.Help(definition.Name));
             }
 
             var arguments = _argumentParser.Parse(
-                _grammar.Build,
+                definition,
                 options.PositionalArguments);
             if (!arguments.IsSuccess)
             {
                 return CommandLineParseResult.Failure(
                     arguments.Error!,
-                    _grammar.Build.Name);
+                    definition.Name);
             }
 
             if (!TryParseLineEndings(options.Values.GetValueOrDefault("--line-endings"), out var lineEndings))
-                return CommandLineParseResult.Failure("Option '--line-endings' must be 'lf' or 'crlf'.", _grammar.Build.Name);
+                return CommandLineParseResult.Failure("Option '--line-endings' must be 'lf' or 'crlf'.", definition.Name);
             return CommandLineParseResult.Success(
-                CliCommand.Build(arguments.Values["project-file"], lineEndings));
+                live ? CliCommand.BuildLive(arguments.Values["project-file"], lineEndings)
+                     : CliCommand.Build(arguments.Values["project-file"], lineEndings));
         }
 
         /// <summary>

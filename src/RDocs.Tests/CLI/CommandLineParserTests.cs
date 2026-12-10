@@ -51,6 +51,21 @@ public sealed class CommandLineParserTests
         Assert.AreEqual("docs/build.yaml", result.Command.ProjectFilePath);
     }
 
+    /// <summary>Parses live build arguments and exposes command-specific help.</summary>
+    [TestMethod]
+    public void Parse_BuildLive_HandlesOptionsAndHelp()
+    {
+        var result = _parser.Parse(["build-live", "project.yaml", "--line-endings", "crlf"]);
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual(CommandKind.BuildLive, result.Command!.Kind);
+        Assert.AreEqual("project.yaml", result.Command.ProjectFilePath);
+        Assert.AreEqual(LineEndingMode.CrLf, result.Command.LineEndings);
+        Assert.AreEqual("build-live", _parser.Parse(["build-live", "--help"]).Command!.HelpTarget);
+        Assert.AreEqual("build-live", _parser.Parse(["help", "build-live"]).Command!.HelpTarget);
+        Assert.IsFalse(_parser.Parse(["build-live"]).IsSuccess);
+        Assert.IsFalse(_parser.Parse(["build-live", "project.yaml", "--line-endings", "bad"]).IsSuccess);
+    }
+
     /// <summary>Parses optional output line endings for both render and build commands.</summary>
     [TestMethod]
     [DataRow("lf", LineEndingMode.Lf)]

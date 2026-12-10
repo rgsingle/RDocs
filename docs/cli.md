@@ -85,9 +85,23 @@ A build writes its resolved project and output roots to standard output, then pr
 
 On failure, the diagnostic goes to standard error and identifies whether project loading, document rendering, or final publication failed, with paths where known. Successful operations already printed to standard output remain completed; the failed operation is not reported as successful. A render-stage failure leaves final outputs untouched; a publication-stage failure may leave earlier outputs in place. Temporary render files are removed after the build or on failure. If cleanup fails, the diagnostic also identifies the temporary path and says it may remain.
 
+## Continuous build
+
+For an example static-site workflow, see [Develop a static site with `build-live`](build-live.md).
+
+Run `RDocs.exe build-live project.yaml` to build immediately and keep the CLI running until Ctrl+C. It checks the project configuration, document inputs and their transitive imports and includes, HTML template overrides, and declared assets for changes. It rebuilds affected documents and copies changed assets; a configuration change rebuilds the project. Checks use content fingerprints at approximately 300 ms intervals, so bursts can be coalesced and no filesystem notification buffer can overflow. Large asset or template trees can make checks more expensive. Files changing during a build are checked again on a subsequent pass.
+
+Like `build`, live builds replace declared document and asset destinations, including files left by earlier builds. Unrelated files are preserved. When a document or asset becomes obsolete during the same live session, the CLI removes its previous output only if it can verify that the session published it and it has not since been modified. It does not remove unknown prior-run files or files in a former output root; modified stale files are reported and preserved.
+
+If an asset changes between a file and a directory, live build replaces a blocking output only when it can verify that the file or directory tree belongs to the current session and contains no modified or unrelated entries. Such blockers are removed before the replacement can be published, so a later publication failure may leave that output absent. Other conflicts are reported and left untouched.
+
+When an HTML document fails on the initial build or a rebuild, the CLI immediately replaces its intended output file with an HTML error page containing the escaped diagnostic, so refreshing the same URL displays the error. After the source is fixed, the successful HTML replaces the error page at that same path. If the error page cannot be written safely, the CLI reports the write failure and keeps monitoring and retrying. A failed raw/Markdown document keeps its previous output. If project loading fails before destinations can be determined, no error page is written. As with `build`, publication is per file and can be partially completed if a later operation fails. Dependencies inside the output directory are rejected to prevent a rebuild loop. Project paths and output safety checks retain the trusted-workspace limitations described in the [project configuration guide](project-configuration.md#path-safety).
+
+`build-live` accepts `--line-endings lf` or `--line-endings crlf` for generated documents and error pages; copied assets are unchanged.
+
 ## Output line endings
 
-Both `render` and `build` accept `--line-endings lf` or `--line-endings crlf`:
+`render`, `build`, and `build-live` accept `--line-endings lf` or `--line-endings crlf`:
 
 ```console
 RDocs.exe render example.rdoc --output example.html --line-endings crlf
@@ -118,7 +132,7 @@ Asset sources remain relative to `sourceDirectory`, so `../assets` selects the p
 
 ## Help
 
-Use `RDocs.exe --help` for root help, `RDocs.exe render --help`, `RDocs.exe build --help`, or `RDocs.exe init --help` for command help. `RDocs.exe help <command>` is equivalent.
+Use `RDocs.exe --help` for root help, `RDocs.exe render --help`, `RDocs.exe build --help`, `RDocs.exe build-live --help`, or `RDocs.exe init --help` for command help. `RDocs.exe help <command>` is equivalent.
 
 ## Diagnostics and Exit Codes
 

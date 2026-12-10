@@ -54,7 +54,7 @@ public sealed class DiagnosticPresenter
             foreach (var subcommand in command.Subcommands)
             {
                 console.Out.WriteLine(
-                    $"  {subcommand.Name,-10}{subcommand.Description}");
+                    $"  {subcommand.Name,-16}{subcommand.Description}");
             }
         }
 

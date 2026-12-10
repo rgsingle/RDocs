@@ -82,7 +82,7 @@ The target must be new or an existing empty directory. Edit `my-project\assets\s
 ## Documentation
 
 - [RDoc format](docs/rdoc-format.md), [YAML data](docs/yaml-data.md), and [template syntax](docs/markdown-template.md)
-- [CLI guide](docs/cli.md) and [project configuration](docs/project-configuration.md)
+- [CLI guide](docs/cli.md), [project configuration](docs/project-configuration.md), and [live static-site development](docs/build-live.md)
 - [Step-by-step tutorial](docs/tutorials/rdoc-to-html/README.md) and [styling example](docs/examples/styling/README.md)
 - [Architecture and supported Markdown subset](docs/architecture.md)
 

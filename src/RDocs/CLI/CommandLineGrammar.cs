@@ -28,6 +28,9 @@ namespace RDocs.CLI
         /// </summary>
         public CommandDefinition Build { get; }
 
+        /// <summary>Gets the continuous project build command.</summary>
+        public CommandDefinition BuildLive { get; }
+
         /// <summary>Gets the project initialization command.</summary>
         public CommandDefinition Init { get; }
 
@@ -67,6 +70,13 @@ namespace RDocs.CLI
                 [new("project-file", "YAML project file path.", true)],
                 [_helpOption, _lineEndingsOption]);
 
+            BuildLive = new CommandDefinition(
+                "build-live",
+                "Build a project and rebuild its outputs when inputs change.",
+                "build-live",
+                [new("project-file", "YAML project file path.", true)],
+                [_helpOption, _lineEndingsOption]);
+
             Init = new CommandDefinition(
                 "init",
                 "Create a runnable example project.",
@@ -86,7 +96,7 @@ namespace RDocs.CLI
                 "RDocs command-line application.",
                 "RDocs",
                 options: [_helpOption],
-                subcommands: [Render, Build, Init, Help]);
+                subcommands: [Render, Build, BuildLive, Init, Help]);
         }
 
         /// <summary>
