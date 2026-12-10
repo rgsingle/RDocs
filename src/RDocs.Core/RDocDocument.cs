@@ -33,7 +33,12 @@ public sealed class RDocDocument
     /// <summary>
     /// Loads and parses a document from an absolute file path.
     /// </summary>
-    public RDocDocument(string filePath)
+    public RDocDocument(string filePath) : this(filePath, null)
+    {
+    }
+
+    /// <summary>Loads a document and records attempted dependencies.</summary>
+    internal RDocDocument(string filePath, Action<string>? dependency)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
@@ -41,15 +46,17 @@ public sealed class RDocDocument
             throw new DocumentParseException("RDocDocument file paths must be absolute.", new SourceLocation(filePath, 0, 1, 1));
 
         FilePath = filePath;
+        Dependency = dependency;
+        dependency?.Invoke(filePath);
         RawText = Encoding.UTF8.GetString(File.ReadAllBytes(filePath));
 
         var framed = Split(RawText, filePath);
 
-        Header = new RDocHeader(framed.RawYAML, filePath);
+        Header = new RDocHeader(framed.RawYAML, filePath, dependency);
         Header.ResolveAndValidateImports();
         Header.LoadEffectiveData();
 
-        Template = new RDocTemplate(framed.RawTemplate);
+        Template = new RDocTemplate(framed.RawTemplate, dependency);
         int templateOffset = RawText.Length - framed.RawTemplate.Length;
         int templateLine = 1;
         foreach (char character in RawText.AsSpan(0, templateOffset))
@@ -59,6 +66,9 @@ public sealed class RDocDocument
         Template.Parse(filePath);
         Template.Validate();
     }
+
+    /// <summary>Gets the optional dependency observer for nested includes.</summary>
+    internal Action<string>? Dependency { get; }
 
     /// <summary>
     /// Splits raw document text into YAML and template sections.

@@ -56,7 +56,10 @@ namespace RDocs.Core.Projects
         /// <summary>Loads a project, resolving its paths relative to the project file.</summary>
         /// <param name="projectPath">Path of the YAML project file.</param>
         /// <returns>The validated project.</returns>
-        public static RDocProject Load(string projectPath)
+        public static RDocProject Load(string projectPath) => Load(projectPath, false);
+
+        /// <summary>Loads a project, optionally retaining missing live-build inputs for recovery.</summary>
+        internal static RDocProject Load(string projectPath, bool allowMissingInputs)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(projectPath);
             string path = Path.GetFullPath(projectPath);
@@ -72,7 +75,7 @@ namespace RDocs.Core.Projects
             string? templates = root.ContainsKey("templateDirectory") ? Path.GetFullPath(RequiredString(root, "templateDirectory", "project"), directory) : null;
             ProjectPaths.CheckPath(source);
             ProjectPaths.CheckPath(output);
-            if (!Directory.Exists(source))
+            if (!allowMissingInputs && !Directory.Exists(source))
                 throw new DirectoryNotFoundException($"Source directory '{source}' does not exist.");
             if (File.Exists(output))
                 throw new InvalidDataException($"Output directory '{output}' is an existing file.");
@@ -102,7 +105,7 @@ namespace RDocs.Core.Projects
                 if (!string.Equals(Path.GetExtension(input), ".rdoc", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException($"{location}.input must use the .rdoc extension.");
                 ProjectPaths.CheckPath(input);
-                if (!File.Exists(input))
+                if (!allowMissingInputs && !File.Exists(input))
                     throw new FileNotFoundException($"{location}.input file '{input}' does not exist.", input);
                 string destination = ProjectPaths.ResolveRelative(output, RequiredString(entry, "output", location), $"{location}.output");
                 foreach (var document in documents)
@@ -129,7 +132,7 @@ namespace RDocs.Core.Projects
                 ValidateProperties(assetMapping, new[] { "source", "destination" }, "assets");
                 string assetSource = ProjectPaths.ResolveAssetSource(source, directory, RequiredString(assetMapping, "source", "assets"));
                 ProjectPaths.CheckPath(assetSource);
-                if (!Directory.Exists(assetSource))
+                if (!allowMissingInputs && !Directory.Exists(assetSource))
                     throw new DirectoryNotFoundException($"Asset source directory '{assetSource}' does not exist.");
                 if (ProjectPaths.Overlaps(assetSource, output))
                     throw new InvalidDataException("Asset source and output directories must not overlap.");
@@ -150,6 +153,10 @@ namespace RDocs.Core.Projects
 
         /// <summary>Renders documents using an optional post-render transformation.</summary>
         internal void Render(Action<string, string, string, string?>? writeOutput, Func<string, string>? transform)
+            => Render(writeOutput, transform, null);
+
+        /// <summary>Renders documents while recording attempted input dependencies.</summary>
+        internal void Render(Action<string, string, string, string?>? writeOutput, Func<string, string>? transform, Action<string>? dependency)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (_temporaryDirectory is not null)
@@ -177,7 +184,7 @@ namespace RDocs.Core.Projects
                         : string.Empty;
                     var overrides = new ReadOnlyDictionary<string, object?>(
                         new Dictionary<string, object?>(Data, StringComparer.Ordinal));
-                    var renderer = new RDocRenderer(new RDocDocument(Path.GetFullPath(document.InputPath)), overrides);
+                    var renderer = new RDocRenderer(new RDocDocument(Path.GetFullPath(document.InputPath), dependency), overrides);
                     bool html = string.Equals(Path.GetExtension(document.OutputPath), ".html", StringComparison.OrdinalIgnoreCase);
                     string rendered = html
                         ? renderer.RenderHTML(TemplateDirectory, document.Template, assetBasePath)
@@ -240,6 +247,10 @@ namespace RDocs.Core.Projects
         /// <remarks>Removes the render directory after publication, preserving a primary failure if cleanup also fails.</remarks>
         /// <param name="writeOutput">Optional callback invoked after each output operation completes.</param>
         public void Build(Action<string, string, string, string?>? writeOutput = null)
+            => Build(writeOutput, true, null);
+
+        /// <summary>Publishes selected live-build files through the normal safety checks.</summary>
+        internal void Build(Action<string, string, string, string?>? writeOutput, bool includeAssets, ISet<string>? assetSelection)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (!_rendered)
@@ -248,7 +259,7 @@ namespace RDocs.Core.Projects
             string temporaryDirectory = _temporaryDirectory!;
             try
             {
-                BuildCore(writeOutput);
+                BuildCore(writeOutput, includeAssets, assetSelection);
             }
             catch (Exception exception)
             {
@@ -273,7 +284,7 @@ namespace RDocs.Core.Projects
         }
 
         /// <summary>Copies staged documents and assets, wrapping expected failures with operation context.</summary>
-        private void BuildCore(Action<string, string, string, string?>? writeOutput)
+        private void BuildCore(Action<string, string, string, string?>? writeOutput, bool includeAssets, ISet<string>? assetSelection)
         {
             string stage = "preflight";
             string? source = ProjectPath;
@@ -287,7 +298,7 @@ namespace RDocs.Core.Projects
                 ProjectPaths.CheckPath(OutputDirectory);
                 var files = new List<(string Source, string Destination)>();
                 var directories = new List<(string Source, string Destination)>();
-                if (Assets is not null)
+                if (includeAssets && Assets is not null)
                 {
                     stage = "asset enumeration";
                     CollectAssets(Assets.SourceDirectory, Assets.DestinationDirectory, files, directories, (itemSource, itemDestination) =>
@@ -351,6 +362,8 @@ namespace RDocs.Core.Projects
                 }
                 foreach (var file in files)
                 {
+                    if (assetSelection is not null && !assetSelection.Contains(file.Source))
+                        continue;
                     stage = "asset copy/publication";
                     source = file.Source;
                     destination = file.Destination;
@@ -374,6 +387,22 @@ namespace RDocs.Core.Projects
                 string? failureDestination = exception.Data["RDocs.FailureDestination"] as string ?? destination;
                 throw new RDocProjectBuildException(failureStage, failureSource, failureDestination, exception, cleanupError, temporaryPath);
             }
+        }
+
+        /// <summary>Publishes an HTML diagnostic with the same destination safety checks as a build.</summary>
+        internal void PublishLiveError(RDocProjectDocument document, string html)
+        {
+            ProjectPaths.CheckPath(ProjectPath);
+            ProjectPaths.CheckPath(SourceDirectory);
+            ProjectPaths.CheckPath(OutputDirectory);
+            ValidateDestination(document.OutputPath, new HashSet<string>(ProjectPaths.Comparer));
+            Exception? cleanupError = null;
+            string? temporaryPath = null;
+            Publish(document.OutputPath, stream =>
+            {
+                using var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, true);
+                writer.Write(html);
+            }, ref cleanupError, ref temporaryPath, () => { });
         }
 
         /// <summary>Builds a relative URL prefix to the declared asset destination.</summary>

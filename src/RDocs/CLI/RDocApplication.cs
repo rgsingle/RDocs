@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Security;
 using System.Text;
+using System.Threading;
 using RDocs.Core;
 using RDocs.Core.Projects;
 using RDocs.Core.Rendering.HTML;
@@ -57,9 +58,38 @@ namespace RDocs.CLI
             {
                 CommandKind.Render => Render(command),
                 CommandKind.Build => Build(command),
+                CommandKind.BuildLive => BuildLive(command),
                 CommandKind.Init => Init(command),
                 _ => throw new InvalidOperationException($"Unsupported command kind '{command.Kind}'.")
             };
+        }
+
+        /// <summary>Builds continuously until the user interrupts the process.</summary>
+        private int BuildLive(CliCommand command)
+        {
+            using var cancellation = new CancellationTokenSource();
+            ConsoleCancelEventHandler handler = (_, args) =>
+            {
+                args.Cancel = true;
+                cancellation.Cancel();
+            };
+            Console.CancelKeyPress += handler;
+            try
+            {
+                new LiveProjectBuilder(command.ProjectFilePath!, command.LineEndings, _console).Run(cancellation.Token);
+                return (int)ExitCode.Success;
+            }
+            catch (Exception exception) when (
+                exception is IOException or UnauthorizedAccessException or ArgumentException or
+                    NotSupportedException or SecurityException)
+            {
+                _diagnostics.WriteProcessingError(_console, $"Unable to start live build: {exception.Message}");
+                return (int)ExitCode.ProcessingFailure;
+            }
+            finally
+            {
+                Console.CancelKeyPress -= handler;
+            }
         }
 
         /// <summary>Creates a runnable project without replacing existing content.</summary>

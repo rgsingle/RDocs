@@ -16,6 +16,7 @@ public sealed class RDocHeader
     private readonly Dictionary<string, object?> _localData;
     private readonly IReadOnlyList<YamlDirective> _importDirectives;
     private readonly IReadOnlyList<ImportOperand> _importOperands;
+    private readonly Action<string>? _dependency;
     private IReadOnlyList<ImportReference> _importReferences = Array.Empty<ImportReference>();
     private IReadOnlyDictionary<string, RDocHeader>? _importedHeaders;
     private Dictionary<string, object?>? _effectiveData;
@@ -55,10 +56,11 @@ public sealed class RDocHeader
     /// <summary>
     /// Parses local header data and validates directive declarations and ordering.
     /// </summary>
-    internal RDocHeader(string rawYAML, string filePath)
+    internal RDocHeader(string rawYAML, string filePath, Action<string>? dependency = null)
     {
         RawYAML = rawYAML;
         _filePath = filePath;
+        _dependency = dependency;
 
         var yaml = string.IsNullOrWhiteSpace(rawYAML)
             ? new YamlDeserializationResult(new Dictionary<string, object?>(), [])
@@ -138,7 +140,7 @@ public sealed class RDocHeader
 
             var content = ReadImport(import.ResolvedPath, import.Location);
             var framed = RDocDocument.Split(content, import.ResolvedPath);
-            var importedHeader = new RDocHeader(framed.RawYAML, import.ResolvedPath);
+            var importedHeader = new RDocHeader(framed.RawYAML, import.ResolvedPath, _dependency);
             importedHeader.ResolveImportPaths();
 
             headers.Add(import.ResolvedPath, importedHeader);
@@ -184,6 +186,7 @@ public sealed class RDocHeader
         foreach (var import in _importOperands)
         {
             var resolvedPath = ResolveImport(_filePath, import.Operand, import.Location);
+            _dependency?.Invoke(resolvedPath);
             paths.Add(resolvedPath);
             references.Add(new ImportReference(import.Operand, resolvedPath, import.Location));
         }

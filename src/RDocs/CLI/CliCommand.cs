@@ -99,6 +99,15 @@ namespace RDocs.CLI
             return new(CommandKind.Build, null, null, null, projectFilePath, lineEndings: lineEndings);
         }
 
+        /// <summary>Creates a continuous project build command.</summary>
+        public static CliCommand BuildLive(string projectFilePath, LineEndingMode? lineEndings = null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(projectFilePath);
+            if (lineEndings is not null and not LineEndingMode.Lf and not LineEndingMode.CrLf)
+                throw new ArgumentOutOfRangeException(nameof(lineEndings));
+            return new(CommandKind.BuildLive, null, null, null, projectFilePath, lineEndings: lineEndings);
+        }
+
         /// <summary>Creates a command that initializes a project directory.</summary>
         public static CliCommand Init(string projectDirectory)
         {

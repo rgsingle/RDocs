@@ -20,6 +20,9 @@ namespace RDocs.CLI
         /// </summary>
         Build,
 
+        /// <summary>Continuously rebuilds a project as its inputs change.</summary>
+        BuildLive,
+
         /// <summary>Creates a runnable example project.</summary>
         Init
     }
