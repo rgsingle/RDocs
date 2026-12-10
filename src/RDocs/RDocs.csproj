@@ -16,12 +16,4 @@
     <InternalsVisibleTo Include="RDocs.Tests" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Content Include="..\RDocs.Core\Rendering\HTML\Templates\*.html;..\RDocs.Core\Rendering\HTML\Templates\*.css">
-      <Link>templates\%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
-  </ItemGroup>
-
 </Project>
