@@ -94,6 +94,28 @@ public sealed class NavigationProjectTests
         StringAssert.Contains(menuError.Message, "Duplicate navigation destination");
     }
 
+    /// <summary>Rejects fragments containing a trailing newline instead of matching a partial value.</summary>
+    [TestMethod]
+    [DataRow("page: index.html\n      fragment: \"valid\\n\"")]
+    [DataRow("href: \"#valid\\n\"")]
+    public void Load_FragmentEndingInNewline_IsRejected(string destination)
+    {
+        string yaml = "sourceDirectory: content\noutputDirectory: output\nnavigation:\n  items:\n    - label: Test\n      " + destination +
+            "\ndocuments:\n  - input: one.rdoc\n    output: index.html\n";
+        var error = Assert.ThrowsExactly<InvalidDataException>(() => RDocProject.Load(WriteProject(yaml)));
+        StringAssert.Contains(error.Message, "fragment");
+    }
+
+    /// <summary>Points invalid sequence items to their own YAML line rather than the parent list.</summary>
+    [TestMethod]
+    public void Load_InvalidNavigationItem_ReportsItemLocation()
+    {
+        string yaml = "sourceDirectory: content\noutputDirectory: output\nnavigation:\n  items:\n    - label: Parent\n      children:\n        - invalid\ndocuments:\n  - input: one.rdoc\n    output: index.html\n";
+        string path = WriteProject(yaml);
+        var error = Assert.ThrowsExactly<InvalidDataException>(() => RDocProject.Load(path));
+        StringAssert.Contains(error.Message, $"{path}:7:");
+    }
+
     /// <summary>Rejects excessive menu depth and TOC configuration on raw outputs.</summary>
     [TestMethod]
     public void Load_InvalidDepthAndRawToc_RejectsConfiguration()

@@ -44,13 +44,15 @@
 
   // Enhance complete menu disclosures only; untouched lists remain usable without scripting.
   function initializeNavigation() {
+    const ids = new Map();
+    document.querySelectorAll('[id]').forEach(element => {
+      ids.set(element.id, ids.has(element.id) ? null : element);
+    });
     document.querySelectorAll('.rdoc-site-nav').forEach(nav => {
       if (nav.dataset.rdocsNavigationInitialized) return;
       const buttons = Array.from(nav.querySelectorAll('button.rdoc-nav-toggle'));
       const pairs = buttons.map(button => {
-        const id = button.getAttribute('aria-controls');
-        const matches = Array.from(document.querySelectorAll('[id]')).filter(element => element.id === id);
-        const list = matches.length === 1 ? matches[0] : null;
+        const list = ids.get(button.getAttribute('aria-controls'));
         return list && list.tagName === 'UL' && list.parentElement === button.parentElement ? [button, list] : null;
       });
       if (pairs.some(pair => !pair)) return;

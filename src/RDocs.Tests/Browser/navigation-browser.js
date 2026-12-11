@@ -8,6 +8,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const child = document.getElementById('child');
     const group = document.getElementById('group');
     const nested = document.getElementById('nested');
+    const invalid = document.getElementById('invalid');
+    check(invalid.hidden && !invalid.nextElementSibling.hidden, 'Duplicate target IDs preserve the visible fallback');
     check(!parent.hidden && group.hidden && parent.getAttribute('aria-expanded') === 'false', 'Parent starts collapsed');
     parent.click();
     check(!group.hidden && parent.getAttribute('aria-expanded') === 'true', 'Parent opens');

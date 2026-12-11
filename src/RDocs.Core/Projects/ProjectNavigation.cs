@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -52,10 +53,11 @@ internal static class ProjectNavigation
     {
         if (depth > 3) throw Error(yaml, parent, "children", "Navigation supports at most three item levels.");
         var result = new List<ProjectNavigationItem>();
-        foreach (object? raw in items)
+        for (int i = 0; i < items.Count; i++)
         {
+            object? raw = items[i];
             if (raw is not IReadOnlyDictionary<string, object?> item)
-                throw Error(yaml, parent, depth == 1 ? "items" : "children", "Each navigation item must be a mapping.");
+                throw Error(yaml, items, i.ToString(CultureInfo.InvariantCulture), "Each navigation item must be a mapping.");
             CheckKeys(item, yaml, "label", "page", "fragment", "href", "children");
             string label = ReadString(item, yaml, "label");
             string? page = item.ContainsKey("page") ? ReadString(item, yaml, "page") : null;
@@ -63,7 +65,7 @@ internal static class ProjectNavigation
             string? fragment = item.ContainsKey("fragment") ? ReadString(item, yaml, "fragment") : null;
             if (page != null && href != null) throw Error(yaml, item, "href", "Use either page or href, not both.");
             if (fragment != null && page == null) throw Error(yaml, item, "fragment", "fragment requires page.");
-            if (fragment != null && !Regex.IsMatch(fragment, "^[A-Za-z0-9_-]+$"))
+            if (fragment != null && !Regex.IsMatch(fragment, @"\A[A-Za-z0-9_-]+\z"))
                 throw Error(yaml, item, "fragment", "fragment must contain only ASCII letters, digits, underscores, or hyphens.");
             if (page != null)
             {
@@ -79,7 +81,7 @@ internal static class ProjectNavigation
             }
             if (href != null)
             {
-                bool validFragment = Regex.IsMatch(href, "^#[A-Za-z0-9_-]+$");
+                bool validFragment = Regex.IsMatch(href, @"\A#[A-Za-z0-9_-]+\z");
                 bool validAbsolute = Uri.TryCreate(href, UriKind.Absolute, out Uri? uri) &&
                     (uri.Scheme == "http" || uri.Scheme == "https" || uri.Scheme == "mailto") &&
                     !href.Any(c => char.IsControl(c) || char.IsWhiteSpace(c) || c == '\\');
@@ -122,6 +124,6 @@ internal static class ProjectNavigation
     }
 
     /// <summary>Reports a configuration error with its YAML source position.</summary>
-    private static InvalidDataException Error(YamlDeserializationResult yaml, IReadOnlyDictionary<string, object?> map, string key, string message) =>
+    private static InvalidDataException Error(YamlDeserializationResult yaml, object map, string key, string message) =>
         new($"{yaml.LocationOf(map, key) ?? yaml.FirstDataLocation}: {message}");
 }

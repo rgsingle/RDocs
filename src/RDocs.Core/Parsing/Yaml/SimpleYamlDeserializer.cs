@@ -376,13 +376,27 @@ public sealed class SimpleYamlDeserializer
     /// <summary>
     /// Converts parser-only sequence values into public list values.
     /// </summary>
-    private static object? Materialize(object? value) =>
+    private object? Materialize(object? value) =>
         value switch
         {
-            YamlSequenceValue sequence => sequence.Items.ConvertAll(item => Materialize(item.Value)),
+            YamlSequenceValue sequence => MaterializeSequence(sequence),
             Dictionary<string, object?> mapping => mapping,
             _ => value
         };
+
+    /// <summary>Materializes a sequence while retaining each item's source location.</summary>
+    private List<object?> MaterializeSequence(YamlSequenceValue sequence)
+    {
+        var result = new List<object?>(sequence.Items.Count);
+        var locations = new Dictionary<string, SourceLocation>(StringComparer.Ordinal);
+        foreach (YamlNode item in sequence.Items)
+        {
+            locations.Add(result.Count.ToString(CultureInfo.InvariantCulture), item.Location);
+            result.Add(Materialize(item.Value));
+        }
+        _locations.Add(result, locations);
+        return result;
+    }
 
     /// <summary>
     /// Parses a YAML scalar and performs simple schema conversion.

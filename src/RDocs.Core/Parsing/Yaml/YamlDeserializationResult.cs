@@ -43,7 +43,7 @@ public sealed class YamlDeserializationResult
             locations[Data] = rootLocations;
     }
 
-    /// <summary>Finds the location of a mapping property when present.</summary>
+    /// <summary>Finds the location of a mapping property or sequence item when present.</summary>
     internal SourceLocation? LocationOf(object mapping, string key) =>
         _locations != null && _locations.TryGetValue(mapping, out var locations)
             ? locations.TryGetValue(key, out var location) ? location : System.Linq.Enumerable.FirstOrDefault(locations.Values)

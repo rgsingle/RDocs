@@ -102,7 +102,7 @@ namespace RDocs.Core.Rendering.HTML
             string style = pageTemplate.Contains("{{style}}", StringComparison.Ordinal)
                 ? EscapeStyleEndTags(_templates.Read("style.css", "stylesheet", out _))
                 : string.Empty;
-            NavigationHtml? contents = _toc?.Enabled == true ? new NavigationHtml(_document.Blocks, _toc) : null;
+            PageContents? contents = _toc?.Enabled == true ? new PageContents(_document.Blocks, _toc) : null;
             if (contents != null && contents.HeadingIds.Count > 0)
             {
                 string heading = _templates.Read("heading.html", "heading", out string headingSource);
@@ -115,7 +115,7 @@ namespace RDocs.Core.Rendering.HTML
                 ? "<script src=\"" + WebUtility.HtmlEncode(_assetBasePath) + "rdocs.js\" defer></script>" : string.Empty;
             return MarkdownNodeRenderer.Substitute(pageTemplate, ("title", WebUtility.HtmlEncode(_title)),
                 ("body", body), ("assetBasePath", WebUtility.HtmlEncode(_assetBasePath)), ("style", style),
-                ("procedureScript", script), ("navigation", navigation), ("toc", contents?.RenderToc() ?? string.Empty));
+                ("procedureScript", script), ("navigation", navigation), ("toc", contents?.Render() ?? string.Empty));
         }
 
         /// <summary>Finds whether the document contains a procedure.</summary>
