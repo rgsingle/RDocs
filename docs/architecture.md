@@ -4,6 +4,10 @@ RDocs currently parses document framing, YAML, and template syntax. The library 
 
 ## Document Pipeline
 
+![Diagram connecting YAML and a Markdown template with evaluated Markdown, HTML and CSS, and RDocs.](assets/rdocs-architecture.png)
+
+*Conceptual overview of the RDocs document pipeline.*
+
 `RDocDocument` separates YAML from Markdown/template text and preserves their original line endings. Documents are read as UTF-8 without special handling for a leading U+FEFF character; it remains part of the source and does not make a following separator begin at the start of a line. `Header.RawYAML` exposes the original YAML text; `Header.Data` exposes the local, case-sensitive mapping; `Header.EffectiveData` exposes imported values merged with local values. `Header.Imports` exposes the original `%IMPORT` operands, and `Header.ResolvedImports` exposes corresponding absolute paths. Both lists preserve declaration/item order and duplicates. `RDocHeader` retains original directives and source locations internally. Nested YAML data collections retain their existing mutable value types. `SimpleYamlDeserializer` returns local data and ordered, source-located generic root directives without interpreting their values. `RDocHeader` resolves paths relative to their declaring document, validates the import graph, then loads and merges imported data. `%IMPORT` is the only supported root directive; unknown root directives are rejected with a source-located error. Imported YAML data is recursively merged without parsing imported templates. Later imports override earlier ones and local data wins; merging is shallow. Circular imports are rejected with a source-located diagnostic at the import that closes the cycle. Shared and repeated non-circular imports are allowed. It loads from an absolute path, and callers observe underlying file I/O exceptions.
 
 ## Flat Template Sections
