@@ -12,24 +12,6 @@ namespace RDocs.Core.Rendering.HTML
     public sealed class MarkdownNodeRenderer
     {
         private readonly HtmlTemplateSource _templates;
-        private static readonly Dictionary<string, string[]> _placeholders = new(StringComparer.Ordinal)
-        {
-            ["paragraph.html"] = new[] { "children" }, ["heading.html"] = new[] { "level", "idAttribute", "children" },
-            ["blockquote.html"] = new[] { "children" }, ["ordered-list.html"] = new[] { "start", "children" },
-            ["unordered-list.html"] = new[] { "children" }, ["list-item.html"] = new[] { "children" },
-            ["task-item.html"] = new[] { "checkedAttribute", "children" }, ["thematic-break.html"] = Array.Empty<string>(),
-            ["fenced-code.html"] = new[] { "languageAttribute", "text" }, ["table.html"] = new[] { "head", "body" },
-            ["table-row.html"] = new[] { "children" }, ["table-header-cell.html"] = new[] { "alignmentAttribute", "children" },
-            ["table-cell.html"] = new[] { "alignmentAttribute", "children" }, ["footnote-definition.html"] = new[] { "label", "children" },
-            ["definition-list.html"] = new[] { "children" }, ["definition-term.html"] = new[] { "children" },
-            ["definition-description.html"] = new[] { "children" }, ["text.html"] = new[] { "text" },
-            ["bold.html"] = new[] { "children" }, ["italic.html"] = new[] { "children" },
-            ["inline-code.html"] = new[] { "text" }, ["link.html"] = new[] { "destinationAttribute", "children" },
-            ["image.html"] = new[] { "destinationAttribute", "alt" }, ["footnote-reference.html"] = new[] { "label" },
-            ["strikethrough.html"] = new[] { "children" }, ["highlight.html"] = new[] { "children" },
-            ["subscript.html"] = new[] { "children" }, ["superscript.html"] = new[] { "children" },
-            ["emoji.html"] = new[] { "text" }
-        };
 
         /// <summary>Configures the directory containing trusted component templates.</summary>
         /// <param name="templateDirectory">Directory containing trusted component overrides.</param>
@@ -232,10 +214,7 @@ namespace RDocs.Core.Rendering.HTML
         internal static string Component(HtmlTemplateSource templates, string filename, params (string Name, string Value)[] values)
         {
             string template = templates.Read(filename, $"component '{filename}'", out string path);
-            if (!_placeholders.TryGetValue(filename, out string[]? allowed) &&
-                !HtmlExtensionRegistry.TryGetPlaceholders(filename, out allowed))
-                throw new InvalidOperationException($"Unregistered Markdown HTML component: {filename}");
-            ValidateTemplate(template, allowed!, path);
+            ValidateTemplate(template, Array.ConvertAll(values, value => value.Name), path);
             return Substitute(template, values);
         }
 

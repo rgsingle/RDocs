@@ -32,7 +32,7 @@ Each component is a UTF-8 `<component>.html` file. Unknown placeholders, unclose
 
 `children`, `head`, and `body` are rendered HTML; `text`, `label`, and `alt` are HTML-escaped source data. `level` and `start` are decimal numbers. The `*Attribute` placeholders are complete, escaped attributes including their leading space, or empty when absent. Place scalar placeholders in text or quoted attribute contexts, and complete attributes in an element's opening tag. A malicious template can introduce executable markup or misuse placeholder contexts.
 
-Procedure `title` and `next` are rendered HTML; `targetId` is an escaped step ID for a quoted attribute. Custom procedure components must preserve the default `data-rdoc-procedure`, `data-rdoc-step`, step IDs, `tabindex="-1"`, and the hidden button's `data-rdoc-next` target for built-in navigation. A custom page or component is responsible for equivalent accessible behavior if it changes that contract.
+Procedure `title` and `next` are rendered HTML; `targetId` is an escaped step ID for a quoted attribute. Custom procedure components must preserve `data-rdocs-procedure`, `data-rdocs-step`, step IDs, `tabindex="-1"`, and the hidden button's `data-rdocs-next` target for built-in navigation. The script also accepts the earlier `data-rdoc-procedure`, `data-rdoc-step`, and `data-rdoc-next` hooks; default templates include both for existing scripts. If both target attributes are present, their values must agree. A custom page or component is responsible for equivalent accessible behavior if it changes that contract.
 
 ## Styles and global script
 

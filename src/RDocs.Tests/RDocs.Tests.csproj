@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <Content Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Browser\*.html;Browser\*.js" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\RDocs.Core\Rendering\HTML\Templates\*.html;..\RDocs.Core\Rendering\HTML\Templates\*.css;..\RDocs.Core\Rendering\HTML\Templates\*.js" Link="templates\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\docs\examples\**\*" Link="examples\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\docs\tutorials\rdoc-to-html\**\*.rdoc;..\..\docs\tutorials\rdoc-to-html\*.yaml" Link="tutorial\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
