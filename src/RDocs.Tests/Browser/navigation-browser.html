@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Navigation browser checks</title>
+<link rel="stylesheet" href="../templates/style.css">
+<style>.rdoc-site-nav { width: 120px; margin-left: calc(100vw - 130px); padding: 0; }</style>
+<script defer src="../templates/rdocs.js"></script>
+<script defer src="navigation-browser.js"></script>
+</head>
+<body>
+<nav class="rdoc-site-nav" aria-label="Main navigation"><ul>
+  <li><span>Guide</span><button id="parent" class="rdoc-nav-toggle" hidden aria-expanded="true" aria-controls="group">Toggle</button>
+    <ul id="group">
+      <li><a href="#section">Section</a></li>
+      <li><span>Nested</span><button id="child" class="rdoc-nav-toggle" hidden aria-expanded="true" aria-controls="nested">Toggle nested</button>
+        <ul id="nested"><li><a id="nested-link" href="#section">Nested link</a></li></ul>
+      </li>
+    </ul>
+  </li>
+</ul></nav>
+<main><h2 id="section">Section</h2></main>
+<output id="result" data-status="pending">Pending</output>
+</body>
+</html>

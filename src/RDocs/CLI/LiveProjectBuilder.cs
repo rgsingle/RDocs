@@ -140,7 +140,7 @@ internal sealed class LiveProjectBuilder
         }
 
         using var selected = new RDocProject(project.ProjectPath, project.SourceDirectory, project.TemplateDirectory,
-            project.OutputDirectory, [document], new Dictionary<string, object?>(project.Data), project.Assets);
+            project.OutputDirectory, [document], new Dictionary<string, object?>(project.Data), project.Assets, project.Navigation);
         bool success = false;
         string templateBefore = document.Template is null ? "raw" : SafeTemplateFingerprint(project.TemplateDirectory);
         try
