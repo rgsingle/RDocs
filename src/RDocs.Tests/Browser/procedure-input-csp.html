@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'none';">
+<title>Procedure input CSP fixture</title>
+</head>
+<body>
+<div data-rdocs-procedure>
+<ol>
+<li id="csp-step-one" data-rdocs-step>
+<div data-rdocs-input data-rdocs-config="{&quot;type&quot;:&quot;string&quot;,&quot;required&quot;:true,&quot;pass&quot;:&quot;OK&quot;,&quot;flags&quot;:&quot;&quot;}">
+<label for="csp-input">Input</label>
+<input id="csp-input" type="text" value="OK" data-rdocs-control>
+<output data-rdocs-status data-state="neutral" role="status">Validation requires JavaScript.</output>
+</div>
+<button data-rdocs-next="csp-step-two" hidden>Next</button>
+</li>
+<li id="csp-step-two" data-rdocs-step></li>
+</ol>
+</div>
+<script src="../templates/rdocs.js" defer></script>
+</body>
+</html>

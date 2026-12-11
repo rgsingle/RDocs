@@ -116,7 +116,7 @@ By default, rendered output retains its existing line endings. When the option i
 
 `RDocs.exe init my-project` creates a runnable example in a new directory or an existing empty directory. Its parent must already exist. Existing files, nonempty directories, and linked paths are rejected; nothing is overwritten. On a conflict during initialization, previously created project files may remain and are reported.
 
-The project contains `project.yaml`, a `content/index.rdoc` example, HTML components in `html-templates`, and `assets/style.css` and `assets/rdocs.js`. Build it with `RDocs.exe build my-project\project.yaml`; edit `assets/style.css` to change styling. The generated paths are declared separately:
+The project contains `project.yaml`, a `content/index.rdoc` example, the editable YAML-driven procedure include at `content/_includes/procedure.rdoc`, HTML components in `html-templates`, and `assets/style.css` and `assets/rdocs.js`. See [procedure inputs](markdown-extensions.md#yaml-driven-procedures) for using the include and installing it in an existing project. Build with `RDocs.exe build my-project\project.yaml`; edit `assets/style.css` to change styling. The generated paths are declared separately:
 
 ```yaml
 sourceDirectory: content

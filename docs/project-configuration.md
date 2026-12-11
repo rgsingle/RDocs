@@ -109,6 +109,8 @@ Page-template selections must be single filenames with lowercase `.html` extensi
 
 The canonical files are in `src/RDocs.Core/Rendering/HTML/Templates`. Run `RDocs.exe init my-project` to create a runnable project with editable HTML files in `html-templates`, CSS and JavaScript in the separate root `assets` folder, and an asset declaration that copies that folder to `output/assets`.
 
+Initialization also exports the editable `content/_includes/procedure.rdoc` include for [YAML-driven interactive procedures](markdown-extensions.md#yaml-driven-procedures). Keep it in the source tree rather than the HTML component directory. Existing projects must install the include and merge the current runtime/assets explicitly; their copies are never automatically replaced.
+
 ## Path safety
 
 The source directory and declared input and asset-source paths must exist; the output directory may be absent. The source, template, and asset-source directories must not overlap the output tree. Document inputs and outputs and asset destinations must be relative to their declared roots and cannot contain `..` segments. Asset sources are also relative to `sourceDirectory`; existing source-contained declarations retain their behavior. A source containing `..` is allowed only when it resolves strictly inside the project file's directory, for example `../assets` alongside `content`; it cannot select the project root itself, escape it, or use an absolute path. Document output paths must not overlap one another or asset destinations. Comparisons use the operating system's path casing rules.

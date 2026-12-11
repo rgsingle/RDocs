@@ -26,6 +26,40 @@ namespace RDocs.Tests.Unit
             Assert.AreEqual(1, html.Split("data-rdoc-next=").Length - 1);
         }
 
+        /// <summary>Renders input labels safely with unique control IDs and validation metadata.</summary>
+        [TestMethod]
+        public void Render_ProcedureInputs_EncodesLabelsAndEmitsRequiredControls()
+        {
+            string source = ":::procedure Setup\n:::step First\n" +
+                ":::input type=\"checkbox\" label=\"Guard <fitted>\"\n" +
+                ":::input type=\"number\" label=\"Voltage\" validate=\"value >= 10\"\n" +
+                ":::input type=\"string\" label=\"Serial\" pass=\"^SN-[0-9]+$\"\n" +
+                ":::input type=\"file\" label=\"Log\" required=\"false\" fail=\"FAIL\"\n" +
+                ":::endstep\n:::step Next\nfinished\n:::endstep\n:::endprocedure";
+            string html = Render(source);
+            StringAssert.Contains(html, "Guard &lt;fitted&gt;");
+            StringAssert.Contains(html, "data-rdocs-input");
+            StringAssert.Contains(html, "data-rdocs-config=");
+            StringAssert.Contains(html, "required aria-required=\"true\"");
+            StringAssert.Contains(html, "aria-required=\"false\"");
+            StringAssert.Contains(html, "Validation requires JavaScript.");
+            StringAssert.Contains(html, "data-rdoc-next=\"rdoc-procedure-step-2\" disabled hidden>Next</button>");
+            StringAssert.Contains(html, "accept=\".txt,.log,text/plain\"");
+            Assert.AreEqual(4, html.Split("data-rdocs-input ", StringSplitOptions.None).Length - 1);
+            Assert.AreEqual(4, html.Split("id=\"rdoc-procedure-input-", StringSplitOptions.None).Length - 1);
+        }
+
+        /// <summary>Reports invalid input syntax at its evaluated directive line during HTML rendering.</summary>
+        [TestMethod]
+        public void Render_InvalidProcedureInput_ReportsEvaluatedLocation()
+        {
+            string source = ":::procedure P\n:::step S\n:::input type=\"number\" label=\"N\" validate=\"value + true\"\n:::endstep\n:::endprocedure";
+            var error = Assert.ThrowsExactly<FormatException>(() =>
+                new MarkdownRenderer(new MarkdownParser().Parse(source), _templates).Render());
+            StringAssert.Contains(error.Message, "evaluated line 3");
+            StringAssert.Contains(error.Message, "Operator '+'");
+        }
+
         /// <summary>Keeps ordinary Markdown fragments free of extension markup.</summary>
         [TestMethod]
         public void Render_OrdinaryMarkdown_ProducesUnchangedFragment()

@@ -399,7 +399,7 @@ public sealed class SimpleYamlDeserializer
     }
 
     /// <summary>
-    /// Parses a YAML scalar and performs simple schema conversion.
+    /// Parses an inline YAML value, including empty sequences and scalar conversion.
     /// </summary>
     private object? ParseScalar(string text, SourceLocation location)
     {
@@ -412,6 +412,9 @@ public sealed class SimpleYamlDeserializer
 
         if (value[0] == '"')
             return ParseDoubleQuoted(value, location);
+
+        if (value[0] == '[' && value[^1] == ']' && string.IsNullOrWhiteSpace(value[1..^1]))
+            return new YamlSequenceValue(new List<YamlNode>());
 
         if (value is "~" or "null" or "Null" or "NULL")
             return null;

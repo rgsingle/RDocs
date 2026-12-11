@@ -75,6 +75,8 @@ namespace RDocs.Core.Rendering.HTML
         /// <summary>Renders one syntax node and its nested nodes.</summary>
         private static string RenderNode(MarkdownNode node, HtmlTemplateSource templates, HtmlRenderContext context)
         {
+            if (node is MarkdownProcedureInputNode procedureInput)
+                return ProcedureInputHtmlComponent.Render(procedureInput, templates, context);
             if (node is MarkdownExtensionContainerNode extension)
                 return HtmlExtensionRegistry.Render(extension, templates, context,
                     children => RenderNodes(children, templates, context));

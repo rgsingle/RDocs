@@ -172,7 +172,8 @@ namespace RDocs.Core.Parsing.Markdown
                 if (part.Line is MarkdownLine line) { body.Add(line); continue; }
                 if (body.Count > 0)
                 {
-                    var blocks = ParseBlocks(body, depth + 1);
+                    var blocks = ParseBlocks(body, depth + 1,
+                        allowProcedureInputs: frame.Definition.Kind == MarkdownKind.ProcedureStep);
                     nestedProcedure |= ContainsProcedure(blocks);
                     children.AddRange(blocks);
                     body.Clear();
@@ -183,7 +184,8 @@ namespace RDocs.Core.Parsing.Markdown
             }
             if (body.Count > 0)
             {
-                var blocks = ParseBlocks(body, depth + 1);
+                var blocks = ParseBlocks(body, depth + 1,
+                    allowProcedureInputs: frame.Definition.Kind == MarkdownKind.ProcedureStep);
                 nestedProcedure |= ContainsProcedure(blocks);
                 children.AddRange(blocks);
             }

@@ -55,6 +55,9 @@ public sealed class ProjectInitializerTests
         }
         Assert.IsFalse(File.Exists(Path.Combine(templates, "style.css")));
         Assert.IsFalse(File.Exists(Path.Combine(templates, "rdocs.js")));
+        string procedureTemplate = Path.Combine(target, "content", "_includes", "procedure.rdoc");
+        Assert.IsTrue(File.Exists(procedureTemplate));
+        StringAssert.Contains(File.ReadAllText(procedureTemplate), "ProcedureTemplate.ValidateMap");
         File.AppendAllText(css, "\nbody { color: rebeccapurple; }\n");
         File.AppendAllText(Path.Combine(target, "content", "index.rdoc"),
             "\n:::procedure Setup\n:::step First\none\n:::endstep\n:::step Second\ntwo\n:::endstep\n:::endprocedure\n");

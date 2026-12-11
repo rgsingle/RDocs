@@ -17,6 +17,7 @@ namespace RDocs.Core.Parsing.Markdown
         private readonly List<MarkdownDiagnostic> _diagnostics = new();
         private static readonly Regex _heading = new(@"^ {0,3}(#{1,6})[ \t]+(.*)$", RegexOptions.CultureInvariant);
         private static readonly Regex _headingId = new(@"[ \t]+\{#([A-Za-z0-9_-]+)\}[ \t]*$", RegexOptions.CultureInvariant);
+        private static readonly Regex _procedureInputMarker = new(@"^ {0,3}:::input(?:[ \t]+(.*?))?[ \t]*$", RegexOptions.CultureInvariant);
         private static readonly Regex _fence = new(@"^ {0,3}(`{3,}|~{3,})(.*)$", RegexOptions.CultureInvariant);
         private static readonly Regex _rule = new(@"^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$", RegexOptions.CultureInvariant);
         private static readonly Regex _quote = new(@"^ {0,3}> ?(.*)$", RegexOptions.CultureInvariant);
@@ -75,7 +76,8 @@ namespace RDocs.Core.Parsing.Markdown
         /// <summary>
         /// Parses consecutive blocks, recursively parsing quoted and list content.
         /// </summary>
-        private List<MarkdownNode> ParseBlocks(List<MarkdownLine> lines, int depth, bool allowExtensions = true)
+        private List<MarkdownNode> ParseBlocks(
+            List<MarkdownLine> lines, int depth, bool allowExtensions = true, bool allowProcedureInputs = false)
         {
             var result = new List<MarkdownNode>();
             int i = 0;
@@ -105,6 +107,25 @@ namespace RDocs.Core.Parsing.Markdown
                     result.Add(Node(MarkdownKind.FencedCode, line.Start, end,
                         value: content.ToString(), info: info));
                     continue;
+                }
+                if (allowProcedureInputs && (match = _procedureInputMarker.Match(text)).Success)
+                {
+                    Group attributes = match.Groups[1];
+                    var directiveSpan = Span(line.Start, line.End);
+                    try
+                    {
+                        result.Add(ProcedureInputParser.Parse(
+                            attributes.Success ? attributes.Value : string.Empty,
+                            directiveSpan,
+                            line.Start + match.Groups[1].Index,
+                            directiveSpan.Column + attributes.Index));
+                        i++;
+                        continue;
+                    }
+                    catch (ProcedureInputParseException exception)
+                    {
+                        _diagnostics.Add(new MarkdownDiagnostic(exception.Message, exception.Span));
+                    }
                 }
                 match = _extensionMarker.Match(text);
                 if (allowExtensions && depth < MaxDepth && i >= suppressExtensionsBefore &&
@@ -196,7 +217,8 @@ namespace RDocs.Core.Parsing.Markdown
                 }
                 int paragraphStart = i++;
                 while (i < lines.Count && !string.IsNullOrWhiteSpace(Text(lines[i])) &&
-                    !StartsBlock(lines, i, depth, allowExtensions && i >= suppressExtensionsBefore)) i++;
+                    !StartsBlock(lines, i, depth, allowExtensions && i >= suppressExtensionsBefore,
+                        allowProcedureInputs)) i++;
                 var inline = new List<MarkdownNode>();
                 for (int j = paragraphStart; j < i; j++)
                 {
@@ -424,11 +446,13 @@ namespace RDocs.Core.Parsing.Markdown
         /// <summary>
         /// Determines whether a line starts a new block instead of continuing a paragraph.
         /// </summary>
-        private bool StartsBlock(List<MarkdownLine> lines, int i, int depth, bool allowExtensions)
+        private bool StartsBlock(
+            List<MarkdownLine> lines, int i, int depth, bool allowExtensions, bool allowProcedureInputs = false)
         {
             string text = Text(lines[i]);
             Match extension = _extensionMarker.Match(text);
-            return (allowExtensions && depth < MaxDepth && extension.Success &&
+            return (allowProcedureInputs && _procedureInputMarker.IsMatch(text)) ||
+                (allowExtensions && depth < MaxDepth && extension.Success &&
                     _extensions.TryGetValue(extension.Groups[1].Value, out var definition) && definition.Parent == null) ||
                 _heading.IsMatch(text) || _fence.IsMatch(text) || _rule.IsMatch(text) ||
                 _footnote.IsMatch(text) || (depth < MaxDepth && (_quote.IsMatch(text) || _listMarker.IsMatch(text))) ||

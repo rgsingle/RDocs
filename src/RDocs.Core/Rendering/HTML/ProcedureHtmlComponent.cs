@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using RDocs.Core.Parsing.Markdown;
 
@@ -37,7 +38,8 @@ namespace RDocs.Core.Rendering.HTML
                     else blocks.Add(child);
                 string next = i + 1 < steps.Count
                     ? MarkdownNodeRenderer.Component(templates, "procedure-next.html",
-                        ("targetId", MarkdownNodeRenderer.Escape(ids[i + 1])))
+                        ("targetId", MarkdownNodeRenderer.Escape(ids[i + 1])),
+                        ("disabledAttribute", steps[i].Children.Any(child => child is MarkdownProcedureInputNode) ? " disabled" : ""))
                     : "";
                 rendered.Append(MarkdownNodeRenderer.Component(templates, "procedure-step.html",
                     ("idAttribute", MarkdownNodeRenderer.Attribute("id", ids[i])), ("title", stepTitle),

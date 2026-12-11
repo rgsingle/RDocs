@@ -14,6 +14,14 @@ Template syntax remains active inside Markdown code blocks. Delimiters are not e
 
 See [procedure syntax and behavior](markdown-extensions.md#procedures) in the RDocs Markdown extensions guide.
 
+For a reusable YAML-driven procedure, new projects include `content/_includes/procedure.rdoc`. Pass a `procedure` mapping to it with an `INCLUDE` statement:
+
+```rdoc
+{% INCLUDE "_includes/procedure.rdoc" WITH procedure AS procedureData %}
+```
+
+See the [YAML schema and interactive input example](markdown-extensions.md#yaml-driven-procedures) and the [complete example document](examples/procedure-input-validation.rdoc).
+
 ## Expressions
 
 Expressions are parsed using C#-style basic dynamic expressions. Literals, arithmetic, logic, comparisons, and other operators are supported. For some built-in C# primitive types, member accessing is allowed. This allows usage of the `.ToString` and other member functions. 

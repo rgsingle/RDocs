@@ -1,0 +1,29 @@
+procedure:
+  title: "Inspect equipment"
+  steps:
+    - title: "Check"
+      body: "Confirm the guard, measure voltage, enter the serial number, and choose a text log."
+      inputs:
+        - type: checkbox
+          label: "Guard is fitted"
+        - type: number
+          label: "Voltage (10-15)"
+          validate: "value >= 10 && value <= 15"
+        - type: string
+          name: serial
+          label: "Serial number"
+          pass: '^SN-[0-9]+$'
+          fail: '^SN-0+$'
+        - type: file
+          label: "Inspection log"
+          required: false
+          pass: 'RESULT: PASS'
+          fail: 'RESULT: FAIL'
+          flags: i
+    - title: "Finish"
+      body: "Record the completed inspection."
+      inputs: []
+---
+# Procedure input validation
+
+{% INCLUDE "_includes/procedure.rdoc" WITH procedure AS procedureData %}
