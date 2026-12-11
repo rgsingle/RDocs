@@ -1,6 +1,7 @@
 using RDocs.Core.Parsing.Templates;
 using RDocs.Core.Parsing.Markdown;
 using RDocs.Core.Rendering.HTML;
+using RDocs.Core.Projects;
 using RDocs.Dynamic;
 using System;
 using System.Collections;
@@ -57,13 +58,18 @@ public sealed class RDocRenderer
     /// <param name="assetBasePath">Relative URL prefix for assets in the page template.</param>
     /// <returns>The rendered HTML page.</returns>
     public string RenderHTML(string? templateDirectory, string? template = null, string assetBasePath = "")
+        => RenderHTML(templateDirectory, template, assetBasePath, null, null, null);
+
+    /// <summary>Renders HTML with optional project navigation and per-output contents.</summary>
+    internal string RenderHTML(string? templateDirectory, string? template, string assetBasePath,
+        IReadOnlyList<ProjectNavigationItem>? navigation, ProjectToc? toc, string? outputPath)
     {
         string markdown = RenderMarkdown();
         return new MarkdownRenderer(
             new MarkdownParser().Parse(markdown),
             new HtmlTemplateSource(templateDirectory),
             pageTemplateFilename: template ?? "page.html",
-            assetBasePath: assetBasePath).Render();
+            assetBasePath: assetBasePath, navigation: navigation, toc: toc, outputPath: outputPath).Render();
     }
 
     /// <summary>

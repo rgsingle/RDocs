@@ -36,10 +36,10 @@ namespace RDocs.Core.Rendering.HTML
         }
 
         /// <summary>Renders a document's nodes with shared, collision-free procedure IDs.</summary>
-        internal string RenderNodes(IEnumerable<MarkdownNode> nodes)
+        internal string RenderNodes(IEnumerable<MarkdownNode> nodes, IReadOnlyDictionary<MarkdownNode, string>? headingIds = null)
         {
             var items = new List<MarkdownNode>(nodes);
-            var context = new HtmlRenderContext(items);
+            var context = new HtmlRenderContext(items, headingIds);
             return RenderNodes(items, _templates, context);
         }
 
@@ -84,7 +84,7 @@ namespace RDocs.Core.Rendering.HTML
             switch (node.Kind)
             {
                 case MarkdownKind.Paragraph: return Component(templates, "paragraph.html", ("children", children));
-                case MarkdownKind.Heading: return Component(templates, "heading.html", ("level", node.Level.ToString(CultureInfo.InvariantCulture)), ("idAttribute", Attribute("id", node.Info)), ("children", children));
+                case MarkdownKind.Heading: return Component(templates, "heading.html", ("level", node.Level.ToString(CultureInfo.InvariantCulture)), ("idAttribute", Attribute("id", context.HeadingId(node))), ("children", children));
                 case MarkdownKind.BlockQuote: return Component(templates, "blockquote.html", ("children", children));
                 case MarkdownKind.OrderedList: return Component(templates, "ordered-list.html", ("start", node.Level.ToString(CultureInfo.InvariantCulture)), ("children", children));
                 case MarkdownKind.UnorderedList: return Component(templates, "unordered-list.html", ("children", children));
@@ -144,9 +144,20 @@ namespace RDocs.Core.Rendering.HTML
         {
             private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
             private readonly Dictionary<string, int> _next = new(StringComparer.Ordinal);
+            private readonly IReadOnlyDictionary<MarkdownNode, string>? _headingIds;
 
             /// <summary>Reserves existing heading IDs in the rendered tree.</summary>
-            internal HtmlRenderContext(IEnumerable<MarkdownNode> nodes) => Reserve(nodes);
+            internal HtmlRenderContext(IEnumerable<MarkdownNode> nodes, IReadOnlyDictionary<MarkdownNode, string>? headingIds)
+            {
+                _headingIds = headingIds;
+                Reserve(nodes);
+                if (headingIds != null)
+                    foreach (string id in headingIds.Values) _ids.Add(id);
+            }
+
+            /// <summary>Returns the planned ID or the original explicit ID.</summary>
+            internal string? HeadingId(MarkdownNode node) =>
+                _headingIds != null && _headingIds.TryGetValue(node, out string? id) ? id : node.Info;
 
             /// <summary>Reserves heading IDs recursively.</summary>
             private void Reserve(IEnumerable<MarkdownNode> nodes)

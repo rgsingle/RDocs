@@ -9,13 +9,15 @@ namespace RDocs.Core.Projects
         public string OutputPath { get; }
         /// <summary>Gets the HTML shell filename, or null for non-HTML output.</summary>
         public string? Template { get; }
+        internal ProjectToc? Toc { get; }
 
         /// <summary>Creates a resolved document declaration.</summary>
-        internal RDocProjectDocument(string inputPath, string outputPath, string? template)
+        internal RDocProjectDocument(string inputPath, string outputPath, string? template, ProjectToc? toc = null)
         {
             InputPath = inputPath;
             OutputPath = outputPath;
             Template = template;
+            Toc = toc;
         }
     }
 }

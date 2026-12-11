@@ -29,6 +29,54 @@ assets:
 
 The supplied `page.html` links to `{{assetBasePath}}style.css` and `{{assetBasePath}}rdocs.js`. When `assets` is declared, the prefix is the URL-encoded relative path from each HTML page to the asset destination, ending in `/`. For example, an `assets` destination gives `assets/rdocs.js` for a root page and `../assets/rdocs.js` for a page one directory deeper. Include both files in your declared asset source; project builds never implicitly add them. Without declared assets the prefix is empty, and you must provide both files beside each default HTML page. Custom shells can use `{{style}}` to inline CSS and can opt into the script with `<script src="{{assetBasePath}}rdocs.js" defer></script>`, or omit either asset. If the script is unavailable or CSP-blocked, procedure steps remain visible but Next buttons stay hidden.
 
+## Site navigation and page contents
+
+Site navigation and the page table of contents are independently opt-in. Navigation is shared by the project's HTML outputs; a `toc` belongs to one output declaration, so the same input can have different settings for different outputs.
+
+![Desktop page with an open nested navigation menu and contents sidebar](assets/navigation-desktop.png)
+
+Desktop: nested navigation alongside the page contents.
+
+![Mobile page with navigation and the contents list above the article](assets/navigation-mobile.png)
+
+Mobile: the contents list stacks above the article.
+
+```yaml
+sourceDirectory: content
+outputDirectory: output
+navigation:
+  items:
+    - label: Home
+      page: index.html
+    - label: Guide
+      page: guide/index.html
+      children:
+        - label: Installation
+          page: guide/install.html
+        - label: Options
+          page: guide/install.html
+          fragment: options
+        - label: External reference
+          href: https://example.com/reference
+documents:
+  - input: index.rdoc
+    output: index.html
+  - input: guide.rdoc
+    output: guide/index.html
+  - input: install.rdoc
+    output: guide/install.html
+    toc:
+      enabled: true
+      minLevel: 2
+      maxLevel: 3
+```
+
+`navigation.items` is a nonempty ordered sequence with at most three levels. Every item requires a nonempty `label` and a destination, nonempty `children`, or both. Specify at most one destination: `page` names an exact declared HTML output relative to `outputDirectory`, while `href` accepts an absolute HTTP, HTTPS, or `mailto:` URL or a same-page `#fragment`. With `page`, optional `fragment` is an ASCII heading ID without `#`; it may contain letters, digits, underscores, and hyphens. Links to declared pages are encoded and made relative to the current output page. Duplicate destinations, unsafe URLs, unsupported properties, missing declared HTML outputs, and excess nesting fail project loading with a YAML source location. Fragment existence in another page is not checked.
+
+`toc` is valid only for HTML outputs. It defaults to disabled; when enabled, `minLevel` and `maxLevel` default to 2 and 3. Both must be integers from 1 to 6, with the minimum no greater than the maximum. Headings in that range are listed in document order; a page with no matching headings has no contents landmark. Enabled TOCs generate deterministic ASCII heading IDs when none are explicit, with `section` as a fallback and `-2`, `-3`, etc. to resolve collisions. Explicit IDs are preserved and reserved before generated IDs; duplicate explicit IDs fail rendering when TOC is enabled. Generated IDs may change if headings change, so use explicit IDs for stable links. An RDoc template must produce the Markdown ID syntax through an expression, for example `## Options {{ "{#options}" }}`, because literal `{#` starts an RDoc comment.
+
+The built-in shell supports both features. An existing custom or previously exported page shell must add `{{navigation}}` and/or `{{toc}}` when that feature is enabled; otherwise rendering fails with the missing slot. For a TOC, a custom heading component must retain `{{idAttribute}}`. Update customized copies of `style.css` and `rdocs.js` from the current kit (or add equivalent styling and behavior); `init` does not replace existing project files. All menu links and TOC links remain available when JavaScript is unavailable. With the global script, menu buttons toggle nested lists, Tab navigates links, Enter/Space activate buttons, and Escape closes the nearest menu and restores focus. Narrow screens stack the contents above the article.
+
 ## Example
 
 The checked-in [`project.yaml`](examples/project.yaml) demonstrates Markdown and HTML documents, project data, a selected page template, and copied assets. After [building the CLI and setting `PATH`](../README.md#quick-start), create a fresh project from the repository root in Command Prompt:

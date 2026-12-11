@@ -30,6 +30,7 @@ namespace RDocs.Core.Projects
         public IReadOnlyDictionary<string, object?> Data { get; }
         /// <summary>Gets the optional asset declaration.</summary>
         public RDocProjectAssetFolder? Assets { get; }
+        internal IReadOnlyList<ProjectNavigationItem> Navigation { get; }
         /// <summary>Gets the owned temporary render directory, if one exists.</summary>
         public string? TemporaryDirectory => _temporaryDirectory;
 
@@ -41,7 +42,8 @@ namespace RDocs.Core.Projects
             string outputDirectory,
             IList<RDocProjectDocument> documents,
             IDictionary<string, object?> data,
-            RDocProjectAssetFolder? assets
+            RDocProjectAssetFolder? assets,
+            IReadOnlyList<ProjectNavigationItem>? navigation = null
         )
         {
             ProjectPath = projectPath;
@@ -51,6 +53,7 @@ namespace RDocs.Core.Projects
             Documents = new ReadOnlyCollection<RDocProjectDocument>(new List<RDocProjectDocument>(documents));
             Data = new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>(data, System.StringComparer.Ordinal));
             Assets = assets;
+            Navigation = navigation ?? Array.Empty<ProjectNavigationItem>();
         }
 
         /// <summary>Loads a project, resolving its paths relative to the project file.</summary>
@@ -69,7 +72,7 @@ namespace RDocs.Core.Projects
             if (parsed.Directives.Count != 0)
                 throw new InvalidDataException("Project files do not support YAML directives.");
             var root = parsed.Data;
-            ValidateProperties(root, new[] { "sourceDirectory", "templateDirectory", "outputDirectory", "documents", "data", "assets" }, "project");
+            ValidateProperties(root, new[] { "sourceDirectory", "templateDirectory", "outputDirectory", "documents", "data", "assets", "navigation" }, "project");
             string source = Path.GetFullPath(RequiredString(root, "sourceDirectory", "project"), directory);
             string output = Path.GetFullPath(RequiredString(root, "outputDirectory", "project"), directory);
             string? templates = root.ContainsKey("templateDirectory") ? Path.GetFullPath(RequiredString(root, "templateDirectory", "project"), directory) : null;
@@ -100,7 +103,7 @@ namespace RDocs.Core.Projects
                 string location = $"documents[{i}]";
                 if (entries[i] is not IReadOnlyDictionary<string, object?> entry)
                     throw new InvalidDataException($"{location} must be a YAML mapping.");
-                ValidateProperties(entry, new[] { "input", "output", "template" }, location);
+                ValidateProperties(entry, new[] { "input", "output", "template", "toc" }, location);
                 string input = ProjectPaths.ResolveRelative(source, RequiredString(entry, "input", location), $"{location}.input");
                 if (!string.Equals(Path.GetExtension(input), ".rdoc", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException($"{location}.input must use the .rdoc extension.");
@@ -121,7 +124,7 @@ namespace RDocs.Core.Projects
                 }
                 else if (entry.ContainsKey("template"))
                     throw new InvalidDataException($"{location}.template is only supported for HTML output.");
-                documents.Add(new RDocProjectDocument(input, destination, template));
+                documents.Add(new RDocProjectDocument(input, destination, template, ProjectNavigation.ReadToc(entry, html, parsed)));
             }
 
             RDocProjectAssetFolder? assets = null;
@@ -142,7 +145,8 @@ namespace RDocs.Core.Projects
                         throw new InvalidDataException($"assets.destination conflicts with '{document.OutputPath}'.");
                 assets = new RDocProjectAssetFolder(assetSource, assetDestination);
             }
-            return new RDocProject(path, source, templates, output, documents, data, assets);
+            var navigation = ProjectNavigation.ReadMenu(root, parsed, output, documents);
+            return new RDocProject(path, source, templates, output, documents, data, assets, navigation);
         }
 
         /// <summary>Renders every declared document into this project's temporary directory.</summary>
@@ -187,7 +191,7 @@ namespace RDocs.Core.Projects
                     var renderer = new RDocRenderer(new RDocDocument(Path.GetFullPath(document.InputPath), dependency), overrides);
                     bool html = string.Equals(Path.GetExtension(document.OutputPath), ".html", StringComparison.OrdinalIgnoreCase);
                     string rendered = html
-                        ? renderer.RenderHTML(TemplateDirectory, document.Template, assetBasePath)
+                        ? renderer.RenderHTML(TemplateDirectory, document.Template, assetBasePath, Navigation, document.Toc, document.OutputPath)
                         : renderer.RenderMarkdown();
                     if (transform is not null)
                         rendered = transform(rendered);

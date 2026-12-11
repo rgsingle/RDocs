@@ -59,6 +59,22 @@ public sealed class LiveProjectBuilderTests
         Assert.IsFalse(File.Exists(Output("assets", "file.txt")));
     }
 
+    /// <summary>Retains the full menu when live rendering a single selected output.</summary>
+    [TestMethod]
+    public void Reconcile_NavigationChanges_RebuildsEachPageWithFullProjectContext()
+    {
+        string config = "sourceDirectory: content\noutputDirectory: output\nnavigation:\n  items:\n    - label: Other\n      page: nested/two.html\ndocuments:\n  - input: one.rdoc\n    output: one.html\n  - input: two.rdoc\n    output: nested/two.html\n    toc:\n      enabled: true\n";
+        File.WriteAllText(Path.Combine(_root, "project.yaml"), config);
+        File.WriteAllText(Content("two.rdoc"), "---\n# Second\n## Details");
+        _builder.Reconcile();
+        StringAssert.Contains(File.ReadAllText(Output("one.html")), "href=\"nested/two.html\"");
+        StringAssert.Contains(File.ReadAllText(Output("nested", "two.html")), "href=\"#details\"");
+        File.WriteAllText(Path.Combine(_root, "project.yaml"), config.Replace("label: Other", "label: Updated", StringComparison.Ordinal));
+        _builder.Reconcile();
+        StringAssert.Contains(File.ReadAllText(Output("one.html")), "Updated");
+        StringAssert.Contains(File.ReadAllText(Output("nested", "two.html")), "Updated");
+    }
+
     /// <summary>Replaces an owned asset file when its source becomes a directory.</summary>
     [TestMethod]
     public void Reconcile_AssetFileBecomesDirectory_UpdatesOutput()

@@ -25,6 +25,7 @@ public sealed class SimpleYamlDeserializer
     /// Stores the ordered root directives.
     /// </summary>
     private readonly List<YamlDirective> _directives;
+    private readonly Dictionary<object, Dictionary<string, SourceLocation>> _locations = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
     /// Tracks the first ordinary root mapping key.
@@ -69,7 +70,9 @@ public sealed class SimpleYamlDeserializer
         if (root.Value is not Dictionary<string, object?> data)
             throw new DocumentParseException("The YAML data section must be a mapping.", root.Location);
 
-        return new YamlDeserializationResult(data, _directives, _firstDataLocation);
+        var result = new YamlDeserializationResult(data, _directives, _firstDataLocation);
+        result.SetLocations(_locations, data);
+        return result;
     }
 
     /// <summary>
@@ -205,6 +208,9 @@ public sealed class SimpleYamlDeserializer
 
         if (!data.TryAdd(key, Materialize(value.Value)))
             throw new DocumentParseException($"Duplicate YAML mapping key '{key}'.", keyLocation);
+        if (!_locations.TryGetValue(data, out var locations))
+            _locations.Add(data, locations = new Dictionary<string, SourceLocation>(StringComparer.Ordinal));
+        locations.Add(key, keyLocation);
         if (mappingIndent == 0)
             _firstDataLocation ??= keyLocation;
 
@@ -370,13 +376,27 @@ public sealed class SimpleYamlDeserializer
     /// <summary>
     /// Converts parser-only sequence values into public list values.
     /// </summary>
-    private static object? Materialize(object? value) =>
+    private object? Materialize(object? value) =>
         value switch
         {
-            YamlSequenceValue sequence => sequence.Items.ConvertAll(item => Materialize(item.Value)),
+            YamlSequenceValue sequence => MaterializeSequence(sequence),
             Dictionary<string, object?> mapping => mapping,
             _ => value
         };
+
+    /// <summary>Materializes a sequence while retaining each item's source location.</summary>
+    private List<object?> MaterializeSequence(YamlSequenceValue sequence)
+    {
+        var result = new List<object?>(sequence.Items.Count);
+        var locations = new Dictionary<string, SourceLocation>(StringComparer.Ordinal);
+        foreach (YamlNode item in sequence.Items)
+        {
+            locations.Add(result.Count.ToString(CultureInfo.InvariantCulture), item.Location);
+            result.Add(Materialize(item.Value));
+        }
+        _locations.Add(result, locations);
+        return result;
+    }
 
     /// <summary>
     /// Parses a YAML scalar and performs simple schema conversion.

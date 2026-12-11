@@ -4,6 +4,7 @@ using System.IO;
 using System.Net;
 using System.Text.RegularExpressions;
 using RDocs.Core.Parsing.Markdown;
+using RDocs.Core.Projects;
 
 namespace RDocs.Core.Rendering.HTML
 {
@@ -16,6 +17,9 @@ namespace RDocs.Core.Rendering.HTML
         private readonly string _pageTemplateFilename;
         private readonly string _title;
         private readonly string _assetBasePath;
+        private readonly IReadOnlyList<ProjectNavigationItem> _navigation;
+        private readonly ProjectToc? _toc;
+        private readonly string? _outputPath;
 
         /// <summary>Captures the document and its directory-based template configuration.</summary>
         /// <param name="document">The parsed Markdown document.</param>
@@ -41,7 +45,10 @@ namespace RDocs.Core.Rendering.HTML
             HtmlTemplateSource templates,
             string? title = null,
             string pageTemplateFilename = "page.html",
-            string assetBasePath = ""
+            string assetBasePath = "",
+            IReadOnlyList<ProjectNavigationItem>? navigation = null,
+            ProjectToc? toc = null,
+            string? outputPath = null
         )
         {
             ArgumentNullException.ThrowIfNull(document);
@@ -56,6 +63,9 @@ namespace RDocs.Core.Rendering.HTML
             _pageTemplateFilename = pageTemplateFilename;
             _title = title ?? FindTitle(document.Blocks) ?? "Untitled";
             _assetBasePath = assetBasePath;
+            _navigation = navigation ?? Array.Empty<ProjectNavigationItem>();
+            _toc = toc;
+            _outputPath = outputPath;
         }
 
         /// <summary>Checks that a page template name cannot escape its directory.</summary>
@@ -69,7 +79,7 @@ namespace RDocs.Core.Rendering.HTML
         /// <summary>Validates the required placeholders of a trusted page template.</summary>
         internal static void ValidatePageTemplate(string template, string source)
         {
-            MarkdownNodeRenderer.ValidateTemplate(template, new[] { "title", "body", "assetBasePath", "style", "procedureScript" }, source);
+            MarkdownNodeRenderer.ValidateTemplate(template, new[] { "title", "body", "assetBasePath", "style", "procedureScript", "navigation", "toc" }, source);
             if (!template.Contains("{{title}}", StringComparison.Ordinal) || !template.Contains("{{body}}", StringComparison.Ordinal))
                 throw new FormatException($"Markdown HTML page template '{source}' must contain both '{{{{title}}}}' and '{{{{body}}}}'.");
         }
@@ -85,15 +95,27 @@ namespace RDocs.Core.Rendering.HTML
             }
             string pageTemplate = _templates.Read(_pageTemplateFilename, "page", out string source);
             ValidatePageTemplate(pageTemplate, source);
+            if (_navigation.Count > 0 && !pageTemplate.Contains("{{navigation}}", StringComparison.Ordinal))
+                throw new FormatException($"Markdown HTML page template '{source}' requires '{{{{navigation}}}}' when navigation is configured.");
+            if (_toc?.Enabled == true && !pageTemplate.Contains("{{toc}}", StringComparison.Ordinal))
+                throw new FormatException($"Markdown HTML page template '{source}' requires '{{{{toc}}}}' when the table of contents is enabled.");
             string style = pageTemplate.Contains("{{style}}", StringComparison.Ordinal)
                 ? EscapeStyleEndTags(_templates.Read("style.css", "stylesheet", out _))
                 : string.Empty;
-            string body = _nodeRenderer.RenderNodes(_document.Blocks);
+            PageContents? contents = _toc?.Enabled == true ? new PageContents(_document.Blocks, _toc) : null;
+            if (contents != null && contents.HeadingIds.Count > 0)
+            {
+                string heading = _templates.Read("heading.html", "heading", out string headingSource);
+                if (!heading.Contains("{{idAttribute}}", StringComparison.Ordinal))
+                    throw new FormatException($"Markdown HTML component '{headingSource}' requires '{{{{idAttribute}}}}' when the table of contents is enabled.");
+            }
+            string body = _nodeRenderer.RenderNodes(_document.Blocks, contents?.HeadingIds);
+            string navigation = _navigation.Count > 0 ? NavigationHtml.RenderMenu(_navigation, _outputPath!, _document.Blocks, contents?.HeadingIds) : string.Empty;
             string script = pageTemplate.Contains("{{procedureScript}}", StringComparison.Ordinal) && ContainsProcedure(_document.Blocks)
                 ? "<script src=\"" + WebUtility.HtmlEncode(_assetBasePath) + "rdocs.js\" defer></script>" : string.Empty;
             return MarkdownNodeRenderer.Substitute(pageTemplate, ("title", WebUtility.HtmlEncode(_title)),
                 ("body", body), ("assetBasePath", WebUtility.HtmlEncode(_assetBasePath)), ("style", style),
-                ("procedureScript", script));
+                ("procedureScript", script), ("navigation", navigation), ("toc", contents?.Render() ?? string.Empty));
         }
 
         /// <summary>Finds whether the document contains a procedure.</summary>

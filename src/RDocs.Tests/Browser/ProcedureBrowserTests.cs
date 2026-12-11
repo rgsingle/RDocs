@@ -13,6 +13,37 @@ public sealed class ProcedureBrowserTests
     [DataRow(true)]
     public void ProcedureFixture_RespectsHooksAndScriptAvailability(bool omitScript)
     {
+        string fixture = omitScript ? "procedure-no-script.html" : "procedure-browser.html";
+        string output = RunFixture(fixture);
+        if (omitScript)
+        {
+            StringAssert.Contains(output, "data-status=\"pending\"");
+            StringAssert.Contains(output, "id=\"modern-next\" data-rdocs-next=\"modern-second\" hidden");
+            Assert.IsFalse(output.Contains("data-rdocs-initialized", StringComparison.Ordinal));
+        }
+        else
+            StringAssert.Contains(output, "data-status=\"passed\"");
+    }
+
+    /// <summary>Checks nested disclosures and their no-script fallback in a browser.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void NavigationFixture_RespectsDisclosuresAndNoScriptFallback(bool omitScript)
+    {
+        string output = RunFixture(omitScript ? "navigation-no-script.html" : "navigation-browser.html");
+        if (omitScript)
+        {
+            StringAssert.Contains(output, "<ul id=\"group\">");
+            StringAssert.Contains(output, "class=\"rdoc-nav-toggle\" hidden");
+            Assert.IsFalse(output.Contains("rdoc-nav-enhanced", StringComparison.Ordinal));
+        }
+        else StringAssert.Contains(output, "data-status=\"passed\"");
+    }
+
+    /// <summary>Executes a fixture in a headless browser and returns its resulting DOM.</summary>
+    private static string RunFixture(string fixture)
+    {
         string browser = FindBrowser();
         string profile = Path.Combine(Path.GetTempPath(), "rdocs-browser-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(profile);
@@ -30,7 +61,6 @@ public sealed class ProcedureBrowserTests
                 "--no-first-run", "--no-default-browser-check", "--dump-dom", "--user-data-dir=" + profile
             })
                 start.ArgumentList.Add(argument);
-            string fixture = omitScript ? "procedure-no-script.html" : "procedure-browser.html";
             start.ArgumentList.Add(new Uri(Path.Combine(AppContext.BaseDirectory, "Browser", fixture)).AbsoluteUri);
             using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start browser.");
             Task<string> outputTask = process.StandardOutput.ReadToEndAsync();
@@ -44,14 +74,7 @@ public sealed class ProcedureBrowserTests
             string output = outputTask.GetAwaiter().GetResult();
             string error = errorTask.GetAwaiter().GetResult();
             Assert.AreEqual(0, process.ExitCode, error);
-            if (omitScript)
-            {
-                StringAssert.Contains(output, "data-status=\"pending\"");
-                StringAssert.Contains(output, "id=\"modern-next\" data-rdocs-next=\"modern-second\" hidden");
-                Assert.IsFalse(output.Contains("data-rdocs-initialized", StringComparison.Ordinal));
-            }
-            else
-                StringAssert.Contains(output, "data-status=\"passed\"");
+            return output;
         }
         finally
         {

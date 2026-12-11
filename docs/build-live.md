@@ -55,6 +55,8 @@ The initial build creates or replaces the declared output files and the command 
 
 The command checks file contents approximately every 300 ms; larger projects can take longer. It does not provide a server, browser reload, or an editor interface. Press **Ctrl+C** in the command window to stop it.
 
+Changes to project navigation or per-output contents configuration trigger a full project rebuild. A document or included source change rebuilds its dependent outputs, including their contents lists. Navigation targets are resolved from the full set of declared outputs even when only one page is rebuilt. Cross-page fragment existence is not checked.
+
 ## See and fix an error
 
 If an HTML document fails to build, its intended output is replaced with an error page showing the diagnostic. Refresh the **same URL** to see it; there is no separate error-page URL. For example, selecting a page template named `missing.html` when it is unavailable produces this page:
