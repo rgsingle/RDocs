@@ -8,6 +8,91 @@ namespace RDocs.Tests.Core
     [TestClass]
     public sealed class MarkdownParserTests
     {
+        /// <summary>Parses ordered steps and keeps code-fenced markers literal.</summary>
+        [TestMethod]
+        public void Parse_Procedure_PreservesStepsAndFencedMarkers()
+        {
+            const string source = ":::procedure Setup\r\n:::step First\r\nRun **this**.\r\n\r\n```\r\n:::endstep\r\n```\r\n:::endstep\r\n:::step Second\r\nDone.\r\n:::endstep\r\n:::endprocedure";
+            var document = new MarkdownParser().Parse(source);
+            Assert.AreEqual(0, document.Diagnostics.Count);
+            var procedure = Find(document, MarkdownKind.Procedure).Single();
+            Assert.AreEqual(2, procedure.Children.Count(node => node.Kind == MarkdownKind.ProcedureStep));
+            Assert.AreEqual("Setup", procedure.Children[0].Children[0].Value);
+            Assert.AreEqual(":::endstep\r\n", Find(document, MarkdownKind.FencedCode).Single().Value);
+            Assert.AreEqual(source.Length, procedure.Span.Length);
+        }
+
+        /// <summary>Reports incomplete procedures and recovers at a later complete procedure.</summary>
+        [TestMethod]
+        public void Parse_MalformedProcedure_ReportsAndRecovers()
+        {
+            var document = new MarkdownParser().Parse(":::procedure Broken\n:::step First\ntext\n:::procedure Good\n:::step Done\nok\n:::endstep\n:::endprocedure");
+            Assert.AreEqual(1, document.Diagnostics.Count);
+            Assert.AreEqual(1, document.Diagnostics[0].Span.Line);
+            Assert.AreEqual("Good", Find(document, MarkdownKind.Procedure).Single().Children[0].Children[0].Value);
+            StringAssert.Contains(string.Concat(Find(document, MarkdownKind.Text).Select(node => node.Value)), "Broken");
+        }
+
+        /// <summary>Leaves escaped and fenced procedure syntax as ordinary Markdown.</summary>
+        [TestMethod]
+        public void Parse_ProcedureMarkersInCodeOrEscaped_AreLiteral()
+        {
+            var document = new MarkdownParser().Parse("\\:::procedure Example\n\n```\n:::procedure hidden\n```\n");
+            Assert.AreEqual(0, Find(document, MarkdownKind.Procedure).Length);
+            Assert.AreEqual(0, document.Diagnostics.Count);
+        }
+
+        /// <summary>Parses quoted procedures and ignores marker-shaped content in a list item.</summary>
+        [TestMethod]
+        public void Parse_ProcedureInQuote_PreservesNestedListContent()
+        {
+            const string input = "> :::procedure Setup\n> :::step Run\n> - instruction\n>   :::endstep\n> :::endstep\n> :::endprocedure";
+            var document = new MarkdownParser().Parse(input);
+            Assert.AreEqual(0, document.Diagnostics.Count);
+            Assert.AreEqual(1, Find(document, MarkdownKind.ProcedureStep).Length);
+            var item = Find(document, MarkdownKind.ListItem).Single();
+            StringAssert.Contains(string.Concat(All(item.Children).Select(node => node.Value)), ":::endstep");
+            Assert.AreEqual(1, Find(document, MarkdownKind.Procedure).Single().Span.Line);
+        }
+
+        /// <summary>Rejects empty and nested procedures with source-located diagnostics.</summary>
+        [TestMethod]
+        public void Parse_InvalidProcedures_ReportsDiagnostics()
+        {
+            var parser = new MarkdownParser();
+            Assert.AreEqual(1, parser.Parse(":::procedure\n:::endprocedure").Diagnostics.Count);
+            Assert.AreEqual(1, parser.Parse(":::procedure\n:::step\n:::endstep\n:::endprocedure").Diagnostics.Count);
+            var nested = parser.Parse(":::procedure\n:::step Outer\n> :::procedure Inner\n> :::step S\n> text\n> :::endstep\n> :::endprocedure\n:::endstep\n:::endprocedure");
+            Assert.AreEqual(1, nested.Diagnostics.Count);
+            Assert.AreEqual(0, Find(nested, MarkdownKind.Procedure).Length);
+        }
+
+        /// <summary>Starts a procedure after prose and resumes normal blocks after its closer.</summary>
+        [TestMethod]
+        public void Parse_ProcedureBetweenParagraphs_PreservesNeighbors()
+        {
+            var document = new MarkdownParser().Parse("Before\n:::procedure\n:::step Only\nText\n:::endstep\n:::endprocedure\nAfter");
+            Assert.AreEqual(0, document.Diagnostics.Count);
+            CollectionAssert.AreEqual(
+                new[] { MarkdownKind.Paragraph, MarkdownKind.Procedure, MarkdownKind.Paragraph },
+                document.Blocks.Select(node => node.Kind).ToArray());
+            Assert.AreEqual("After", document.Blocks[2].Children[0].Value);
+        }
+
+        /// <summary>Parses independent procedures concurrently without sharing state.</summary>
+        [TestMethod]
+        public async Task Parse_ProceduresConcurrently_KeepTheirTitles()
+        {
+            var parser = new MarkdownParser();
+            var documents = await Task.WhenAll(Enumerable.Range(0, 12).Select(index => Task.Run(() =>
+                parser.Parse($":::procedure P{index}\n:::step S\nbody\n:::endstep\n:::endprocedure"))));
+            for (int i = 0; i < documents.Length; i++)
+            {
+                Assert.AreEqual(0, documents[i].Diagnostics.Count);
+                Assert.AreEqual($"P{i}", Find(documents[i], MarkdownKind.Procedure).Single().Children[0].Children[0].Value);
+            }
+        }
+
         /// <summary>
         /// Finds nodes recursively in document order.
         /// </summary>

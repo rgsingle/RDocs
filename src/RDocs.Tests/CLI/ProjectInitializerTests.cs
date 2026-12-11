@@ -42,6 +42,8 @@ public sealed class ProjectInitializerTests
             CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(source, name!)), File.ReadAllBytes(Path.Combine(templates, name!)));
         string css = Path.Combine(target, "assets", "style.css");
         CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(source, "style.css")), File.ReadAllBytes(css));
+        string script = Path.Combine(target, "assets", "rdocs.js");
+        CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(source, "rdocs.js")), File.ReadAllBytes(script));
         using (var project = RDocProject.Load(Path.Combine(target, "project.yaml")))
         {
             Assert.AreEqual(templates, project.TemplateDirectory);
@@ -49,7 +51,10 @@ public sealed class ProjectInitializerTests
             Assert.AreEqual(Path.Combine(target, "output", "assets"), project.Assets.DestinationDirectory);
         }
         Assert.IsFalse(File.Exists(Path.Combine(templates, "style.css")));
+        Assert.IsFalse(File.Exists(Path.Combine(templates, "rdocs.js")));
         File.AppendAllText(css, "\nbody { color: rebeccapurple; }\n");
+        File.AppendAllText(Path.Combine(target, "content", "index.rdoc"),
+            "\n:::procedure Setup\n:::step First\none\n:::endstep\n:::step Second\ntwo\n:::endstep\n:::endprocedure\n");
         File.WriteAllBytes(Path.Combine(target, "assets", "user.bin"), [0xff, 0x00, 0x61]);
         string projectPath = Path.Combine(target, "project.yaml");
         File.WriteAllText(projectPath, File.ReadAllText(projectPath).Replace("    output: index.html\n",
@@ -58,7 +63,11 @@ public sealed class ProjectInitializerTests
         StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "index.html")), "<h1>Welcome</h1>");
         StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "index.html")), "href=\"assets/style.css\"");
         StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "guide", "index.html")), "href=\"../assets/style.css\"");
+        StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "index.html")), "src=\"assets/rdocs.js\"");
+        StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "guide", "index.html")), "src=\"../assets/rdocs.js\"");
+        StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "guide", "index.html")), "data-rdoc-next=\"rdoc-procedure-step-2\"");
         CollectionAssert.AreEqual(File.ReadAllBytes(css), File.ReadAllBytes(Path.Combine(target, "output", "assets", "style.css")));
+        CollectionAssert.AreEqual(File.ReadAllBytes(script), File.ReadAllBytes(Path.Combine(target, "output", "assets", "rdocs.js")));
         CollectionAssert.AreEqual(new byte[] { 0xff, 0x00, 0x61 }, File.ReadAllBytes(Path.Combine(target, "output", "assets", "user.bin")));
         Assert.IsFalse(File.ReadAllText(Path.Combine(target, "output", "index.html")).Contains("<style>", StringComparison.Ordinal));
     }

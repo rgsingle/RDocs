@@ -124,10 +124,10 @@ namespace RDocs.CLI
             if (!TryRenderInput(command.InputPath!, command.OutputPath!, command.TemplateDirectory, overrides, out var rendered))
                 return (int)ExitCode.ProcessingFailure;
 
-            bool publishStylesheet = string.Equals(Path.GetExtension(command.OutputPath), ".html", StringComparison.OrdinalIgnoreCase) &&
+            bool publishAssets = string.Equals(Path.GetExtension(command.OutputPath), ".html", StringComparison.OrdinalIgnoreCase) &&
                 (command.TemplateDirectory is null || !File.Exists(Path.Combine(command.TemplateDirectory, "page.html")));
             return WriteOutput(command.OutputPath!, LineEndingConverter.Convert(rendered, command.LineEndings),
-                publishStylesheet, command.TemplateDirectory);
+                publishAssets, command.TemplateDirectory);
         }
 
         /// <summary>
@@ -286,7 +286,7 @@ namespace RDocs.CLI
         /// <summary>
         /// Writes rendered content through a same-directory temporary file without replacing existing output.
         /// </summary>
-        private int WriteOutput(string outputPath, string content, bool publishStylesheet, string? templateDirectory)
+        private int WriteOutput(string outputPath, string content, bool publishAssets, string? templateDirectory)
         {
             string? temporaryPath = null;
             string? fullOutputPath = null;
@@ -310,8 +310,11 @@ namespace RDocs.CLI
                     writer.Write(content);
                 }
 
-                if (publishStylesheet)
-                    PublishStylesheet(Path.Combine(outputDirectory, "style.css"), templateDirectory);
+                if (publishAssets)
+                {
+                    PublishAsset(Path.Combine(outputDirectory, "style.css"), templateDirectory, "stylesheet");
+                    PublishAsset(Path.Combine(outputDirectory, "rdocs.js"), templateDirectory, "script");
+                }
                 File.Move(temporaryPath, fullOutputPath);
                 return (int)ExitCode.Success;
             }
@@ -342,8 +345,8 @@ namespace RDocs.CLI
             }
         }
 
-        /// <summary>Publishes the selected default CSS atomically without replacing an existing stylesheet.</summary>
-        private static void PublishStylesheet(string path, string? templateDirectory)
+        /// <summary>Publishes a selected default asset atomically without replacing an existing file.</summary>
+        private static void PublishAsset(string path, string? templateDirectory, string role)
         {
             if (File.Exists(path))
                 return;
@@ -351,25 +354,26 @@ namespace RDocs.CLI
             Exception? failure = null;
             try
             {
-                string css = new HtmlTemplateSource(templateDirectory).Read("style.css", "stylesheet", out _);
-                temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, $".style.css.{Guid.NewGuid():N}.tmp");
+                string filename = Path.GetFileName(path);
+                string content = new HtmlTemplateSource(templateDirectory).Read(filename, role, out _);
+                temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, $".{filename}.{Guid.NewGuid():N}.tmp");
                 using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
-                    writer.Write(css);
+                    writer.Write(content);
                 try
                 {
                     File.Move(temporaryPath, path);
                 }
                 catch (IOException) when (File.Exists(path))
                 {
-                    // Another writer's stylesheet wins; never replace it.
+                    // Another writer's asset wins; never replace it.
                 }
             }
             catch (Exception exception) when (
                 exception is IOException or UnauthorizedAccessException or ArgumentException or
                     NotSupportedException or SecurityException or FormatException)
             {
-                failure = new IOException($"Unable to write stylesheet '{path}': {exception.Message}", exception);
+                failure = new IOException($"Unable to write {role} '{path}': {exception.Message}", exception);
                 throw failure;
             }
             finally
@@ -384,7 +388,7 @@ namespace RDocs.CLI
                         cleanupException is IOException or UnauthorizedAccessException or ArgumentException or
                             NotSupportedException or SecurityException)
                     {
-                        string message = $"Temporary stylesheet cleanup failed for '{temporaryPath}': {cleanupException.Message}";
+                        string message = $"Temporary {role} cleanup failed for '{temporaryPath}': {cleanupException.Message}";
                         throw new IOException(failure is null ? message : $"{failure.Message} {message}", failure ?? cleanupException);
                     }
                 }

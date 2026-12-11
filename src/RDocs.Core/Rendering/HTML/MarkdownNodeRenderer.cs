@@ -28,7 +28,9 @@ namespace RDocs.Core.Rendering.HTML
             ["image.html"] = new[] { "destinationAttribute", "alt" }, ["footnote-reference.html"] = new[] { "label" },
             ["strikethrough.html"] = new[] { "children" }, ["highlight.html"] = new[] { "children" },
             ["subscript.html"] = new[] { "children" }, ["superscript.html"] = new[] { "children" },
-            ["emoji.html"] = new[] { "text" }
+            ["emoji.html"] = new[] { "text" },
+            ["procedure.html"] = new[] { "title", "children" },
+            ["procedure-step.html"] = new[] { "idAttribute", "title", "children", "next" }
         };
 
         /// <summary>Configures the directory containing trusted component templates.</summary>
@@ -50,7 +52,15 @@ namespace RDocs.Core.Rendering.HTML
         public string Render(MarkdownNode node)
         {
             ArgumentNullException.ThrowIfNull(node);
-            return RenderNode(node, _templates);
+            return RenderNodes(new[] { node });
+        }
+
+        /// <summary>Renders a document's nodes with shared, collision-free procedure IDs.</summary>
+        internal string RenderNodes(IEnumerable<MarkdownNode> nodes)
+        {
+            var items = new List<MarkdownNode>(nodes);
+            var context = new ProcedureRenderContext(items);
+            return RenderNodes(items, _templates, context);
         }
 
         /// <summary>Validates placeholder syntax and component-specific names.</summary>
@@ -75,18 +85,19 @@ namespace RDocs.Core.Rendering.HTML
         }
 
         /// <summary>Renders nodes in source order using the configured directory.</summary>
-        private static string RenderNodes(IEnumerable<MarkdownNode> nodes, HtmlTemplateSource templates)
+        private static string RenderNodes(IEnumerable<MarkdownNode> nodes, HtmlTemplateSource templates, ProcedureRenderContext context)
         {
             var result = new StringBuilder();
-            foreach (MarkdownNode node in nodes) result.Append(RenderNode(node, templates));
+            foreach (MarkdownNode node in nodes) result.Append(RenderNode(node, templates, context));
             return result.ToString();
         }
 
         /// <summary>Renders one syntax node and its nested nodes.</summary>
-        private static string RenderNode(MarkdownNode node, HtmlTemplateSource templates)
+        private static string RenderNode(MarkdownNode node, HtmlTemplateSource templates, ProcedureRenderContext context)
         {
+            if (node.Kind == MarkdownKind.Procedure) return RenderProcedure(node, templates, context);
             string children = node.Kind == MarkdownKind.Table || node.Kind == MarkdownKind.Image
-                ? string.Empty : RenderNodes(node.Children, templates);
+                ? string.Empty : RenderNodes(node.Children, templates, context);
             string text = Escape(node.Value ?? string.Empty);
             switch (node.Kind)
             {
@@ -109,13 +120,13 @@ namespace RDocs.Core.Rendering.HTML
                     {
                         var cells = new StringBuilder();
                         foreach (MarkdownNode cell in node.Children[i].Children)
-                            cells.Append(RenderCell(cell, templates, i == 0));
+                            cells.Append(RenderCell(cell, templates, context, i == 0));
                         string row = Component(templates, "table-row.html", ("children", cells.ToString()));
                         if (i == 0) head.Append(row); else body.Append(row);
                     }
                     return Component(templates, "table.html", ("head", head.ToString()), ("body", body.ToString()));
                 case MarkdownKind.TableRow: return Component(templates, "table-row.html", ("children", children));
-                case MarkdownKind.TableCell: return RenderCell(node, templates, false);
+                case MarkdownKind.TableCell: return RenderCell(node, templates, context, false);
                 case MarkdownKind.FootnoteDefinition: return Component(templates, "footnote-definition.html", ("label", text), ("children", children));
                 case MarkdownKind.DefinitionList: return Component(templates, "definition-list.html", ("children", children));
                 case MarkdownKind.DefinitionTerm: return Component(templates, "definition-term.html", ("children", children));
@@ -132,16 +143,83 @@ namespace RDocs.Core.Rendering.HTML
                 case MarkdownKind.Subscript: return Component(templates, "subscript.html", ("children", children));
                 case MarkdownKind.Superscript: return Component(templates, "superscript.html", ("children", children));
                 case MarkdownKind.Emoji: return Component(templates, "emoji.html", ("text", text));
+                case MarkdownKind.ProcedureTitle: return children;
+                case MarkdownKind.ProcedureStep:
+                    return Component(templates, "procedure-step.html", ("idAttribute", Attribute("id", context.NextId())),
+                        ("title", ""), ("children", children), ("next", ""));
                 default: throw new InvalidOperationException($"Unsupported Markdown node kind: {node.Kind}");
             }
         }
 
         /// <summary>Renders a table cell using the header or body component.</summary>
-        private static string RenderCell(MarkdownNode node, HtmlTemplateSource templates, bool header)
+        private static string RenderCell(MarkdownNode node, HtmlTemplateSource templates, ProcedureRenderContext context, bool header)
         {
             string? alignment = node.Info == "left" || node.Info == "right" || node.Info == "center" ? node.Info : null;
             return Component(templates, header ? "table-header-cell.html" : "table-cell.html",
-                ("alignmentAttribute", Attribute("align", alignment)), ("children", RenderNodes(node.Children, templates)));
+                ("alignmentAttribute", Attribute("align", alignment)), ("children", RenderNodes(node.Children, templates, context)));
+        }
+
+        /// <summary>Renders each procedure step with a unique target and optional navigation control.</summary>
+        private static string RenderProcedure(MarkdownNode node, HtmlTemplateSource templates, ProcedureRenderContext context)
+        {
+            var steps = new List<MarkdownNode>();
+            string title = "";
+            foreach (MarkdownNode child in node.Children)
+            {
+                if (child.Kind == MarkdownKind.ProcedureTitle)
+                    title = "<p class=\"rdoc-procedure-title\">" + RenderNodes(child.Children, templates, context) + "</p>";
+                else if (child.Kind == MarkdownKind.ProcedureStep) steps.Add(child);
+            }
+            var ids = new List<string>();
+            foreach (MarkdownNode step in steps) ids.Add(context.NextId());
+            var rendered = new StringBuilder();
+            for (int i = 0; i < steps.Count; i++)
+            {
+                var blocks = new List<MarkdownNode>();
+                string stepTitle = "";
+                foreach (MarkdownNode child in steps[i].Children)
+                    if (child.Kind == MarkdownKind.ProcedureTitle)
+                        stepTitle = "<p class=\"rdoc-procedure-step-title\"><strong>" +
+                            RenderNodes(child.Children, templates, context) + "</strong></p>";
+                    else blocks.Add(child);
+                string next = i + 1 < steps.Count
+                    ? "<button type=\"button\" class=\"rdoc-procedure-next\" data-rdoc-next=\"" +
+                        Escape(ids[i + 1]) + "\" hidden>Next</button>"
+                    : "";
+                rendered.Append(Component(templates, "procedure-step.html",
+                    ("idAttribute", Attribute("id", ids[i])), ("title", stepTitle),
+                    ("children", RenderNodes(blocks, templates, context)), ("next", next)));
+            }
+            return Component(templates, "procedure.html", ("title", title), ("children", rendered.ToString()));
+        }
+
+        /// <summary>Allocates unique step IDs while preserving explicit heading IDs.</summary>
+        private sealed class ProcedureRenderContext
+        {
+            private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
+            private int _next;
+
+            /// <summary>Reserves existing heading IDs in the rendered tree.</summary>
+            internal ProcedureRenderContext(IEnumerable<MarkdownNode> nodes) => Reserve(nodes);
+
+            /// <summary>Reserves heading IDs recursively.</summary>
+            private void Reserve(IEnumerable<MarkdownNode> nodes)
+            {
+                foreach (MarkdownNode node in nodes)
+                {
+                    if (node.Kind == MarkdownKind.Heading && node.Info != null) _ids.Add(node.Info);
+                    Reserve(node.Children);
+                }
+            }
+
+            /// <summary>Allocates the next unused deterministic step ID.</summary>
+            internal string NextId()
+            {
+                string id;
+                do { id = "rdoc-procedure-step-" + (++_next).ToString(CultureInfo.InvariantCulture); }
+                while (!_ids.Add(id));
+                return id;
+            }
         }
 
         /// <summary>Collects inline content as text rather than HTML for image alternatives.</summary>

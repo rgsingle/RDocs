@@ -337,6 +337,15 @@ namespace RDocs.Tests.CLI
                     File.ReadAllBytes(Path.Combine(content, "static", "notice.txt")),
                     File.ReadAllBytes(Path.Combine(exampleRoot, "output", "assets", "notice.txt")));
             }
+            if (example == "styling")
+            {
+                StringAssert.Contains(html, "<ol class=\"rdoc-procedure-steps\">");
+                StringAssert.Contains(html, "data-rdoc-next=\"rdoc-procedure-step-2\" hidden>Next</button>");
+                StringAssert.Contains(html, "Save the changes when the page is ready.");
+                string nestedHtml = File.ReadAllText(Path.Combine(exampleRoot, "output", "guide", "styling-sample.html"));
+                StringAssert.Contains(nestedHtml, "src=\"../assets/rdocs.js\"");
+                StringAssert.Contains(nestedHtml, "data-rdoc-next=\"rdoc-procedure-step-2\"");
+            }
             if (example == "tutorial")
                 StringAssert.Contains(File.ReadAllText(Path.Combine(exampleRoot, "output", "workshop.md")),
                     "Total participant places: 18.");

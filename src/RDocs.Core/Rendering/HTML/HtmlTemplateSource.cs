@@ -91,7 +91,7 @@ namespace RDocs.Core.Rendering.HTML
             }
         }
 
-        /// <summary>Lists all files in the embedded HTML and CSS kit.</summary>
+        /// <summary>Lists all files in the embedded HTML and asset kit.</summary>
         internal static IReadOnlyList<string> BuiltInFiles()
         {
             const string prefix = "RDocs.HtmlTemplates.";
@@ -101,8 +101,9 @@ namespace RDocs.Core.Rendering.HTML
                 .OrderBy(name => name, StringComparer.Ordinal)
                 .ToArray();
             if (!files.Contains("page.html", StringComparer.Ordinal) ||
-                !files.Contains("style.css", StringComparer.Ordinal))
-                throw new FileNotFoundException("The built-in HTML/CSS kit is incomplete.");
+                !files.Contains("style.css", StringComparer.Ordinal) ||
+                !files.Contains("rdocs.js", StringComparer.Ordinal))
+                throw new FileNotFoundException("The built-in HTML kit is incomplete.");
             return files;
         }
 

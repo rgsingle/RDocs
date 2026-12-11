@@ -9,6 +9,83 @@ namespace RDocs.Tests.Core
     {
         private static readonly string _templates = Path.Combine(AppContext.BaseDirectory, "templates");
 
+        /// <summary>Renders every step and links each nonfinal step to the next.</summary>
+        [TestMethod]
+        public void Render_Procedure_RendersVisibleStepsAndNextTarget()
+        {
+            string html = Render(":::procedure Setup\n:::step First\n**One**\n:::endstep\n:::step Second\nTwo\n:::endstep\n:::endprocedure");
+            StringAssert.Contains(html, "<ol class=\"rdoc-procedure-steps\">");
+            StringAssert.Contains(html, "id=\"rdoc-procedure-step-1\"");
+            StringAssert.Contains(html, "id=\"rdoc-procedure-step-2\"");
+            StringAssert.Contains(html, "<strong>One</strong>");
+            StringAssert.Contains(html, "data-rdoc-next=\"rdoc-procedure-step-2\" hidden>Next</button>");
+            Assert.AreEqual(1, html.Split("data-rdoc-next=").Length - 1);
+        }
+
+        /// <summary>Uses distinct IDs for procedures and existing heading IDs in a page.</summary>
+        [TestMethod]
+        public void Render_Procedures_AvoidHeadingAndStepIdCollisions()
+        {
+            var document = new MarkdownParser().Parse("# Heading {#rdoc-procedure-step-1}\n\n" +
+                ":::procedure\n:::step First\none\n:::endstep\n:::step Second\ntwo\n:::endstep\n:::endprocedure\n\n" +
+                ":::procedure\n:::step Third\nthree\n:::endstep\n:::endprocedure");
+            string html = new MarkdownRenderer(document, _templates).Render();
+            StringAssert.Contains(html, "id=\"rdoc-procedure-step-1\"");
+            StringAssert.Contains(html, "id=\"rdoc-procedure-step-2\"");
+            StringAssert.Contains(html, "data-rdoc-next=\"rdoc-procedure-step-3\"");
+            StringAssert.Contains(html, "id=\"rdoc-procedure-step-4\"");
+            Assert.AreEqual(1, html.Split("<script src=\"rdocs.js\" defer>").Length - 1);
+            Assert.IsFalse(html.Contains("function targetFor", StringComparison.Ordinal));
+        }
+
+        /// <summary>Rejects malformed procedures rather than silently dropping diagnostics.</summary>
+        [TestMethod]
+        public void Render_MalformedProcedure_ReportsEvaluatedLocation()
+        {
+            var document = new MarkdownParser().Parse("text\n\n:::procedure Bad\n:::step One\nbody");
+            var exception = Assert.ThrowsExactly<FormatException>(() => new MarkdownRenderer(document, _templates).Render());
+            StringAssert.Contains(exception.Message, "evaluated line 3");
+        }
+
+        /// <summary>Preserves older page overrides without enabling nonfunctional controls.</summary>
+        [TestMethod]
+        public void Render_ProcedureWithOldPage_KeepsNextHidden()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "rdocs-render-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                File.WriteAllText(Path.Combine(directory, "page.html"), "<title>{{title}}</title>{{body}}");
+                var document = new MarkdownParser().Parse(":::procedure\n:::step First\none\n:::endstep\n:::step Second\ntwo\n:::endstep\n:::endprocedure");
+                string html = new MarkdownRenderer(document, directory).Render();
+                StringAssert.Contains(html, "hidden>Next</button>");
+                Assert.IsFalse(html.Contains("<script", StringComparison.Ordinal));
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
+        /// <summary>Supports procedure component overrides and the optional page script placeholder.</summary>
+        [TestMethod]
+        public void Render_Procedure_CustomComponentsAndPageAreUsed()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "rdocs-render-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                File.WriteAllText(Path.Combine(directory, "page.html"), "<title>{{title}}</title>{{body}}<script src=\"{{assetBasePath}}rdocs.js\" defer></script>");
+                File.WriteAllText(Path.Combine(directory, "procedure.html"), "<section data-rdoc-procedure>{{title}}<ol>{{children}}</ol></section>");
+                File.WriteAllText(Path.Combine(directory, "procedure-step.html"), "<li data-rdoc-step{{idAttribute}} tabindex=\"-1\">{{title}}{{children}}{{next}}</li>");
+                var document = new MarkdownParser().Parse(":::procedure <Setup>\n:::step First\none\n:::endstep\n:::step Second\ntwo\n:::endstep\n:::endprocedure");
+                string html = new MarkdownRenderer(document, directory, assetBasePath: "../assets/").Render();
+                StringAssert.Contains(html, "<section data-rdoc-procedure>");
+                StringAssert.Contains(html, "&lt;Setup&gt;");
+                StringAssert.Contains(html, "data-rdoc-next=\"rdoc-procedure-step-2\"");
+                StringAssert.Contains(html, "<script src=\"../assets/rdocs.js\" defer></script>");
+                Assert.IsFalse(html.Contains("function targetFor", StringComparison.Ordinal));
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
         /// <summary>Renders Markdown using the supplied example templates.</summary>
         private static string Render(
             string source

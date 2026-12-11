@@ -29,6 +29,23 @@ var title = "Readable docs";
 Console.WriteLine(title);
 ```
 
+## A short procedure
+
+:::procedure Review a page
+:::step Read the content
+Check the headings and links for clarity.
+:::endstep
+:::step Check the layout
+Resize the browser and verify that the content remains readable.
+
+- Check long lines and tables.
+- Use the keyboard to move between controls.
+:::endstep
+:::step Finish
+Save the changes when the page is ready.
+:::endstep
+:::endprocedure
+
 ## A quiet note
 
 > A modest layout keeps the content in focus.

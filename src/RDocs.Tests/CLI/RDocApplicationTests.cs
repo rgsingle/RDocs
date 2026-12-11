@@ -270,6 +270,7 @@ public sealed class RDocApplicationTests
                 console.Error.ToString());
             StringAssert.Contains(File.ReadAllText(output), "<link rel=\"stylesheet\" href=\"style.css\">");
             Assert.IsFalse(File.Exists(Path.Combine(directory, "style.css")));
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "rdocs.js")));
         }
         finally
         {
@@ -299,6 +300,10 @@ public sealed class RDocApplicationTests
             CollectionAssert.AreEqual(
                 File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "templates", "style.css")),
                 File.ReadAllBytes(Path.Combine(outputDirectory, "style.css")));
+            StringAssert.Contains(File.ReadAllText(output), "<script src=\"rdocs.js\" defer></script>");
+            CollectionAssert.AreEqual(
+                File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "templates", "rdocs.js")),
+                File.ReadAllBytes(Path.Combine(outputDirectory, "rdocs.js")));
             Assert.IsFalse(File.Exists(Path.Combine(directory, "style.css")));
         }
         finally
@@ -346,6 +351,63 @@ public sealed class RDocApplicationTests
             Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run(["render", input, output]), console.Error.ToString());
             Assert.AreEqual("custom stylesheet", File.ReadAllText(css));
             StringAssert.Contains(File.ReadAllText(output), "<link rel=\"stylesheet\" href=\"style.css\">");
+            Assert.AreEqual(0, Directory.GetFiles(directory, ".*.tmp").Length);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    /// <summary>Preserves an existing global script during standalone HTML rendering.</summary>
+    [TestMethod]
+    public void Run_BuiltInHtml_ProtectsExistingScript()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string script = Path.Combine(directory, "rdocs.js");
+            File.WriteAllText(script, "custom script");
+            var console = new MemoryConsole();
+            Assert.AreEqual(0, CreateApplication(console).Run(
+                ["render", Path.Combine(directory, "content", "two.rdoc"), Path.Combine(directory, "result.html")]),
+                console.Error.ToString());
+            Assert.AreEqual("custom script", File.ReadAllText(script));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    /// <summary>Copies a script override when the embedded page is selected.</summary>
+    [TestMethod]
+    public void Run_BuiltInHtml_PublishesScriptOverride()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string templates = Path.Combine(directory, "sparse");
+            Directory.CreateDirectory(templates);
+            File.WriteAllText(Path.Combine(templates, "rdocs.js"), "// customized");
+            var console = new MemoryConsole();
+            Assert.AreEqual(0, CreateApplication(console).Run(
+                ["render", Path.Combine(directory, "content", "two.rdoc"), Path.Combine(directory, "result.html"),
+                    "--templates", templates]), console.Error.ToString());
+            Assert.AreEqual("// customized", File.ReadAllText(Path.Combine(directory, "rdocs.js")));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    /// <summary>Reports script publication failures and leaves the HTML unpublished.</summary>
+    [TestMethod]
+    public void Run_BuiltInHtml_ScriptFailureDoesNotPublishHtml()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(directory, "rdocs.js"));
+            string output = Path.Combine(directory, "result.html");
+            var console = new MemoryConsole();
+            Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(
+                ["render", Path.Combine(directory, "content", "two.rdoc"), output]));
+            StringAssert.Contains(console.Error.ToString(), "Unable to write script");
+            Assert.IsFalse(File.Exists(output));
+            Assert.IsTrue(File.Exists(Path.Combine(directory, "style.css")));
             Assert.AreEqual(0, Directory.GetFiles(directory, ".*.tmp").Length);
         }
         finally { Directory.Delete(directory, recursive: true); }
@@ -780,6 +842,8 @@ public sealed class RDocApplicationTests
             StringAssert.Contains(html, "<p>Write your notes here.</p>");
             StringAssert.Contains(html, "<link rel=\"stylesheet\" href=\"style.css\">");
             Assert.IsTrue(File.Exists(Path.Combine(directory, "style.css")));
+            StringAssert.Contains(html, "<script src=\"rdocs.js\" defer></script>");
+            Assert.IsTrue(File.Exists(Path.Combine(directory, "rdocs.js")));
         }
         finally
         {
@@ -788,6 +852,7 @@ public sealed class RDocApplicationTests
             if (File.Exists(output))
                 File.Delete(output);
             File.Delete(Path.Combine(directory, "style.css"));
+            File.Delete(Path.Combine(directory, "rdocs.js"));
             Directory.Delete(directory);
         }
     }

@@ -56,7 +56,7 @@ namespace RDocs.CLI
                     createdDirectories.Add(path);
                 }
                 foreach (string filename in HtmlTemplateSource.BuiltInFiles())
-                    Write(Path.Combine(filename == "style.css" ? assets : templates, filename),
+                    Write(Path.Combine(filename == "style.css" || filename == "rdocs.js" ? assets : templates, filename),
                         HtmlTemplateSource.ReadBuiltInBytes(filename), createdFiles);
                 Write(Path.Combine(content, "index.rdoc"), Encoding.UTF8.GetBytes(ExampleDocument), createdFiles);
                 Write(Path.Combine(stage, "project.yaml"), Encoding.UTF8.GetBytes(ProjectYaml), createdFiles);

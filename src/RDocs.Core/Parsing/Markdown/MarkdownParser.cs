@@ -14,6 +14,7 @@ namespace RDocs.Core.Parsing.Markdown
     {
         private readonly string _source;
         private readonly List<int> _lineStarts = new() { 0 };
+        private readonly List<MarkdownDiagnostic> _diagnostics = new();
         private static readonly Regex _heading = new(@"^ {0,3}(#{1,6})[ \t]+(.*)$", RegexOptions.CultureInvariant);
         private static readonly Regex _headingId = new(@"[ \t]+\{#([A-Za-z0-9_-]+)\}[ \t]*$", RegexOptions.CultureInvariant);
         private static readonly Regex _fence = new(@"^ {0,3}(`{3,}|~{3,})(.*)$", RegexOptions.CultureInvariant);
@@ -23,6 +24,7 @@ namespace RDocs.Core.Parsing.Markdown
         private static readonly Regex _footnote = new(@"^ {0,3}\[\^([A-Za-z0-9_-]+)\]:[ \t]*(.*)$", RegexOptions.CultureInvariant);
         private static readonly Regex _definition = new(@"^ {0,3}:[ \t]+(.*)$", RegexOptions.CultureInvariant);
         private static readonly Regex _tableSeparator = new(@"^:?-{3,}:?$", RegexOptions.CultureInvariant);
+        private static readonly Regex _procedureMarker = new(@"^ {0,3}:::(procedure|step|endstep|endprocedure)(?:[ \t]+(.*?))?[ \t]*$", RegexOptions.CultureInvariant);
         private static readonly (string Token, MarkdownKind Kind)[] _delimiters = {
             ("**", MarkdownKind.Bold), ("__", MarkdownKind.Bold), ("~~", MarkdownKind.Strikethrough),
             ("==", MarkdownKind.Highlight), ("*", MarkdownKind.Italic), ("_", MarkdownKind.Italic),
@@ -67,16 +69,18 @@ namespace RDocs.Core.Parsing.Markdown
         {
             ArgumentNullException.ThrowIfNull(source);
             var parser = new MarkdownParser(source);
-            return new MarkdownDocument(source, parser.ParseBlocks(parser.Lines, 0));
+            var blocks = parser.ParseBlocks(parser.Lines, 0);
+            return new MarkdownDocument(source, blocks, parser._diagnostics);
         }
 
         /// <summary>
         /// Parses consecutive blocks, recursively parsing quoted and list content.
         /// </summary>
-        private List<MarkdownNode> ParseBlocks(List<MarkdownLine> lines, int depth)
+        private List<MarkdownNode> ParseBlocks(List<MarkdownLine> lines, int depth, bool allowProcedures = true)
         {
             var result = new List<MarkdownNode>();
             int i = 0;
+            int suppressProceduresBefore = 0;
             while (i < lines.Count)
             {
                 MarkdownLine line = lines[i];
@@ -102,6 +106,20 @@ namespace RDocs.Core.Parsing.Markdown
                     result.Add(Node(MarkdownKind.FencedCode, line.Start, end,
                         value: content.ToString(), info: info));
                     continue;
+                }
+                match = _procedureMarker.Match(text);
+                if (allowProcedures && depth < MaxDepth && i >= suppressProceduresBefore &&
+                    match.Success && match.Groups[1].Value == "procedure")
+                {
+                    if (TryParseProcedure(lines, i, depth, out MarkdownNode? procedure, out int end, out string error))
+                    {
+                        result.Add(procedure!);
+                        i = end;
+                        continue;
+                    }
+                    var span = Node(MarkdownKind.Text, line.Start, line.End).Span;
+                    _diagnostics.Add(new MarkdownDiagnostic(error, span));
+                    suppressProceduresBefore = end;
                 }
                 match = _heading.Match(text);
                 if (match.Success)
@@ -140,12 +158,12 @@ namespace RDocs.Core.Parsing.Markdown
                         i++;
                     }
                     result.Add(Node(MarkdownKind.BlockQuote, lines[start].Start, lines[i - 1].End,
-                        ParseBlocks(inner, depth + 1)));
+                        ParseBlocks(inner, depth + 1, allowProcedures && start >= suppressProceduresBefore)));
                     continue;
                 }
                 if (depth < MaxDepth && _listMarker.IsMatch(text))
                 {
-                    result.Add(ParseList(lines, ref i, depth));
+                    result.Add(ParseList(lines, ref i, depth, allowProcedures && i >= suppressProceduresBefore));
                     continue;
                 }
                 if (i + 1 < lines.Count && TryTable(lines[i + 1], out var alignments) &&
@@ -178,7 +196,7 @@ namespace RDocs.Core.Parsing.Markdown
                 }
                 int paragraphStart = i++;
                 while (i < lines.Count && !string.IsNullOrWhiteSpace(Text(lines[i])) &&
-                    !StartsBlock(lines, i, depth)) i++;
+                    !StartsBlock(lines, i, depth, allowProcedures && i >= suppressProceduresBefore)) i++;
                 var inline = new List<MarkdownNode>();
                 for (int j = paragraphStart; j < i; j++)
                 {
@@ -197,10 +215,133 @@ namespace RDocs.Core.Parsing.Markdown
             return result;
         }
 
+        /// <summary>Parses an explicitly delimited procedure without consuming a later candidate on failure.</summary>
+        private bool TryParseProcedure(
+            List<MarkdownLine> lines, int start, int depth, out MarkdownNode? procedure, out int end, out string error)
+        {
+            procedure = null;
+            end = lines.Count;
+            error = "Unclosed procedure in evaluated Markdown.";
+            var steps = new List<(int Start, int End, List<MarkdownLine> Body)>();
+            int stepStart = -1;
+            var body = new List<MarkdownLine>();
+            string? fence = null;
+            int listPrefix = 0;
+            for (int i = start + 1; i < lines.Count; i++)
+            {
+                string text = Text(lines[i]);
+                if (fence != null)
+                {
+                    if (stepStart >= 0) body.Add(lines[i]);
+                    string fenceText = listPrefix > 0 && text.Length >= listPrefix ? text.Substring(listPrefix) : text;
+                    if (IsClosingFence(fenceText, fence)) fence = null;
+                    continue;
+                }
+                if (stepStart >= 0)
+                {
+                    if (listPrefix > 0)
+                    {
+                        int spaces = text.TakeWhile(character => character == ' ').Count();
+                        if (string.IsNullOrWhiteSpace(text) || spaces < listPrefix) listPrefix = 0;
+                    }
+                    string nestedText = listPrefix > 0 ? text.Substring(listPrefix) : text;
+                    Match code = _fence.Match(nestedText);
+                    if (code.Success)
+                    {
+                        fence = code.Groups[1].Value;
+                        body.Add(lines[i]);
+                        continue;
+                    }
+                    if (listPrefix > 0)
+                    {
+                        body.Add(lines[i]);
+                        continue;
+                    }
+                    Match list = _listMarker.Match(text);
+                    if (list.Success)
+                    {
+                        listPrefix = list.Groups[4].Index;
+                        body.Add(lines[i]);
+                        continue;
+                    }
+                }
+                Match marker = _procedureMarker.Match(text);
+                string name = marker.Success ? marker.Groups[1].Value : string.Empty;
+                bool hasTitle = marker.Success && marker.Groups[2].Success &&
+                    !string.IsNullOrWhiteSpace(marker.Groups[2].Value);
+                if (name == "procedure")
+                {
+                    end = i;
+                    error = "Procedure is unclosed or contains a nested procedure in evaluated Markdown.";
+                    return false;
+                }
+                if (name == "step")
+                {
+                    if (stepStart >= 0) { error = "A procedure step is missing :::endstep."; end = i + 1; return false; }
+                    stepStart = i;
+                    body = new List<MarkdownLine>();
+                    continue;
+                }
+                if (name == "endstep")
+                {
+                    if (stepStart < 0 || hasTitle) { error = "Unexpected :::endstep in procedure."; end = i + 1; return false; }
+                    Match opening = _procedureMarker.Match(Text(lines[stepStart]));
+                    if ((!opening.Groups[2].Success || string.IsNullOrWhiteSpace(opening.Groups[2].Value)) &&
+                        body.All(item => string.IsNullOrWhiteSpace(Text(item))))
+                    { error = "A procedure step must have a title or body."; end = i + 1; return false; }
+                    steps.Add((stepStart, i, body));
+                    stepStart = -1;
+                    continue;
+                }
+                if (name == "endprocedure")
+                {
+                    if (stepStart >= 0 || hasTitle || steps.Count == 0)
+                    { error = "Incomplete or empty procedure."; end = i + 1; return false; }
+                    var children = new List<MarkdownNode>();
+                    AddProcedureTitle(children, lines[start]);
+                    foreach (var step in steps)
+                    {
+                        var stepChildren = new List<MarkdownNode>();
+                        AddProcedureTitle(stepChildren, lines[step.Start]);
+                        var blocks = ParseBlocks(step.Body, depth + 1);
+                        if (ContainsProcedure(blocks))
+                        { error = "Nested procedures are not supported."; end = i + 1; return false; }
+                        stepChildren.AddRange(blocks);
+                        children.Add(Node(MarkdownKind.ProcedureStep, lines[step.Start].Start, lines[step.End].End, stepChildren));
+                    }
+                    procedure = Node(MarkdownKind.Procedure, lines[start].Start, lines[i].End, children);
+                    end = i + 1;
+                    return true;
+                }
+                if (stepStart >= 0) body.Add(lines[i]);
+                else if (!string.IsNullOrWhiteSpace(text))
+                { error = "Only steps are allowed inside a procedure."; end = i + 1; return false; }
+            }
+            return false;
+        }
+
+        /// <summary>Creates an optional inline title from a directive line.</summary>
+        private void AddProcedureTitle(List<MarkdownNode> children, MarkdownLine line)
+        {
+            Match marker = _procedureMarker.Match(Text(line));
+            Group title = marker.Groups[2];
+            if (title.Success && !string.IsNullOrWhiteSpace(title.Value))
+                children.Add(Node(MarkdownKind.ProcedureTitle, line.Start + title.Index, line.Start + title.Index + title.Length,
+                    ParseInline(line.Start + title.Index, line.Start + title.Index + title.Length, 0)));
+        }
+
+        /// <summary>Finds procedures inside parsed child containers.</summary>
+        private static bool ContainsProcedure(IEnumerable<MarkdownNode> nodes)
+        {
+            foreach (MarkdownNode node in nodes)
+                if (node.Kind == MarkdownKind.Procedure || ContainsProcedure(node.Children)) return true;
+            return false;
+        }
+
         /// <summary>
         /// Parses a run of same-kind list items and their indented child blocks.
         /// </summary>
-        private MarkdownNode ParseList(List<MarkdownLine> lines, ref int i, int depth)
+        private MarkdownNode ParseList(List<MarkdownLine> lines, ref int i, int depth, bool allowProcedures)
         {
             int start = i;
             Match first = _listMarker.Match(Text(lines[i]));
@@ -234,7 +375,7 @@ namespace RDocs.Core.Parsing.Markdown
                     i++;
                 }
                 items.Add(Node(MarkdownKind.ListItem, lines[itemStart].Start, lines[i - 1].End,
-                    ParseBlocks(inner, depth + 1), isChecked: isChecked));
+                    ParseBlocks(inner, depth + 1, allowProcedures), isChecked: isChecked));
             }
             return Node(ordered ? MarkdownKind.OrderedList : MarkdownKind.UnorderedList,
                 lines[start].Start, lines[i - 1].End, items, level: level);
@@ -406,10 +547,12 @@ namespace RDocs.Core.Parsing.Markdown
         /// <summary>
         /// Determines whether a line starts a new block instead of continuing a paragraph.
         /// </summary>
-        private bool StartsBlock(List<MarkdownLine> lines, int i, int depth)
+        private bool StartsBlock(List<MarkdownLine> lines, int i, int depth, bool allowProcedures)
         {
             string text = Text(lines[i]);
-            return _heading.IsMatch(text) || _fence.IsMatch(text) || _rule.IsMatch(text) ||
+            Match procedure = _procedureMarker.Match(text);
+            return (allowProcedures && depth < MaxDepth && procedure.Success && procedure.Groups[1].Value == "procedure") ||
+                _heading.IsMatch(text) || _fence.IsMatch(text) || _rule.IsMatch(text) ||
                 _footnote.IsMatch(text) || (depth < MaxDepth && (_quote.IsMatch(text) || _listMarker.IsMatch(text))) ||
                 (i + 1 < lines.Count && (_definition.IsMatch(Text(lines[i + 1])) ||
                     (TryTable(lines[i + 1], out var alignment) && SplitCells(lines[i]).Count == alignment.Count)));
