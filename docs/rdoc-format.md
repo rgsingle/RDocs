@@ -20,3 +20,4 @@ No `%YAML` marker is used. When the YAML section is omitted, a line beginning wi
 Section documentation:
 - [YAML-formatted data](yaml-data.md)
 - [Markdown-formatted template](markdown-template.md)
+- [Core Markdown syntax](markdown-syntax.md), [RDocs extensions](markdown-extensions.md), and [HTML customization](html-customization.md)

@@ -10,10 +10,11 @@ namespace RDocs.Core.Parsing.Markdown
     /// <summary>
     /// Parses the documented Markdown subset into an RDocs-owned syntax tree.
     /// </summary>
-    public sealed class MarkdownParser
+    public sealed partial class MarkdownParser
     {
         private readonly string _source;
         private readonly List<int> _lineStarts = new() { 0 };
+        private readonly List<MarkdownDiagnostic> _diagnostics = new();
         private static readonly Regex _heading = new(@"^ {0,3}(#{1,6})[ \t]+(.*)$", RegexOptions.CultureInvariant);
         private static readonly Regex _headingId = new(@"[ \t]+\{#([A-Za-z0-9_-]+)\}[ \t]*$", RegexOptions.CultureInvariant);
         private static readonly Regex _fence = new(@"^ {0,3}(`{3,}|~{3,})(.*)$", RegexOptions.CultureInvariant);
@@ -67,16 +68,18 @@ namespace RDocs.Core.Parsing.Markdown
         {
             ArgumentNullException.ThrowIfNull(source);
             var parser = new MarkdownParser(source);
-            return new MarkdownDocument(source, parser.ParseBlocks(parser.Lines, 0));
+            var blocks = parser.ParseBlocks(parser.Lines, 0);
+            return new MarkdownDocument(source, blocks, parser._diagnostics);
         }
 
         /// <summary>
         /// Parses consecutive blocks, recursively parsing quoted and list content.
         /// </summary>
-        private List<MarkdownNode> ParseBlocks(List<MarkdownLine> lines, int depth)
+        private List<MarkdownNode> ParseBlocks(List<MarkdownLine> lines, int depth, bool allowExtensions = true)
         {
             var result = new List<MarkdownNode>();
             int i = 0;
+            int suppressExtensionsBefore = 0;
             while (i < lines.Count)
             {
                 MarkdownLine line = lines[i];
@@ -102,6 +105,21 @@ namespace RDocs.Core.Parsing.Markdown
                     result.Add(Node(MarkdownKind.FencedCode, line.Start, end,
                         value: content.ToString(), info: info));
                     continue;
+                }
+                match = _extensionMarker.Match(text);
+                if (allowExtensions && depth < MaxDepth && i >= suppressExtensionsBefore &&
+                    match.Success && _extensions.TryGetValue(match.Groups[1].Value, out var extension) &&
+                    extension.Parent == null)
+                {
+                    if (TryParseExtension(lines, i, depth, extension, out MarkdownNode? container, out int end, out string error))
+                    {
+                        result.Add(container!);
+                        i = end;
+                        continue;
+                    }
+                    var span = Node(MarkdownKind.Text, line.Start, line.End).Span;
+                    _diagnostics.Add(new MarkdownDiagnostic(error, span));
+                    suppressExtensionsBefore = end;
                 }
                 match = _heading.Match(text);
                 if (match.Success)
@@ -140,12 +158,12 @@ namespace RDocs.Core.Parsing.Markdown
                         i++;
                     }
                     result.Add(Node(MarkdownKind.BlockQuote, lines[start].Start, lines[i - 1].End,
-                        ParseBlocks(inner, depth + 1)));
+                        ParseBlocks(inner, depth + 1, allowExtensions && start >= suppressExtensionsBefore)));
                     continue;
                 }
                 if (depth < MaxDepth && _listMarker.IsMatch(text))
                 {
-                    result.Add(ParseList(lines, ref i, depth));
+                    result.Add(ParseList(lines, ref i, depth, allowExtensions && i >= suppressExtensionsBefore));
                     continue;
                 }
                 if (i + 1 < lines.Count && TryTable(lines[i + 1], out var alignments) &&
@@ -178,7 +196,7 @@ namespace RDocs.Core.Parsing.Markdown
                 }
                 int paragraphStart = i++;
                 while (i < lines.Count && !string.IsNullOrWhiteSpace(Text(lines[i])) &&
-                    !StartsBlock(lines, i, depth)) i++;
+                    !StartsBlock(lines, i, depth, allowExtensions && i >= suppressExtensionsBefore)) i++;
                 var inline = new List<MarkdownNode>();
                 for (int j = paragraphStart; j < i; j++)
                 {
@@ -200,7 +218,7 @@ namespace RDocs.Core.Parsing.Markdown
         /// <summary>
         /// Parses a run of same-kind list items and their indented child blocks.
         /// </summary>
-        private MarkdownNode ParseList(List<MarkdownLine> lines, ref int i, int depth)
+        private MarkdownNode ParseList(List<MarkdownLine> lines, ref int i, int depth, bool allowExtensions)
         {
             int start = i;
             Match first = _listMarker.Match(Text(lines[i]));
@@ -234,7 +252,7 @@ namespace RDocs.Core.Parsing.Markdown
                     i++;
                 }
                 items.Add(Node(MarkdownKind.ListItem, lines[itemStart].Start, lines[i - 1].End,
-                    ParseBlocks(inner, depth + 1), isChecked: isChecked));
+                    ParseBlocks(inner, depth + 1, allowExtensions), isChecked: isChecked));
             }
             return Node(ordered ? MarkdownKind.OrderedList : MarkdownKind.UnorderedList,
                 lines[start].Start, lines[i - 1].End, items, level: level);
@@ -406,10 +424,13 @@ namespace RDocs.Core.Parsing.Markdown
         /// <summary>
         /// Determines whether a line starts a new block instead of continuing a paragraph.
         /// </summary>
-        private bool StartsBlock(List<MarkdownLine> lines, int i, int depth)
+        private bool StartsBlock(List<MarkdownLine> lines, int i, int depth, bool allowExtensions)
         {
             string text = Text(lines[i]);
-            return _heading.IsMatch(text) || _fence.IsMatch(text) || _rule.IsMatch(text) ||
+            Match extension = _extensionMarker.Match(text);
+            return (allowExtensions && depth < MaxDepth && extension.Success &&
+                    _extensions.TryGetValue(extension.Groups[1].Value, out var definition) && definition.Parent == null) ||
+                _heading.IsMatch(text) || _fence.IsMatch(text) || _rule.IsMatch(text) ||
                 _footnote.IsMatch(text) || (depth < MaxDepth && (_quote.IsMatch(text) || _listMarker.IsMatch(text))) ||
                 (i + 1 < lines.Count && (_definition.IsMatch(Text(lines[i + 1])) ||
                     (TryTable(lines[i + 1], out var alignment) && SplitCells(lines[i]).Count == alignment.Count)));
@@ -487,10 +508,15 @@ namespace RDocs.Core.Parsing.Markdown
             bool? isChecked = null
         )
         {
+            return new MarkdownNode(kind, Span(start, end), children, value, info, level, isChecked);
+        }
+
+        /// <summary>Creates a source span with a one-based line and column.</summary>
+        private MarkdownSpan Span(int start, int end)
+        {
             int line = _lineStarts.BinarySearch(start);
             if (line < 0) line = ~line - 1;
-            return new MarkdownNode(kind, new MarkdownSpan(start, end - start, line + 1,
-                start - _lineStarts[line] + 1), children, value, info, level, isChecked);
+            return new MarkdownSpan(start, end - start, line + 1, start - _lineStarts[line] + 1);
         }
 
         /// <summary>

@@ -20,7 +20,7 @@ namespace RDocs.Tests.Core
                 "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
                 "<title>Hello &amp; world</title>\n<link rel=\"stylesheet\" href=\"style.css\">\n</head>\n" +
                 "<body><main class=\"rdoc-content\"><blockquote><h2><strong>Hello</strong> &amp; <code>world</code></h2></blockquote>" +
-                "<p><a>link</a></p></main></body>\n</html>\n", html.Replace("\r\n", "\n"));
+                "<p><a>link</a></p></main><script src=\"rdocs.js\" defer></script></body>\n</html>\n", html.Replace("\r\n", "\n"));
         }
 
         /// <summary>Checks explicit title escaping, empty explicit titles, and no-heading fallback.</summary>
@@ -70,6 +70,25 @@ namespace RDocs.Tests.Core
                 StringAssert.Contains(html, "href=\"a&amp;&quot;&lt;{{title}}/file.css\"");
                 Assert.ThrowsExactly<ArgumentNullException>(() =>
                     new MarkdownRenderer(document, directory, assetBasePath: null!));
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
+        /// <summary>Keeps existing procedure script placeholders as external asset references.</summary>
+        [TestMethod]
+        public void Render_ProcedureScriptPlaceholder_ReferencesExternalAsset()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "rdocs-page-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                File.WriteAllText(Path.Combine(directory, "page.html"), "<title>{{title}}</title>{{body}}{{procedureScript}}");
+                var procedure = new MarkdownParser().Parse(":::procedure\n:::step First\none\n:::endstep\n:::endprocedure");
+                string html = new MarkdownRenderer(procedure, directory, assetBasePath: "assets &/").Render();
+                StringAssert.Contains(html, "<script src=\"assets &amp;/rdocs.js\" defer></script>");
+                Assert.IsFalse(html.Contains("function targetFor", StringComparison.Ordinal));
+                string empty = new MarkdownRenderer(new MarkdownParser().Parse("ordinary"), directory).Render();
+                Assert.IsFalse(empty.Contains("<script", StringComparison.Ordinal));
             }
             finally { Directory.Delete(directory, true); }
         }
@@ -272,7 +291,7 @@ namespace RDocs.Tests.Core
             for (int i = 0; i < results.Length; i++)
             {
                 StringAssert.Contains(results[i], $"<title>Page {i}</title>");
-                StringAssert.Contains(results[i], $"<body><main class=\"rdoc-content\"><h1>Page {i}</h1><p>Body {i}</p></main></body>");
+                StringAssert.Contains(results[i], $"<body><main class=\"rdoc-content\"><h1>Page {i}</h1><p>Body {i}</p></main><script src=\"rdocs.js\" defer></script></body>");
                 Assert.AreEqual(results[i], pages[i].Render());
             }
         }

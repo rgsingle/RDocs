@@ -56,6 +56,16 @@ namespace RDocs.Core.Parsing.Markdown
         /// <summary>Superscript text delimited by ^.</summary>
         Superscript,
         /// <summary>An emoji shortcode in :name: form.</summary>
-        Emoji
+        Emoji,
+        /// <summary>A sequence of procedure steps.</summary>
+        Procedure,
+        /// <summary>One step in a procedure.</summary>
+        ProcedureStep,
+        /// <summary>An optional procedure or step title.</summary>
+        ProcedureTitle,
+        /// <summary>A registered RDocs extension container without a specialized kind.</summary>
+        ExtensionContainer,
+        /// <summary>An optional title belonging to a generic extension container.</summary>
+        ExtensionTitle
     }
 }

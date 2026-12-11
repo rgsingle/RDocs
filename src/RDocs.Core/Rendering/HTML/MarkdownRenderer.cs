@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
-using System.Text;
 using System.Text.RegularExpressions;
 using RDocs.Core.Parsing.Markdown;
 
@@ -70,7 +69,7 @@ namespace RDocs.Core.Rendering.HTML
         /// <summary>Validates the required placeholders of a trusted page template.</summary>
         internal static void ValidatePageTemplate(string template, string source)
         {
-            MarkdownNodeRenderer.ValidateTemplate(template, new[] { "title", "body", "assetBasePath", "style" }, source);
+            MarkdownNodeRenderer.ValidateTemplate(template, new[] { "title", "body", "assetBasePath", "style", "procedureScript" }, source);
             if (!template.Contains("{{title}}", StringComparison.Ordinal) || !template.Contains("{{body}}", StringComparison.Ordinal))
                 throw new FormatException($"Markdown HTML page template '{source}' must contain both '{{{{title}}}}' and '{{{{body}}}}'.");
         }
@@ -79,15 +78,30 @@ namespace RDocs.Core.Rendering.HTML
         /// <returns>The complete HTML document.</returns>
         public string Render()
         {
+            if (_document.Diagnostics.Count > 0)
+            {
+                MarkdownDiagnostic diagnostic = _document.Diagnostics[0];
+                throw new FormatException($"Markdown error at evaluated line {diagnostic.Span.Line}, column {diagnostic.Span.Column}: {diagnostic.Message}");
+            }
             string pageTemplate = _templates.Read(_pageTemplateFilename, "page", out string source);
             ValidatePageTemplate(pageTemplate, source);
             string style = pageTemplate.Contains("{{style}}", StringComparison.Ordinal)
                 ? EscapeStyleEndTags(_templates.Read("style.css", "stylesheet", out _))
                 : string.Empty;
-            var body = new StringBuilder();
-            foreach (MarkdownNode node in _document.Blocks) body.Append(_nodeRenderer.Render(node));
+            string body = _nodeRenderer.RenderNodes(_document.Blocks);
+            string script = pageTemplate.Contains("{{procedureScript}}", StringComparison.Ordinal) && ContainsProcedure(_document.Blocks)
+                ? "<script src=\"" + WebUtility.HtmlEncode(_assetBasePath) + "rdocs.js\" defer></script>" : string.Empty;
             return MarkdownNodeRenderer.Substitute(pageTemplate, ("title", WebUtility.HtmlEncode(_title)),
-                ("body", body.ToString()), ("assetBasePath", WebUtility.HtmlEncode(_assetBasePath)), ("style", style));
+                ("body", body), ("assetBasePath", WebUtility.HtmlEncode(_assetBasePath)), ("style", style),
+                ("procedureScript", script));
+        }
+
+        /// <summary>Finds whether the document contains a procedure.</summary>
+        private static bool ContainsProcedure(IEnumerable<MarkdownNode> nodes)
+        {
+            foreach (MarkdownNode node in nodes)
+                if (node.Kind == MarkdownKind.Procedure || ContainsProcedure(node.Children)) return true;
+            return false;
         }
 
         /// <summary>Escapes CSS less-than signs that could terminate the surrounding style element.</summary>

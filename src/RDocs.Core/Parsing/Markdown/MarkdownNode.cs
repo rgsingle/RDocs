@@ -7,7 +7,7 @@ namespace RDocs.Core.Parsing.Markdown
     /// <summary>
     /// Represents one immutable Markdown syntax node.
     /// </summary>
-    public sealed class MarkdownNode
+    public class MarkdownNode
     {
         /// <summary>Gets the syntax category.</summary>
         public MarkdownKind Kind { get; }

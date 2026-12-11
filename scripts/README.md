@@ -19,6 +19,12 @@ Releases are manual; no GitHub Actions workflow publishes them. Executables are
 unsigned. Dependency lock files keep package resolution consistent; different
 SDK versions or environments can produce different build output.
 
+Procedure tests are organized under `src\RDocs.Tests\Unit`, `Integration`, and
+`Browser`. Run the complete suite with `dotnet test src\RDocs.Tests\RDocs.Tests.csproj`.
+To run only browser checks, add `--filter TestCategory=Browser`. They use an
+installed Chromium-based browser; set `RDOCS_BROWSER` to its executable to select
+one explicitly. Browser checks are skipped when no browser is found.
+
 When intentionally changing dependencies, run
 `dotnet restore src\RDocs.slnx --use-lock-file --force-evaluate`, review the
 lock-file changes and rerun `scripts\build.bat`. The solution-wide runtime

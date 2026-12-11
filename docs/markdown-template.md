@@ -1,6 +1,6 @@
 # Markdown Template Section
 
-The Markdown-formatted template section of an `.rdoc` file supports the following RDoc template syntax. Template evaluation produces text; for HTML output, a separate Markdown parser handles only the [documented subset](architecture.md#markdown-parsing), not all Markdown Guide or CommonMark syntax. Non-HTML outputs retain the evaluated text without Markdown conversion.
+The Markdown-formatted template section of an `.rdoc` file supports the following RDoc template syntax. Template evaluation produces text; for HTML output, a separate Markdown parser handles only the [documented subset](markdown-syntax.md), not all Markdown Guide or CommonMark syntax. Non-HTML outputs retain the evaluated text without Markdown conversion.
 
 The library renderer emits literal text and expression results, omits comments, and executes conditionals, loops, and INCLUDE statements. The CLI render command loads an `.rdoc` file and never replaces an existing destination. For a `.html` output, the rendered result is parsed as Markdown and rendered with HTML templates; other extensions receive the raw rendered result.
 
@@ -9,6 +9,10 @@ The library renderer emits literal text and expression results, omits comments, 
 - `{# ... #}` for Comments not included in the template output
 
 Template syntax remains active inside Markdown code blocks. Delimiters are not escapable as literal template text; use an expression whose result is the desired delimiter text, such as `{{ "{{" }}`, when it must appear in the output. Unterminated delimiters produce parsing exceptions.
+
+## Procedures
+
+See [procedure syntax and behavior](markdown-extensions.md#procedures) in the RDocs Markdown extensions guide.
 
 ## Expressions
 

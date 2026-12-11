@@ -13,6 +13,7 @@ site/
     index.rdoc
     about.rdoc
     static/
+      rdocs.js
       style.css
   html-templates/
   output/
@@ -20,6 +21,7 @@ site/
     about/
       index.html
     assets/
+      rdocs.js
       style.css
 ```
 
@@ -39,7 +41,7 @@ assets:
   destination: assets
 ```
 
-The existing `html-templates` directory may contain HTML overrides or be empty; missing files use the built-in kit. The declared asset folder supplies `style.css` for the default page shell. Omit `templateDirectory` to use only built-in templates. See [project configuration](project-configuration.md) for path and template rules.
+The existing `html-templates` directory may contain HTML overrides or be empty; missing files use the built-in kit. The declared asset folder supplies `style.css` and `rdocs.js` for the default page shell. Omit `templateDirectory` to use only built-in templates. See [project configuration](project-configuration.md) for path and template rules.
 
 ## Build and edit
 

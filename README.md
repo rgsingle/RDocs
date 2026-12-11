@@ -44,13 +44,13 @@ The resulting `example.md` contains:
 Write your notes here.
 ```
 
-To render the same input as HTML, use the built-in templates without specifying a template directory. The default page links to `style.css`, which is created beside the output HTML unless that CSS file already exists:
+To render the same input as HTML, use the built-in templates without specifying a template directory. The default page links to `style.css` and `rdocs.js`, which are created beside the output HTML unless they already exist:
 
 ```console
 RDocs.exe render example.rdoc --output example.html
 ```
 
-For customization, `--templates` accepts an existing template directory containing only the page, component, or `style.css` files you want to override; missing files come from the embedded kit. See the [CLI guide](docs/cli.md#render) for errors and details.
+For customization, `--templates` accepts an existing template directory containing only the page, component, `style.css`, or `rdocs.js` files you want to override; missing files come from the embedded kit. See the [CLI guide](docs/cli.md#render) for errors and details.
 
 The resulting `example.html`, opened in a browser:
 
@@ -68,7 +68,7 @@ copy /y docs\examples\project.yaml mixed-example\project.yaml
 RDocs.exe build mixed-example\project.yaml
 ```
 
-`init` exports the canonical HTML components to `html-templates` and CSS to `assets`; the copy commands replace only the newly generated sample document/configuration and add the example content. No stylesheet or complete template kit is bundled with the examples. The project writes `index.md`, `index.html`, `about/index.html`, `assets/style.css`, and `assets/notice.txt` under `mixed-example/output/`. Its HTML pages link to the copied stylesheet at the correct relative URL; see the [styling example](docs/examples/styling/README.md).
+`init` exports the canonical HTML components to `html-templates` and CSS and JavaScript to `assets`; the copy commands replace only the newly generated sample document/configuration and add the example content. No stylesheet or complete template kit is bundled with the examples. The project writes `index.md`, `index.html`, `about/index.html`, `assets/style.css`, `assets/rdocs.js`, and `assets/notice.txt` under `mixed-example/output/`. Its HTML pages link to the copied assets at the correct relative URL; see the [styling example](docs/examples/styling/README.md).
 
 Create and build a runnable example project with editable templates:
 
@@ -82,9 +82,10 @@ The target must be new or an existing empty directory. Edit `my-project\assets\s
 ## Documentation
 
 - [RDoc format](docs/rdoc-format.md), [YAML data](docs/yaml-data.md), and [template syntax](docs/markdown-template.md)
+- [Core Markdown syntax](docs/markdown-syntax.md), [RDocs Markdown extensions](docs/markdown-extensions.md), and [HTML customization](docs/html-customization.md)
 - [CLI guide](docs/cli.md), [project configuration](docs/project-configuration.md), and [live static-site development](docs/build-live.md)
 - [Step-by-step tutorial](docs/tutorials/rdoc-to-html/README.md) and [styling example](docs/examples/styling/README.md)
-- [Architecture and supported Markdown subset](docs/architecture.md)
+- [Architecture](docs/architecture.md)
 
 ## Project Structure
 

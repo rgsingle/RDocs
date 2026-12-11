@@ -14,7 +14,7 @@ Choose **one** setup:
 
 The commands below assume the executable's directory is on your `PATH`. From the repository root, run `set "PATH=%CD%\build;%PATH%"` in Command Prompt for the current session, then use that same prompt for the tutorial. Alternatively, add the executable's directory using the Windows environment-variable settings and open a new Command Prompt, or replace `RDocs.exe` in each command with its full path in double quotes, such as `"C:\Tools\RDocs\RDocs.exe"`.
 
-The tutorial does not bundle CSS or an HTML template kit. The initialized project includes editable copies from the built-in kit.
+The tutorial does not bundle CSS, JavaScript, or an HTML template kit. The initialized project includes editable copies from the built-in kit.
 
 Confirm the CLI is available:
 
@@ -32,7 +32,7 @@ cd RDocsTutorial
 mkdir single
 ```
 
-`init` creates the project configuration, a sample document, HTML templates, and a stylesheet. Keep these files; the tutorial adds its own document and replaces the sample configuration.
+`init` creates the project configuration, a sample document, HTML templates, a stylesheet, and a shared script. Keep these files; the tutorial adds its own document and replaces the sample configuration.
 
 **Working directory from now on: `RDocsTutorial`.** In your text editor, create `content\workshop.rdoc` and save this complete file as UTF-8:
 
@@ -61,6 +61,7 @@ Your folder now contains:
 RDocsTutorial\
   project.yaml
   assets\
+    rdocs.js
     style.css
   content\
     index.rdoc
@@ -102,6 +103,7 @@ The CLI wrote a **Markdown file**, UTF-8 without a byte-order mark. It did not p
 RDocsTutorial\
   project.yaml
   assets\
+    rdocs.js
     style.css
   content\
     index.rdoc
@@ -141,6 +143,7 @@ Build creates `output` when needed. Open `output\workshop.md` in an editor: it h
 RDocsTutorial\
   project.yaml
   assets\
+    rdocs.js
     style.css
   content\
     index.rdoc
@@ -158,7 +161,7 @@ Unlike `render`, `build` **replaces declared outputs**. It keeps unrelated outpu
 
 ## 4. Add HTML rendering to the project
 
-**Working directory: `RDocsTutorial`.** Use the editable `html-templates` and `assets\style.css` created by `init`; no copying is needed. There are no component subfolders. A complete HTML kit is optional: you can instead supply only the files you want to override. Replace `project.yaml` with this complete version:
+**Working directory: `RDocsTutorial`.** Use the editable `html-templates`, `assets\style.css`, and `assets\rdocs.js` created by `init`; no copying is needed. There are no component subfolders. A complete HTML kit is optional: you can instead supply only the files you want to override. Replace `project.yaml` with this complete version:
 
 ```yaml
 sourceDirectory: content
@@ -178,7 +181,7 @@ The second declaration uses the **same input**. Only its output extension change
 
 `templateDirectory` selects a per-file override directory and is relative to the project file. This tutorial specifies it to use the initialized templates; if omitted, the embedded kit is used. The supplied directory must exist and be valid and accessible, even if it is empty. Without a document `template` setting, the HTML page shell defaults to `page.html`. To explicitly select it, you could add `template: page.html` to the HTML declaration only. Custom page selections must be single filenames ending in lowercase `.html`, not paths; a named page absent from both the directory and embedded kit fails.
 
-Fragment templates have fixed names, such as `heading.html`, `paragraph.html`, `text.html`, `bold.html`, `unordered-list.html`, and `list-item.html` for this document. RDocs reads the selected page shell and required fragments at render time. Each supplied file wins independently; if absent, the matching embedded file is used. A needed unreadable override or malformed HTML template fails instead of falling back; unused templates are not prevalidated. The default shell links to `{{assetBasePath}}style.css`; the asset declaration copies the sibling `assets` folder to `output/assets`. The root page links to `assets/style.css`, and a nested output would automatically link to `../assets/style.css`. Keep the initialized files intact to reproduce this walkthrough.
+Fragment templates have fixed names, such as `heading.html`, `paragraph.html`, `text.html`, `bold.html`, `unordered-list.html`, and `list-item.html` for this document. RDocs reads the selected page shell and required fragments at render time. Each supplied file wins independently; if absent, the matching embedded file is used. A needed unreadable override or malformed HTML template fails instead of falling back; unused templates are not prevalidated. The default shell links to `{{assetBasePath}}style.css` and `{{assetBasePath}}rdocs.js`; the asset declaration copies the sibling `assets` folder to `output/assets`. A root page links to `assets/rdocs.js`, and a nested page links to `../assets/rdocs.js`, with the same prefixes for the stylesheet. Keep the initialized files intact to reproduce this walkthrough.
 
 Build again:
 
@@ -201,6 +204,7 @@ RDocsTutorial\
     index.rdoc
     workshop.rdoc
   assets\
+    rdocs.js
     style.css
   single\
     workshop.md
@@ -208,6 +212,7 @@ RDocsTutorial\
     workshop.md
     workshop.html
     assets\
+      rdocs.js
       style.css
   html-templates\
     blockquote.html
@@ -229,6 +234,8 @@ RDocsTutorial\
     ordered-list.html
     page.html
     paragraph.html
+    procedure-step.html
+    procedure.html
     strikethrough.html
     subscript.html
     superscript.html
@@ -246,9 +253,9 @@ Keep source, output, and template roots separate; they must not overlap. Documen
 
 ## Run the checked-in examples
 
-The companion [RDoc](content/workshop.rdoc), [Markdown project](project-markdown.yaml), and [mixed-output project](project.yaml) match this walkthrough. They contain no stylesheet or copied template kit. The mixed configuration expects `html-templates` and `assets` in the project you create, not in this checkout's tutorial directory.
+The companion [RDoc](content/workshop.rdoc), [Markdown project](project-markdown.yaml), and [mixed-output project](project.yaml) match this walkthrough. They contain no stylesheet, script, or copied template kit. The mixed configuration expects `html-templates` and `assets` in the project you create, not in this checkout's tutorial directory.
 
-**Working directory: repository root.** For a quicker CLI-from-scratch version, choose a new `tutorial-example` directory or an existing empty one. `init` exports the canonical HTML/CSS kit; the copy commands add the workshop input and its configurations:
+**Working directory: repository root.** For a quicker CLI-from-scratch version, choose a new `tutorial-example` directory or an existing empty one. `init` exports the canonical HTML and asset kit; the copy commands add the workshop input and its configurations:
 
 ```console
 RDocs.exe init tutorial-example

@@ -31,9 +31,11 @@ RDocs.exe render example.rdoc --output out.html --templates path\to\templates
 
 For each page and component, a supplied file overrides the matching embedded file; an absent file falls back to the embedded kit. The supplied directory itself must exist and be valid and accessible. A needed override that is unreadable or a malformed HTML template fails rather than falling back; a named page absent from both sources fails. Unused files are not validated.
 
-The default `page.html` links to `{{assetBasePath}}style.css`. A standalone HTML render using the embedded page writes `style.css` beside the output HTML, using a stylesheet override from `--templates` if present or the embedded CSS otherwise. An existing output CSS file is left untouched, without reading the stylesheet source. A directory at that path or a real write failure is an error; HTML is not published if CSS publication fails. CSS is published without overwriting existing files, before the final HTML move; a later HTML publication failure can leave the CSS in place. The output parent directory must already exist.
+The default `page.html` links to `{{assetBasePath}}style.css` and `{{assetBasePath}}rdocs.js`. A standalone HTML render using the embedded page writes both files beside the output HTML, using matching overrides from `--templates` if present or the embedded assets otherwise. Each existing output asset is left untouched, without reading its source. A directory at either path or a write failure is an error; HTML is not published if asset publication fails. Assets are published without overwriting existing files before the final HTML move; a later failure can leave already published assets in place. The output parent directory must already exist.
 
-A supplied custom page controls its own styling and does not trigger automatic CSS publication. Custom pages may still use `{{style}}` inside a `<style>` element to inline `style.css`, resolved independently from the template directory or embedded kit. CSS syntax is not validated. `{{assetBasePath}}` is empty for standalone rendering; a project with declared assets calculates a relative URL prefix to their destination.
+A supplied custom page controls its own assets and does not trigger automatic publication. Custom pages may use `{{style}}` inside a `<style>` element to inline CSS, and may opt into the shared script with `<script src="{{assetBasePath}}rdocs.js" defer></script>`; provide the script alongside standalone output yourself, for example from an initialized project's `assets` folder. Omit the tag to omit JavaScript. CSS syntax is not validated. `{{assetBasePath}}` is empty for standalone rendering; a project with declared assets calculates a relative URL prefix to their destination. A CSP must permit the external script; if unavailable or blocked, procedure steps remain visible and Next controls remain hidden.
+
+See [HTML customization](html-customization.md) for page and component placeholders, styles, and script setup.
 
 Other output extensions receive the rendered RDoc text as raw UTF-8 without a byte-order mark; Markdown, HTML, and expression values are not escaped or converted in this mode except for an explicitly requested line-ending conversion described below. A single `render` never overwrites an existing output file. Rendering completes before output is written, and the output is published only after it has been fully written.
 
@@ -77,7 +79,7 @@ assets:
   destination: assets
 ```
 
-Place `style.css` in the project's `assets` directory (or start with `init` below). The root page links to `assets/style.css`; the nested page links to `../assets/style.css`. Project builds copy only declared assets; they do not automatically add CSS. Without an asset declaration, the default page links to `style.css` beside each HTML page and you must supply that file yourself.
+Place `style.css` and `rdocs.js` in the project's `assets` directory (or start with `init` below). The root page links to `assets/style.css` and `assets/rdocs.js`; the nested page uses `../assets/` for both. Project builds copy only declared assets; they do not automatically add them. Without an asset declaration, the default page links to both files beside each HTML page and you must supply them yourself.
 
 Build first renders every document into a temporary directory, then publishes those rendered documents and copies declared assets into the output directory. The output directory is created if needed; declared files replace existing files, and unrelated files are preserved. A document render failure occurs before publication, so it leaves final outputs untouched. A later publication failure can leave earlier published files in place. See the [project configuration guide](project-configuration.md) for path restrictions and the complete HTML template requirements.
 
@@ -114,7 +116,7 @@ By default, rendered output retains its existing line endings. When the option i
 
 `RDocs.exe init my-project` creates a runnable example in a new directory or an existing empty directory. Its parent must already exist. Existing files, nonempty directories, and linked paths are rejected; nothing is overwritten. On a conflict during initialization, previously created project files may remain and are reported.
 
-The project contains `project.yaml`, a `content/index.rdoc` example, HTML components in `html-templates`, and the default stylesheet in `assets/style.css`. Build it with `RDocs.exe build my-project\project.yaml`; edit `assets/style.css` to change styling. The generated paths are declared separately:
+The project contains `project.yaml`, a `content/index.rdoc` example, HTML components in `html-templates`, and `assets/style.css` and `assets/rdocs.js`. Build it with `RDocs.exe build my-project\project.yaml`; edit `assets/style.css` to change styling. The generated paths are declared separately:
 
 ```yaml
 sourceDirectory: content

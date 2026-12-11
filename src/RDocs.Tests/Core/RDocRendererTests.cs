@@ -151,6 +151,26 @@ public sealed class RDocRendererTests
         StringAssert.Contains(html, "<link rel=\"stylesheet\" href=\"style.css\">");
     }
 
+    /// <summary>Evaluates procedure text for HTML while retaining markers in raw output.</summary>
+    [TestMethod]
+    public void Render_Procedure_EvaluatesBeforeHtmlWithoutChangingRawOutput()
+    {
+        WithTemporaryDirectory(directory =>
+        {
+            string path = Path.Combine(directory, "procedure.rdoc");
+            File.WriteAllText(path, "title: World\n---\n:::procedure Greeting\n:::step Say hello\nHello {{ title }}.\n:::endstep\n:::endprocedure");
+            var renderer = new RDocRenderer(new RDocDocument(path),
+                new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>()));
+            string markdown = renderer.RenderMarkdown();
+            StringAssert.Contains(markdown, ":::step Say hello");
+            StringAssert.Contains(markdown, "Hello World.");
+            string html = renderer.RenderHTML(null);
+            StringAssert.Contains(html, "<ol class=\"rdoc-procedure-steps\">");
+            StringAssert.Contains(html, "Hello World.");
+            Assert.IsFalse(html.Contains(":::step", StringComparison.Ordinal));
+        });
+    }
+
     /// <summary>Checks custom page templates receive the supplied asset prefix.</summary>
     [TestMethod]
     public void RenderHTML_CustomTemplateAndAssetPrefix_AreUsed()
