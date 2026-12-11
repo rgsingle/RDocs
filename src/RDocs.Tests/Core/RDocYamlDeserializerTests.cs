@@ -51,6 +51,18 @@ public sealed class RDocYamlDeserializerTests
         Assert.AreEqual(10, document.Header.Data["binary"]);
     }
 
+    /// <summary>Parses empty flow sequences without confusing quoted strings with collections.</summary>
+    [TestMethod]
+    public void Deserialize_EmptySequences_PreserveQuotedStrings()
+    {
+        var result = new SimpleYamlDeserializer("inputs: []\nspaced: [ ]\nquoted: '[]'\nTemplate: ordinary\n",
+            "empty-sequences.rdoc").Deserialize();
+        Assert.IsEmpty((List<object?>)result.Data["inputs"]!);
+        Assert.IsEmpty((List<object?>)result.Data["spaced"]!);
+        Assert.AreEqual("[]", result.Data["quoted"]);
+        Assert.AreEqual("ordinary", result.Data["Template"]);
+    }
+
     /// <summary>
     /// Verifies timestamp conversion with and without an explicit offset.
     /// </summary>
@@ -120,7 +132,7 @@ public sealed class RDocYamlDeserializerTests
     [TestMethod]
     public void Deserialize_RegisteredTypeNames_RejectsOnlyRootKeys()
     {
-        const string names = "bool char string sbyte byte short ushort int uint long ulong float double decimal DateTime TimeSpan Guid Math Convert Uri";
+        const string names = "bool char string sbyte byte short ushort int uint long ulong float double decimal DateTime TimeSpan Guid Math Convert Uri ProcedureTemplate";
         foreach (var name in names.Split(' '))
         {
             var error = Assert.ThrowsExactly<DocumentParseException>(

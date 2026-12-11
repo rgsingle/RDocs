@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using RDocs.Core.Parsing.Templates;
 using RDocs.Core.Projects;
 using RDocs.Core.Rendering.HTML;
 
@@ -49,8 +50,9 @@ namespace RDocs.CLI
                 createdDirectories.Add(stage);
                 string templates = Path.Combine(stage, "html-templates");
                 string content = Path.Combine(stage, "content");
+                string procedureIncludes = Path.Combine(content, "_includes");
                 string assets = Path.Combine(stage, "assets");
-                foreach (string path in new[] { templates, content, assets })
+                foreach (string path in new[] { templates, content, procedureIncludes, assets })
                 {
                     Directory.CreateDirectory(path);
                     createdDirectories.Add(path);
@@ -58,6 +60,8 @@ namespace RDocs.CLI
                 foreach (string filename in HtmlTemplateSource.BuiltInFiles())
                     Write(Path.Combine(filename == "style.css" || filename == "rdocs.js" ? assets : templates, filename),
                         HtmlTemplateSource.ReadBuiltInBytes(filename), createdFiles);
+                Write(Path.Combine(procedureIncludes, "procedure.rdoc"),
+                    ProcedureTemplateSource.ReadBuiltInBytes(), createdFiles);
                 Write(Path.Combine(content, "index.rdoc"), Encoding.UTF8.GetBytes(ExampleDocument), createdFiles);
                 Write(Path.Combine(stage, "project.yaml"), Encoding.UTF8.GetBytes(ProjectYaml), createdFiles);
 

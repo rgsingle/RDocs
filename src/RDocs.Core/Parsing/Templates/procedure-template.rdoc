@@ -1,0 +1,19 @@
+---
+{% IF ProcedureTemplate.ValidateMap(procedureData, "title,steps", "title,steps", "procedure") %}
+:::procedure {{ ProcedureTemplate.GetSingleLine(procedureData["title"], "procedure.title") }}
+{% FOREACH procedureStep IN ProcedureTemplate.GetSequence(procedureData["steps"], "procedure.steps") %}
+{% IF ProcedureTemplate.ValidateMap(procedureStep, "title,body,inputs", "title,body,inputs", "procedure step") %}
+{% IF ProcedureTemplate.ValidateStep(ProcedureTemplate.GetSingleLine(procedureStep["title"], "step.title"), ProcedureTemplate.GetText(procedureStep["body"], "step.body"), ProcedureTemplate.GetSequence(procedureStep["inputs"], "step.inputs"), "procedure step") %}
+:::step {{ ProcedureTemplate.GetSingleLine(procedureStep["title"], "step.title") }}
+{{ ProcedureTemplate.GetText(procedureStep["body"], "step.body") }}
+{% FOREACH input IN ProcedureTemplate.GetSequence(procedureStep["inputs"], "step.inputs") %}
+{% IF ProcedureTemplate.ValidateMap(input, "type,name,label,required,validate,pass,fail,flags", "type,label", "procedure input") %}
+:::input type="{{ ProcedureTemplate.JsonString(input["type"], "input.type") }}" label="{{ ProcedureTemplate.JsonString(input["label"], "input.label") }}"{% IF ProcedureTemplate.HasKey(input, "name") %} name="{{ ProcedureTemplate.JsonString(input["name"], "input.name") }}"{% ENDIF %}{% IF ProcedureTemplate.HasKey(input, "required") %} required="{{ ProcedureTemplate.GetBooleanText(input["required"], "input.required") }}"{% ENDIF %}{% IF ProcedureTemplate.HasKey(input, "validate") %} validate="{{ ProcedureTemplate.JsonString(input["validate"], "input.validate") }}"{% ENDIF %}{% IF ProcedureTemplate.HasKey(input, "pass") %} pass="{{ ProcedureTemplate.JsonString(input["pass"], "input.pass") }}"{% ENDIF %}{% IF ProcedureTemplate.HasKey(input, "fail") %} fail="{{ ProcedureTemplate.JsonString(input["fail"], "input.fail") }}"{% ENDIF %}{% IF ProcedureTemplate.HasKey(input, "flags") %} flags="{{ ProcedureTemplate.JsonString(input["flags"], "input.flags") }}"{% ENDIF %}
+{% ENDIF %}
+{% ENDFOR %}
+:::endstep
+{% ENDIF %}
+{% ENDIF %}
+{% ENDFOR %}
+:::endprocedure
+{% ENDIF %}

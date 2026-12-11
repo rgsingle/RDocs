@@ -66,6 +66,8 @@ namespace RDocs.Core.Parsing.Markdown
         /// <summary>A registered RDocs extension container without a specialized kind.</summary>
         ExtensionContainer,
         /// <summary>An optional title belonging to a generic extension container.</summary>
-        ExtensionTitle
+        ExtensionTitle,
+        /// <summary>A validated interactive input within a procedure step.</summary>
+        ProcedureInput
     }
 }

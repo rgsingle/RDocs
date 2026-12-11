@@ -32,7 +32,8 @@ namespace RDocs.Dynamic.Helpers
             { "Guid", typeof(Guid) },
             { "Math", typeof(Math) },
             { "Convert", typeof(Convert) },
-            { "Uri", typeof(Uri) }
+            { "Uri", typeof(Uri) },
+            { "ProcedureTemplate", typeof(ProcedureTemplateFunctions) }
         };
 
         /// <summary>
@@ -55,6 +56,12 @@ namespace RDocs.Dynamic.Helpers
         public static bool IsSafeMember(Type type, string memberName)
         {
             var actualType = TypeHelper.GetNonNullableType(type);
+            if (actualType == typeof(ProcedureTemplateFunctions))
+                return memberName is nameof(ProcedureTemplateFunctions.ValidateMap) or
+                    nameof(ProcedureTemplateFunctions.HasKey) or nameof(ProcedureTemplateFunctions.GetText) or
+                    nameof(ProcedureTemplateFunctions.GetSingleLine) or nameof(ProcedureTemplateFunctions.GetBooleanText) or
+                    nameof(ProcedureTemplateFunctions.GetSequence) or nameof(ProcedureTemplateFunctions.JsonString) or
+                    nameof(ProcedureTemplateFunctions.ValidateStep);
             if (actualType == typeof(DateTime) &&
                 memberName is nameof(DateTime.Now) or nameof(DateTime.UtcNow) or nameof(DateTime.Today))
             {
