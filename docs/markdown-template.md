@@ -1,6 +1,6 @@
 # Markdown Template Section
 
-The Markdown-formatted template section of an `.rdoc` file supports the following RDoc template syntax. Template evaluation produces text; for HTML output, a separate Markdown parser handles only the [documented subset](architecture.md#markdown-parsing), not all Markdown Guide or CommonMark syntax. Non-HTML outputs retain the evaluated text without Markdown conversion.
+The Markdown-formatted template section of an `.rdoc` file supports the following RDoc template syntax. Template evaluation produces text; for HTML output, a separate Markdown parser handles only the [documented subset](markdown-syntax.md), not all Markdown Guide or CommonMark syntax. Non-HTML outputs retain the evaluated text without Markdown conversion.
 
 The library renderer emits literal text and expression results, omits comments, and executes conditionals, loops, and INCLUDE statements. The CLI render command loads an `.rdoc` file and never replaces an existing destination. For a `.html` output, the rendered result is parsed as Markdown and rendered with HTML templates; other extensions receive the raw rendered result.
 
@@ -12,30 +12,7 @@ Template syntax remains active inside Markdown code blocks. Delimiters are not e
 
 ## Procedures
 
-For HTML output, an RDocs procedure uses explicit `:::` lines:
-
-````markdown
-:::procedure Create a project
-:::step Initialize
-Run `RDocs.exe init Example`.
-
-```console
-RDocs.exe init Example
-```
-:::endstep
-:::step Build
-Run the build and inspect the output.
-:::endstep
-:::endprocedure
-````
-
-Procedure and step titles are optional. A procedure must contain at least one step, and each step must have a title or nonblank body. Steps may contain the supported Markdown subset. Each marker occupies its own line, with at most three leading spaces. Code-fenced and escaped markers, for example `\:::procedure`, are literal. A procedure may appear in a blockquote or list item subject to the parser's existing container restrictions; nested procedures are not supported. Malformed procedures report an error at the opening line of the **evaluated Markdown** when rendering HTML. The standalone parser exposes diagnostics and retains the malformed text.
-
-All steps remain visible. With the global `rdocs.js` asset available and JavaScript enabled, each step except the last has a Next button that moves focus and scrolls to the following step, respecting reduced-motion preferences. Next does not modify the URL or browser history. Without the script, including when a content security policy blocks it, the controls stay hidden and all steps can still be read and scrolled normally. See the [asset setup](cli.md#render) for standalone and project output. Generated step IDs can be linked but may change when the document changes. RDocs does not record progress or verify results.
-
-The default stylesheet gives procedure steps, titles, and buttons responsive styles and a visible focus indicator. Customize the `.rdoc-procedure`, `.rdoc-procedure-steps`, `.rdoc-procedure-step`, `.rdoc-procedure-title`, `.rdoc-procedure-step-title`, and `.rdoc-procedure-next` classes in the project stylesheet.
-
-Raw Markdown output retains the evaluated `:::` lines unchanged; other Markdown renderers may display or interpret them differently. RDoc template expressions are evaluated before Markdown parsing, including inside code fences.
+See [procedure syntax and behavior](markdown-extensions.md#procedures) in the RDocs Markdown extensions guide.
 
 ## Expressions
 

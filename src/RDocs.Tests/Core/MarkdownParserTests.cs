@@ -22,6 +22,75 @@ namespace RDocs.Tests.Core
             Assert.AreEqual(source.Length, procedure.Span.Length);
         }
 
+        /// <summary>Exposes generic container boundaries for a procedure and its steps in nested Markdown.</summary>
+        [TestMethod]
+        public void Parse_ProcedureContainers_ExposeOriginalDirectiveSpans()
+        {
+            const string source = "Before\r\n\r\n> :::procedure Setup\r\n> :::step First\r\n> Content\r\n> :::endstep\r\n> :::endprocedure\r\n";
+            var document = new MarkdownParser().Parse(source);
+            Assert.AreEqual(0, document.Diagnostics.Count);
+            var procedure = (MarkdownProcedureNode)Find(document, MarkdownKind.Procedure).Single();
+            var step = (MarkdownExtensionContainerNode)Find(document, MarkdownKind.ProcedureStep).Single();
+            Assert.AreEqual("procedure", procedure.Name);
+            Assert.AreEqual("step", step.Name);
+            Assert.AreEqual(":::procedure Setup", source.Substring(procedure.OpeningSpan.Start, procedure.OpeningSpan.Length));
+            Assert.AreEqual(":::endprocedure", source.Substring(procedure.ClosingSpan.Start, procedure.ClosingSpan.Length));
+            Assert.AreEqual(":::step First", source.Substring(step.OpeningSpan.Start, step.OpeningSpan.Length));
+            Assert.AreEqual(":::endstep", source.Substring(step.ClosingSpan.Start, step.ClosingSpan.Length));
+            Assert.AreEqual(3, procedure.OpeningSpan.Line);
+            Assert.AreEqual(3, procedure.OpeningSpan.Column);
+            Assert.AreEqual(6, step.ClosingSpan.Line);
+            Assert.AreEqual(procedure.ClosingSpan.Start + procedure.ClosingSpan.Length,
+                procedure.Span.Start + procedure.Span.Length);
+        }
+
+        /// <summary>Recovers from mismatched nested closers without consuming a later valid container.</summary>
+        [TestMethod]
+        public void Parse_MismatchedExtensionCloser_RecoversAtNextProcedure()
+        {
+            const string source = ":::procedure Broken\n:::step First\ntext\n:::endprocedure\n\n" +
+                ":::procedure Good\n:::step Done\nok\n:::endstep\n:::endprocedure";
+            var document = new MarkdownParser().Parse(source);
+            Assert.AreEqual(1, document.Diagnostics.Count);
+            StringAssert.Contains(document.Diagnostics[0].Message, "endprocedure");
+            Assert.AreEqual(1, document.Diagnostics[0].Span.Line);
+            Assert.AreEqual("Good", Find(document, MarkdownKind.Procedure).Single().Children[0].Children[0].Value);
+        }
+
+        /// <summary>Leaves unregistered directives literal even inside a registered container.</summary>
+        [TestMethod]
+        public void Parse_UnregisteredExtension_IsOrdinaryMarkdown()
+        {
+            const string source = ":::future Outer\n\n:::procedure\n:::step First\n:::future Inner\n:::endfuture\n:::endstep\n:::endprocedure";
+            var document = new MarkdownParser().Parse(source);
+            Assert.AreEqual(0, document.Diagnostics.Count);
+            var procedure = Find(document, MarkdownKind.Procedure).Single();
+            string text = string.Concat(All(document.Blocks).Where(node => node.Kind == MarkdownKind.Text).Select(node => node.Value));
+            StringAssert.Contains(text, ":::future Outer");
+            StringAssert.Contains(text, ":::future Inner");
+            Assert.AreEqual(1, procedure.Children.Count(node => node.Kind == MarkdownKind.ProcedureStep));
+        }
+
+        /// <summary>Rejects whitespace-only steps without losing a following valid procedure.</summary>
+        [TestMethod]
+        public void Parse_WhitespaceOnlyStep_ReportsDiagnosticAndRecovers()
+        {
+            var document = new MarkdownParser().Parse(":::procedure\n:::step   \n   \n:::endstep\n:::endprocedure\n\n" +
+                ":::procedure Valid\n:::step One\nok\n:::endstep\n:::endprocedure");
+            Assert.AreEqual(1, document.Diagnostics.Count);
+            StringAssert.Contains(document.Diagnostics[0].Message, "title or body");
+            Assert.AreEqual("Valid", Find(document, MarkdownKind.Procedure).Single().Children[0].Children[0].Value);
+        }
+
+        /// <summary>Keeps the unclosed-container diagnostic after a valid child has closed.</summary>
+        [TestMethod]
+        public void Parse_UnclosedProcedureAfterStep_ReportsMeaningfulDiagnostic()
+        {
+            var document = new MarkdownParser().Parse(":::procedure\n:::step First\nbody\n:::endstep");
+            Assert.AreEqual(1, document.Diagnostics.Count);
+            StringAssert.Contains(document.Diagnostics[0].Message, "Unclosed procedure");
+        }
+
         /// <summary>Reports incomplete procedures and recovers at a later complete procedure.</summary>
         [TestMethod]
         public void Parse_MalformedProcedure_ReportsAndRecovers()

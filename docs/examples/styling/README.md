@@ -22,3 +22,5 @@ The project copies both generated assets to `output/assets`. The default shell's
 The stylesheet uses a system font stack, a restrained light palette, a comfortable text measure, and responsive spacing. The local script enables procedure navigation; there are no external fonts or CDNs. The preview covers headings, links, inline formatting, a task list with a nested item, a table with left, center, and right alignment, a fenced code block, a procedure, and a blockquote. Procedure steps remain visible without JavaScript; with the script enabled, Next moves focus to the following step.
 
 Footnote references and definitions are styled as currently emitted; they are not converted into navigation links. The styles do not assume future navigation or table-of-contents markup.
+
+See [HTML customization](../../html-customization.md) for template placeholders, procedure classes, and script setup.

@@ -11,6 +11,15 @@
   --code: #eef2f6;
   --quote: #f5f8fa;
   --highlight: #fff0a8;
+  --rdoc-procedure-surface: var(--surface);
+  --rdoc-procedure-border: var(--border);
+  --rdoc-procedure-title-color: #1d2b3a;
+  --rdoc-procedure-accent: var(--accent);
+  --rdoc-procedure-focus: var(--focus);
+  --rdoc-procedure-button-text: var(--surface);
+  --rdoc-procedure-button-hover: #23465c;
+  --rdoc-procedure-step-gap: 1rem;
+  --rdoc-procedure-step-radius: 0.55rem;
 }
 
 * {
@@ -91,7 +100,7 @@ li + li {
 
 .rdoc-procedure-title {
   margin-block: 0 0.75rem;
-  color: #1d2b3a;
+  color: var(--rdoc-procedure-title-color);
   font-size: 1.2em;
   font-weight: 700;
   line-height: 1.3;
@@ -104,18 +113,18 @@ li + li {
 
 .rdoc-procedure-step {
   padding: 1rem 1.2rem;
-  border: 1px solid var(--border);
-  border-radius: 0.55rem;
-  background: var(--surface);
+  border: 1px solid var(--rdoc-procedure-border);
+  border-radius: var(--rdoc-procedure-step-radius);
+  background: var(--rdoc-procedure-surface);
   scroll-margin-block-start: 1rem;
 }
 
 .rdoc-procedure-step + .rdoc-procedure-step {
-  margin-block-start: 1rem;
+  margin-block-start: var(--rdoc-procedure-step-gap);
 }
 
 .rdoc-procedure-step::marker {
-  color: var(--accent);
+  color: var(--rdoc-procedure-accent);
   font-weight: 700;
 }
 
@@ -128,7 +137,7 @@ li + li {
 }
 
 .rdoc-procedure-step-title {
-  color: #1d2b3a;
+  color: var(--rdoc-procedure-title-color);
   font-size: 1.05em;
   line-height: 1.35;
 }
@@ -138,7 +147,7 @@ li + li {
 }
 
 .rdoc-procedure-step:focus {
-  outline: 3px solid var(--focus);
+  outline: 3px solid var(--rdoc-procedure-focus);
   outline-offset: 3px;
 }
 
@@ -146,10 +155,10 @@ li + li {
   min-height: 2.75rem;
   margin-block: 0.5rem 0;
   padding: 0.55rem 1rem;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--rdoc-procedure-accent);
   border-radius: 0.35rem;
-  background: var(--accent);
-  color: var(--surface);
+  background: var(--rdoc-procedure-accent);
+  color: var(--rdoc-procedure-button-text);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -157,8 +166,8 @@ li + li {
 }
 
 .rdoc-procedure-next:hover {
-  border-color: #23465c;
-  background: #23465c;
+  border-color: var(--rdoc-procedure-button-hover);
+  background: var(--rdoc-procedure-button-hover);
 }
 
 .rdoc-procedure-next[hidden] {

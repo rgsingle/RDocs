@@ -35,6 +35,8 @@ The default `page.html` links to `{{assetBasePath}}style.css` and `{{assetBasePa
 
 A supplied custom page controls its own assets and does not trigger automatic publication. Custom pages may use `{{style}}` inside a `<style>` element to inline CSS, and may opt into the shared script with `<script src="{{assetBasePath}}rdocs.js" defer></script>`; provide the script alongside standalone output yourself, for example from an initialized project's `assets` folder. Omit the tag to omit JavaScript. CSS syntax is not validated. `{{assetBasePath}}` is empty for standalone rendering; a project with declared assets calculates a relative URL prefix to their destination. A CSP must permit the external script; if unavailable or blocked, procedure steps remain visible and Next controls remain hidden.
 
+See [HTML customization](html-customization.md) for page and component placeholders, styles, and script setup.
+
 Other output extensions receive the rendered RDoc text as raw UTF-8 without a byte-order mark; Markdown, HTML, and expression values are not escaped or converted in this mode except for an explicitly requested line-ending conversion described below. A single `render` never overwrites an existing output file. Rendering completes before output is written, and the output is published only after it has been fully written.
 
 ## Batch Build

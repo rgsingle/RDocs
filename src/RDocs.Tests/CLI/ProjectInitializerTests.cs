@@ -38,6 +38,9 @@ public sealed class ProjectInitializerTests
         var expected = Directory.GetFiles(source, "*.html").Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray();
         var actual = Directory.GetFiles(templates).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray();
         CollectionAssert.AreEqual(expected, actual);
+        CollectionAssert.Contains(actual, "procedure-title.html");
+        CollectionAssert.Contains(actual, "procedure-step-title.html");
+        CollectionAssert.Contains(actual, "procedure-next.html");
         foreach (string? name in expected)
             CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(source, name!)), File.ReadAllBytes(Path.Combine(templates, name!)));
         string css = Path.Combine(target, "assets", "style.css");
@@ -65,7 +68,9 @@ public sealed class ProjectInitializerTests
         StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "guide", "index.html")), "href=\"../assets/style.css\"");
         StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "index.html")), "src=\"assets/rdocs.js\"");
         StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "guide", "index.html")), "src=\"../assets/rdocs.js\"");
-        StringAssert.Contains(File.ReadAllText(Path.Combine(target, "output", "guide", "index.html")), "data-rdoc-next=\"rdoc-procedure-step-2\"");
+        string nestedHtml = File.ReadAllText(Path.Combine(target, "output", "guide", "index.html"));
+        StringAssert.Contains(nestedHtml, "data-rdoc-next=\"rdoc-procedure-step-2\" hidden>Next</button>");
+        Assert.IsFalse(nestedHtml.Contains("onclick=", StringComparison.OrdinalIgnoreCase));
         CollectionAssert.AreEqual(File.ReadAllBytes(css), File.ReadAllBytes(Path.Combine(target, "output", "assets", "style.css")));
         CollectionAssert.AreEqual(File.ReadAllBytes(script), File.ReadAllBytes(Path.Combine(target, "output", "assets", "rdocs.js")));
         CollectionAssert.AreEqual(new byte[] { 0xff, 0x00, 0x61 }, File.ReadAllBytes(Path.Combine(target, "output", "assets", "user.bin")));

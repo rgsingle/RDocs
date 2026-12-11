@@ -75,13 +75,56 @@ namespace RDocs.Tests.Core
                 File.WriteAllText(Path.Combine(directory, "page.html"), "<title>{{title}}</title>{{body}}<script src=\"{{assetBasePath}}rdocs.js\" defer></script>");
                 File.WriteAllText(Path.Combine(directory, "procedure.html"), "<section data-rdoc-procedure>{{title}}<ol>{{children}}</ol></section>");
                 File.WriteAllText(Path.Combine(directory, "procedure-step.html"), "<li data-rdoc-step{{idAttribute}} tabindex=\"-1\">{{title}}{{children}}{{next}}</li>");
+                File.WriteAllText(Path.Combine(directory, "procedure-title.html"), "<header>{{children}}</header>");
+                File.WriteAllText(Path.Combine(directory, "procedure-step-title.html"), "<h3>{{children}}</h3>");
+                File.WriteAllText(Path.Combine(directory, "procedure-next.html"), "<button type=\"button\" data-rdoc-next=\"{{targetId}}\" hidden>Continue</button>");
                 var document = new MarkdownParser().Parse(":::procedure <Setup>\n:::step First\none\n:::endstep\n:::step Second\ntwo\n:::endstep\n:::endprocedure");
                 string html = new MarkdownRenderer(document, directory, assetBasePath: "../assets/").Render();
                 StringAssert.Contains(html, "<section data-rdoc-procedure>");
-                StringAssert.Contains(html, "&lt;Setup&gt;");
-                StringAssert.Contains(html, "data-rdoc-next=\"rdoc-procedure-step-2\"");
+                StringAssert.Contains(html, "<header>&lt;Setup&gt;</header>");
+                StringAssert.Contains(html, "<h3>First</h3>");
+                StringAssert.Contains(html, "data-rdoc-next=\"rdoc-procedure-step-2\" hidden>Continue</button>");
                 StringAssert.Contains(html, "<script src=\"../assets/rdocs.js\" defer></script>");
                 Assert.IsFalse(html.Contains("function targetFor", StringComparison.Ordinal));
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
+        /// <summary>Renders an isolated step as a non-navigating extension fragment.</summary>
+        [TestMethod]
+        public void Render_StandaloneStep_HasIdAndNoNextControl()
+        {
+            var document = new MarkdownParser().Parse(":::procedure\n:::step First\nbody\n:::endstep\n:::endprocedure");
+            MarkdownNode step = document.Blocks[0].Children.Single(node => node.Kind == MarkdownKind.ProcedureStep);
+            string html = new MarkdownNodeRenderer(_templates).Render(step);
+            StringAssert.Contains(html, "data-rdoc-step id=\"rdoc-procedure-step-1\"");
+            StringAssert.Contains(html, "body");
+            Assert.IsFalse(html.Contains("data-rdoc-next", StringComparison.Ordinal));
+        }
+
+        /// <summary>Rejects an extension with no registered HTML component.</summary>
+        [TestMethod]
+        public void Render_UnregisteredExtension_FailsExplicitly()
+        {
+            var span = new MarkdownSpan(0, 0, 1, 1);
+            var node = new MarkdownExtensionContainerNode(MarkdownKind.ExtensionContainer, "unknown",
+                span, span, span, Array.Empty<MarkdownNode>());
+            var error = Assert.ThrowsExactly<InvalidOperationException>(() => new MarkdownNodeRenderer(_templates).Render(node));
+            StringAssert.Contains(error.Message, "unknown");
+        }
+
+        /// <summary>Validates placeholders on the independently overridable navigation component.</summary>
+        [TestMethod]
+        public void Render_ProcedureNextWithInvalidPlaceholder_Fails()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "rdocs-render-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                File.WriteAllText(Path.Combine(directory, "procedure-next.html"), "<button>{{children}}</button>");
+                var document = new MarkdownParser().Parse(":::procedure\n:::step First\none\n:::endstep\n:::step Second\ntwo\n:::endstep\n:::endprocedure");
+                var error = Assert.ThrowsExactly<FormatException>(() => new MarkdownNodeRenderer(directory).Render(document.Blocks[0]));
+                StringAssert.Contains(error.Message, "procedure-next.html");
             }
             finally { Directory.Delete(directory, true); }
         }
