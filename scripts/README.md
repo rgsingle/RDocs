@@ -1,7 +1,6 @@
 # Building the CLI
 
-Install any stable .NET 10 SDK. On Windows x64, run from Command Prompt at the
-repository root:
+Install any stable .NET 10 SDK. On Windows x64, run from Command Prompt at the repository root:
 
 ```cmd
 scripts\build.bat

@@ -1,0 +1,81 @@
+sourceDirectory: content
+outputDirectory: ../output
+documents:
+  - input: index.rdoc
+    output: index.html
+    toc:
+      enabled: true
+  - input: rdoc-syntax.rdoc
+    output: rdoc-syntax.html
+  - input: rdoc-yaml-section.rdoc
+    output: rdoc-yaml-section.html
+    toc:
+      enabled: true
+  - input: rdoc-markdown-section.rdoc
+    output: rdoc-markdown-section.html
+    toc:
+      enabled: true
+  - input: markdown-cheatsheet.rdoc
+    output: markdown-cheatsheet.html
+    toc:
+      enabled: true
+      minLevel: 1
+      maxLevel: 6
+  - input: procedure-extension.rdoc
+    output: procedure-extension.html
+    toc:
+      enabled: true
+  - input: cli.rdoc
+    output: cli.html
+    toc:
+      enabled: true
+  - input: project-configuration.rdoc
+    output: project-configuration.html
+    toc:
+      enabled: true
+  - input: html-customization.rdoc
+    output: html-customization.html
+    toc:
+      enabled: true
+  - input: architecture.rdoc
+    output: architecture.html
+    toc:
+      enabled: true
+  - input: example.rdoc
+    output: example.html
+    toc:
+      enabled: true
+
+# Example Docs
+  - input: examples/simple-procedure.rdoc
+    output: examples/simple-procedure.html
+  - input: examples/procedure-inputs.rdoc
+    output: examples/procedure-inputs.html
+  - input: examples/data-driven-procedure.rdoc
+    output: examples/data-driven-procedure.html
+navigation:
+  items:
+    - label: Home
+      page: index.html
+    - label: Syntax
+      page: rdoc-syntax.html
+      children:
+        - label: YAML Data
+          page: rdoc-yaml-section.html
+        - label: Markdown Template
+          page: rdoc-markdown-section.html
+        - label: Markdown Cheatsheet
+          page: markdown-cheatsheet.html
+    - label: CLI
+      page: cli.html
+    - label: Project Configuration
+      page: project-configuration.html
+    - label: HTML Customization
+      page: html-customization.html
+    - label: Architecture
+      page: architecture.html
+    - label: Example Project
+      page: example.html
+assets:
+  source: ../assets
+  destination: assets

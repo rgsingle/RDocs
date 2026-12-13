@@ -120,7 +120,7 @@ namespace RDocs.Core.Projects
                 {
                     template = entry.ContainsKey("template") ? RequiredString(entry, "template", location) : "page.html";
                     if (!MarkdownRenderer.IsValidPageTemplateFilename(template))
-                        throw new InvalidDataException($"{location}.template must be a single filename with a lowercase .html extension.");
+                        throw new InvalidDataException($"{location}.template must be a single filename with a .html extension.");
                 }
                 else if (entry.ContainsKey("template"))
                     throw new InvalidDataException($"{location}.template is only supported for HTML output.");

@@ -1,0 +1,110 @@
+---
+# Project Configuration
+
+RDocs supports YAML-defined project files that allow for batch document rendering and asset copying. A single project can support Markdown and HTML outputs.
+
+Example:
+```yaml
+sourceDirectory: content
+templateDirectory: templates
+outputDirectory: output
+data:
+  edition: "Example build"
+documents:
+  - input: guide/start.rdoc
+    output: guide/index.html
+    template: page.html
+  - input: notes.rdoc
+    output: notes.md
+assets:
+  source: static
+  destination: assets
+```
+
+---
+
+## Project Directories
+
+The following YAML properties define various project-specific directories:
+
+`sourceDirectory`: Relative path from the YAML project file to a directory where documents will be sourced from. TODO: Remove sourceDirectory - have all documents define paths from project file.
+
+`templateDirectory` (Optional): Relative path from the YAML project file to a directory of custom HTML templates. When omitted, HTML outputs use the built-in kit. If supplied, it provides per-file overrides as described [here](html-customization.md). 
+
+`outputDirectory`: Relative path from the YAML project file to a directory where rendered documents will be published. TODO: Remove outputDirectory - incorporate it into the CLI for build/live-build.
+
+---
+
+## Documents
+
+`documents`: A list of documents to render. Each document must contain an `input` property with a path to an `.rdoc` file relative to `sourceDirectory`, and an `output` property with a path to the rendered output relative to `outputDirectory`. Specifying a `.html` extension for the output file renders the result as HTML, all other extensions receive the evaluated result as raw text. 
+
+Documents may also contain the following properties:
+ * `template`: HTML documents may specify an optional page template to use instead of the default `page.html`. See [HTML customization](html-customization.md) for more details.
+
+```
+  - input: guide/start.rdoc
+    output: guide/index.html
+    template: page.html
+```
+
+ * `toc`: HTML documents may optionally include a Table Of Contents definition with the following subproperties: `enabled` to enable/disable the automatic table-of-contents generation, and `minLevel` and `maxLevel` to set the heading levels to include in the table of contents. When enabled, `minLevel` and `maxLevel` default to 2 and 3. Both must be integers from 1 to 6, with the minimum no greater than the maximum. Headings in that range are listed in document order; a page with no matching headings has no contents landmark. Enabled TOCs generate deterministic ASCII heading IDs when none are explicit, with `section` as a fallback and `-2`, `-3`, etc. to resolve collisions. Explicit IDs are preserved and reserved before generated IDs; duplicate explicit IDs fail rendering when TOC is enabled. Generated IDs may change if headings change, so use explicit IDs for stable links. 
+
+ ```
+  - input: project-configuration.rdoc
+    output: project-configuration.html
+    toc:
+      enabled: true
+```
+
+![Table of contents example](assets/images/toc.png)
+
+---
+
+## Data
+
+`data` (Optional): A YAML mapping of values applied to each top-level document after its local and imported YAML data - overwrites values defined in the documents. Keys are case-sensitive, and matching values are replaced shallowly. Project data is scoped to each top-level document: included documents receive their own data and only values explicitly passed with `INCLUDE ... WITH`. Omit `data` to apply no overrides. The project uses the same YAML subset as [document data](rdoc-yaml-section.md).
+
+```YAML
+data:
+  version: "1.0.0"
+```
+
+---
+
+## Assets
+
+`assets` (Optional): A YAML mapping declaring a source directory relative to `sourceDirectory` and a destination directory relative to `outputDirectory`; files and directories are copied recursively with their bytes preserved.
+
+```YAML
+assets:
+  source: static
+  destination: assets
+```
+
+---
+
+## Site Navigation
+
+`navigation.items` (Optional): A nonempty ordered sequence with at most three levels. Every item requires a nonempty `label` and a destination, nonempty `children` list, or both destination and `children`. Specify at most one destination: `page` names an exact declared HTML output relative to `outputDirectory`, while `href` accepts an absolute HTTP, HTTPS, or `mailto:` URL or a same-page `#fragment`. With `page`, optional `fragment` is an ASCII heading ID without `#`; it may contain letters, digits, underscores, and hyphens. Links to declared pages are encoded and made relative to the current output page. Duplicate destinations, unsafe URLs, unsupported properties, missing declared HTML outputs, and excess nesting fail project loading with a YAML source location. Fragment existence in another page is not checked.
+
+
+```yaml
+navigation:
+  items:
+    - label: Home
+      page: index.html
+    - label: Guides
+      page: guide/index.html
+      children:
+        - label: Styling example
+          href: https://example.com/reference
+        - label: Page sections
+          children:
+          - label: Checklist
+            href: #checklist
+          - label: Data at a glance
+            href: #data-at-a-glance
+```
+
+![Desktop page with an open nested navigation menu and contents sidebar](assets/navigation-desktop.png)

@@ -1,0 +1,516 @@
+:root {
+  color-scheme: light;
+  --page: #f3f6f8;
+  --surface: #ffffff;
+  --text: #263445;
+  --muted: #526273;
+  --border: #cbd5df;
+  --link: #174f87;
+  --focus: #963b12;
+  --accent: #315d78;
+  --code: #eef2f6;
+  --quote: #f5f8fa;
+  --highlight: #fff0a8;
+  --rdoc-procedure-surface: var(--surface);
+  --rdoc-procedure-border: var(--border);
+  --rdoc-procedure-title-color: #1d2b3a;
+  --rdoc-procedure-accent: var(--accent);
+  --rdoc-procedure-focus: var(--focus);
+  --rdoc-procedure-button-text: var(--surface);
+  --rdoc-procedure-button-hover: #23465c;
+  --rdoc-procedure-step-gap: 1rem;
+  --rdoc-procedure-step-radius: 0.55rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+  line-height: 1.7;
+}
+
+.rdoc-site-header {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.rdoc-site-nav {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 0.75rem clamp(1.25rem, 4vw, 3.5rem);
+}
+
+.rdoc-site-nav ul, .rdoc-toc ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rdoc-site-nav > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.rdoc-site-nav li { position: relative; margin: 0; }
+.rdoc-site-nav a, .rdoc-site-nav span, .rdoc-nav-toggle {
+  display: inline-block;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.35rem;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.92em;
+  font-weight: 600;
+  text-decoration: none;
+}
+.rdoc-site-nav a:hover, .rdoc-nav-toggle:hover, .rdoc-nav-active > a, .rdoc-nav-active > span {
+  background: #eaf1f6;
+  color: var(--link);
+}
+.rdoc-nav-toggle { border: 0; background: transparent; cursor: pointer; }
+.rdoc-nav-toggle[hidden], .rdoc-site-nav ul[hidden] { display: none; }
+.rdoc-nav-toggle span { padding: 0; color: inherit; }
+.rdoc-site-nav ul ul { padding-left: 1rem; }
+.rdoc-site-nav.rdoc-nav-enhanced ul ul {
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  left: 0;
+  min-width: 14rem;
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+  background: var(--surface);
+  box-shadow: 0 10px 24px rgb(38 52 69 / 12%);
+}
+.rdoc-site-nav.rdoc-nav-enhanced ul ul ul { top: 0; left: 100%; }
+.rdoc-site-nav.rdoc-nav-enhanced ul ul.rdoc-nav-flip { right: 0; left: auto; }
+.rdoc-site-nav.rdoc-nav-enhanced ul ul ul.rdoc-nav-flip { right: 100%; left: auto; }
+.rdoc-site-nav ul ul a { display: inline-block; }
+
+body:has(> .rdoc-toc) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 15rem;
+  max-width: 76rem;
+  margin: 0 auto;
+  background: var(--surface);
+}
+body:has(> .rdoc-toc) > .rdoc-site-header { grid-column: 1 / -1; }
+.rdoc-toc {
+  position: sticky;
+  top: 2rem;
+  align-self: start;
+  margin: 3.25rem 2rem 2rem 0;
+  padding-left: 1.5rem;
+  border-left: 1px solid var(--border);
+  font-size: 0.87em;
+}
+.rdoc-toc-title { margin: 0 0 0.8rem; color: #1d2b3a; font-weight: 700; }
+.rdoc-toc a { display: block; padding: 0.24rem 0.65rem; color: var(--muted); text-decoration: none; }
+.rdoc-toc a:hover { color: var(--link); }
+.rdoc-toc ul ul { padding-left: 0.8rem; }
+
+.rdoc-content {
+  width: min(100%, 76rem);
+  min-height: 100vh;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 4vw, 3.5rem);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.rdoc-content > * + * {
+  margin-block-start: 1.15em;
+}
+
+.rdoc-content > :is(p, ul, ol, blockquote, dl, .footnote-definition) {
+  max-width: 72ch;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: #1d2b3a;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  max-width: 24ch;
+  margin-block: 0 0.65em;
+  font-size: clamp(2rem, 1.5rem + 2.2vw, 3.2rem);
+  letter-spacing: -0.035em;
+}
+
+h2 {
+  margin-block: 1.8em 0.55em;
+  font-size: clamp(1.45rem, 1.2rem + 0.9vw, 2rem);
+}
+
+h3,
+h4,
+h5,
+h6 {
+  margin-block: 1.5em 0.45em;
+}
+
+p,
+ul,
+ol,
+dl {
+  margin-block: 0.9em;
+}
+
+li + li {
+  margin-block-start: 0.35em;
+}
+
+.rdoc-procedure {
+  max-width: 72ch;
+  margin-block: 1.75rem;
+}
+
+.rdoc-procedure-title {
+  margin-block: 0 0.75rem;
+  color: var(--rdoc-procedure-title-color);
+  font-size: 1.2em;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.rdoc-procedure-steps {
+  margin-block: 0;
+  padding-inline-start: 2rem;
+}
+
+.rdoc-procedure-step {
+  padding: 1rem 1.2rem;
+  border: 1px solid var(--rdoc-procedure-border);
+  border-radius: var(--rdoc-procedure-step-radius);
+  background: var(--rdoc-procedure-surface);
+  scroll-margin-block-start: 1rem;
+}
+
+.rdoc-procedure-step + .rdoc-procedure-step {
+  margin-block-start: var(--rdoc-procedure-step-gap);
+}
+
+.rdoc-procedure-step::marker {
+  color: var(--rdoc-procedure-accent);
+  font-weight: 700;
+}
+
+.rdoc-procedure-step > :first-child {
+  margin-block-start: 0;
+}
+
+.rdoc-procedure-step > :last-child {
+  margin-block-end: 0;
+}
+
+.rdoc-procedure-step-title {
+  color: var(--rdoc-procedure-title-color);
+  font-size: 1.05em;
+  line-height: 1.35;
+}
+
+.rdoc-procedure-step :is(h1, h2, h3, h4, h5, h6) {
+  margin-block: 1.2em 0.55em;
+}
+
+.rdoc-procedure-step:focus {
+  outline: 3px solid var(--rdoc-procedure-focus);
+  outline-offset: 3px;
+}
+
+.rdoc-procedure-next {
+  min-height: 2.75rem;
+  margin-block: 0.5rem 0;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--rdoc-procedure-accent);
+  border-radius: 0.35rem;
+  background: var(--rdoc-procedure-accent);
+  color: var(--rdoc-procedure-button-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.rdoc-procedure-next:hover {
+  border-color: var(--rdoc-procedure-button-hover);
+  background: var(--rdoc-procedure-button-hover);
+}
+
+.rdoc-procedure-next[hidden] {
+  display: none;
+}
+
+.rdoc-procedure-input {
+  display: grid;
+  gap: 0.4rem;
+  margin-block: 0.85rem;
+  max-width: 42rem;
+}
+
+.rdoc-procedure-input > label {
+  font-weight: 600;
+}
+
+.rdoc-procedure-input input {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--rdoc-procedure-border);
+  border-radius: 0.3rem;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+.rdoc-procedure-input input[type="checkbox"] {
+  width: 1.25rem;
+  min-height: 1.25rem;
+  padding: 0;
+  vertical-align: middle;
+}
+
+.rdoc-procedure-input input[type="file"] {
+  min-height: 3rem;
+}
+
+.rdoc-procedure-input input:focus-visible {
+  outline: 3px solid var(--rdoc-procedure-focus);
+  outline-offset: 2px;
+}
+
+.rdoc-procedure-input-required,
+.rdoc-procedure-input-optional {
+  margin-inline-start: 0.35rem;
+  color: var(--muted);
+  font-size: 0.85em;
+  font-weight: 400;
+}
+
+.rdoc-procedure-input-status {
+  min-height: 1.4em;
+  color: var(--muted);
+  font-size: 0.925em;
+}
+
+.rdoc-procedure-input-status[data-state="passed"] {
+  color: #176b36;
+}
+
+.rdoc-procedure-input-status[data-state="failed"],
+.rdoc-procedure-input-status[data-state="error"] {
+  color: #a12622;
+}
+
+.rdoc-procedure-input-status[data-state="pending"] {
+  color: var(--rdoc-procedure-title-color);
+}
+
+.rdoc-procedure-next:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--accent);
+  vertical-align: baseline;
+}
+
+.rdoc-content li > input[type="checkbox"]:first-child + p {
+  display: inline;
+}
+
+a {
+  color: var(--link);
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.16em;
+}
+
+a:hover {
+  text-decoration-thickness: 0.14em;
+}
+
+:where(a, input, button, select, textarea):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+blockquote {
+  margin-inline: 0;
+  padding: 0.8rem 1.15rem;
+  border-inline-start: 4px solid var(--accent);
+  background: var(--quote);
+  color: #35485a;
+}
+
+blockquote > :first-child {
+  margin-block-start: 0;
+}
+
+blockquote > :last-child {
+  margin-block-end: 0;
+}
+
+pre {
+  max-width: 100%;
+  margin-block: 1.25rem;
+  padding: 1rem 1.2rem;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+  background: var(--code);
+  color: #1f2c3a;
+  line-height: 1.55;
+  tab-size: 4;
+}
+
+code {
+  padding: 0.12em 0.35em;
+  border-radius: 0.25rem;
+  background: var(--code);
+  font-family: ui-monospace, "Segoe UI Mono", monospace;
+  font-size: 0.9em;
+}
+
+pre code {
+  padding: 0;
+  background: transparent;
+  font-size: 0.9em;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+th,
+td {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.rdoc-content :is(th, td)[align="left"] {
+  text-align: left;
+}
+
+.rdoc-content :is(th, td)[align="center"] {
+  text-align: center;
+}
+
+.rdoc-content :is(th, td)[align="right"] {
+  text-align: right;
+}
+
+th {
+  background: #edf2f6;
+  color: #1d2b3a;
+  font-weight: 700;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+
+mark {
+  padding-inline: 0.12em;
+  background: var(--highlight);
+  color: #332800;
+}
+
+del {
+  color: var(--muted);
+}
+
+.footnote-reference {
+  color: var(--link);
+}
+
+.footnote-definition {
+  padding-block-start: 0.65rem;
+  border-block-start: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+hr {
+  border: 0;
+  border-block-start: 1px solid var(--border);
+}
+
+@media (max-width: 42rem) {
+  body:has(> .rdoc-toc) { display: flex; flex-direction: column; }
+  body:has(> .rdoc-toc) > .rdoc-site-header { order: -2; }
+  .rdoc-toc {
+    position: static;
+    order: -1;
+    margin: 1.25rem 1rem 0;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.55rem;
+    background: var(--quote);
+  }
+  .rdoc-site-nav.rdoc-nav-enhanced ul ul {
+    position: static;
+    min-width: 0;
+    max-width: calc(100vw - 2rem);
+    box-shadow: none;
+  }
+
+  .rdoc-content {
+    padding: 1.25rem 1rem;
+  }
+
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  th,
+  td {
+    padding: 0.55rem 0.65rem;
+  }
+
+  .rdoc-procedure-steps {
+    padding-inline-start: 1.75rem;
+  }
+
+  .rdoc-procedure-step {
+    padding: 0.85rem;
+  }
+}
+
+@media (max-width: 28rem) {
+  .rdoc-procedure-next {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rdoc-procedure-next {
+    transition: none;
+  }
+}

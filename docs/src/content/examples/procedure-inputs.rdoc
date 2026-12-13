@@ -1,0 +1,28 @@
+---
+:::procedure Inspect equipment
+:::step Verify the unit
+Confirm the guard, measure the voltage, check the serial number, and optionally inspect a log.
+:::input type="checkbox" label="Guard is fitted"
+:::endstep
+
+:::step Verify the unit
+Confirm the guard, measure the voltage, check the serial number, and optionally inspect a log.
+:::input type="checkbox" label="Guard is fitted" required="false"
+:::endstep
+
+:::step Verify the unit
+Confirm the guard, measure the voltage, check the serial number, and optionally inspect a log.
+:::input type="number" label="Voltage" validate="value >= 10 && value <= 15"
+:::endstep
+
+:::step Verify the unit
+Confirm the guard, measure the voltage, check the serial number, and optionally inspect a log.
+:::input type="string" label="Serial number" pass="^SN-[0-9]+$" fail="^SN-0+$"
+:::endstep
+
+:::step Verify the unit
+Confirm the guard, measure the voltage, check the serial number, and optionally inspect a log.
+:::input type="file" label="Inspection log" required="false" pass="RESULT: PASS" fail="RESULT: FAIL" 
+:::endstep
+
+:::endprocedure

@@ -74,7 +74,7 @@ namespace RDocs.Core.Rendering.HTML
             filename.IndexOfAny(new[] { '/', '\\', ':' }) < 0 &&
             filename.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
             !Path.IsPathRooted(filename) &&
-            string.Equals(Path.GetExtension(filename), ".html", StringComparison.Ordinal);
+            string.Equals(Path.GetExtension(filename), ".html", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Validates the required placeholders of a trusted page template.</summary>
         internal static void ValidatePageTemplate(string template, string source)

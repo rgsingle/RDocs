@@ -384,7 +384,7 @@ code {
   padding: 0.12em 0.35em;
   border-radius: 0.25rem;
   background: var(--code);
-  font-family: ui-monospace, "Cascadia Code", "Segoe UI Mono", monospace;
+  font-family: ui-monospace, "Segoe UI Mono", monospace;
   font-size: 0.9em;
 }
 

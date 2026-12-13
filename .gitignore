@@ -42,3 +42,6 @@ publish/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Docs build output
+/docs/output/

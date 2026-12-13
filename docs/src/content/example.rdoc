@@ -1,0 +1,4 @@
+---
+# RDoc Example Project
+
+TODO: Create a step-by-step example to create a single file, render it, initialize a project, perform live build/editing

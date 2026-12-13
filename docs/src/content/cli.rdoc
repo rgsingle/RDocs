@@ -1,0 +1,104 @@
+---
+# Command-Line Interface
+
+Build the Windows CLI as described in the [quick start](index.html#build-test).
+The executable is `build\RDocs.exe` at the repository root. The commands below
+use Windows Command Prompt and assume that directory is on `PATH`; alternatively,
+replace `RDocs.exe` with its quoted absolute path.
+
+## Render
+
+The `render` command takes one input `.rdoc` path and one output path:
+
+```console
+RDocs.exe render example.rdoc out.md
+```
+
+The output path can also be supplied with `--output` (or `-o`):
+
+```console
+RDocs.exe render example.rdoc -o out.md
+```
+
+The input is evaluated as an RDoc before output is written. An output path with a case-insensitive `.html` extension is rendered as HTML: the RDoc result is parsed as Markdown and rendered with built-in HTML templates by default. See [HTML customization](html-customization.md) for page and component placeholders, styles, and script setup. To override templates, select a flat HTML template directory with `--templates`; this option applies only to `.html` output:
+
+```console
+RDocs.exe render example.rdoc --output out.html --templates path\to\templates
+```
+
+Other output extensions receive the rendered RDoc text as raw UTF-8 without a byte-order mark; Markdown, HTML, and expression values are not escaped or converted in this mode except for an explicitly requested line-ending conversion described [below](#output-line-endings). Rendering completes before output is written.
+
+## Project Build
+
+The `build` command renders a project configuration. The project file declares source and output directories, and optionally an HTML template directory, project data, documents, and assets as described in the [project configuration guide](project-configuration.md).
+
+```console
+RDocs.exe build project.yaml
+```
+
+Build first renders every document into a temporary directory, then publishes those rendered documents and copies declared assets into the output directory. The output directory is created if needed; declared files replace existing files, and unrelated files are preserved. A document render failure occurs before publication, so it leaves final outputs untouched. A later publication failure can leave earlier published files in place.
+
+On failure, the diagnostic goes to standard error and identifies whether project loading, document rendering, or final publication failed, with paths where known. Successful operations already printed to standard output remain completed; the failed operation is not reported as successful. A render-stage failure leaves final outputs untouched; a publication-stage failure may leave earlier outputs in place. Temporary render files are removed after the build or on failure. If cleanup fails, the diagnostic also identifies the temporary path and says it may remain.
+
+## Continuous Build
+
+The `build-live` command immediately builds a project as described above, and keeps the CLI running until Ctrl+C is pressed. It checks the project configuration, document inputs and their transitive imports and includes, HTML template overrides, and declared assets for changes. It rebuilds affected documents and copies changed assets. A change to the project's YAML file rebuilds the entire project. Checks use content fingerprints at approximately 300 ms intervals, so bursts can be coalesced and no filesystem notification buffer can overflow. Large asset or template trees can make checks more expensive. Files changing during a build are checked again on a subsequent pass.
+
+```console
+RDocs.exe build-live project.yaml
+```
+
+Like `build`, live builds replace declared document and asset destinations, including files left by earlier builds. Unrelated files are preserved. When a document or asset becomes obsolete during the same live session, the CLI removes its previous output only if it can verify that the session published it and it has not since been modified. It does not remove unknown prior-run files or files in a former output root; modified stale files are reported and preserved.
+
+If an asset changes between a file and a directory, live build replaces a blocking output only when it can verify that the file or directory tree belongs to the current session and contains no modified or unrelated entries. Such blockers are removed before the replacement can be published, so a later publication failure may leave that output absent. Other conflicts are reported and left untouched.
+
+When an HTML document fails on the initial build or a rebuild, the CLI immediately replaces its intended output file with an HTML error page containing the escaped diagnostic, so refreshing the same URL displays the error. After the source is fixed, the successful HTML replaces the error page at that same path. If the error page cannot be written safely, the CLI reports the write failure and keeps monitoring and retrying. A failed raw/Markdown document keeps its previous output. If project loading fails before destinations can be determined, no error page is written. As with `build`, publication is per file and can be partially completed if a later operation fails. Dependencies inside the output directory are rejected to prevent a rebuild loop.
+
+## Output Line Endings
+
+`render`, `build`, and `build-live` accept `--line-endings lf` or `--line-endings crlf`:
+
+```console
+RDocs.exe render example.rdoc --output example.html --line-endings crlf
+RDocs.exe build project.yaml --line-endings lf
+```
+
+By default, rendered output retains its existing line endings. When the option is supplied, all CRLF, LF, and lone CR sequences in each completed generated document are converted to the chosen format before writing, including line endings inside inline CSS, code blocks, and other literal content. This applies to HTML and raw/Markdown outputs; copied assets, template and stylesheet source files, source documents, and files created by `init` are not converted. Values are case-insensitive; other values are usage errors.
+
+## Project Initialization
+
+The `init` command creates a runnable example in a new directory or an existing empty directory. Existing files, nonempty directories, and linked paths are rejected. On a conflict during initialization, previously created project files may remain and are reported.
+
+```console
+RDocs.exe init ./my-project
+```
+
+The initialized project directory is shown below:
+
+```
+my-project: 
+├─ project.yaml: Project configuration file
+├─ content:
+│  ├─ index.rdoc: Project home page
+│  └─ _includes:
+│     └─ procedure.rdoc: Built-in data driven procedure template
+├─ assets: 
+│  ├─ style.css: Cascading Style Sheet for the HTML output
+│  └─ rdocs.js: Built-in JavaScript for HTML functionality
+└─ html-templates: Customizable HTML component templates
+```
+
+## Help
+
+Use `RDocs.exe --help` for root help, `RDocs.exe render --help`, `RDocs.exe build --help`, `RDocs.exe build-live --help`, or `RDocs.exe init --help` for command help. `RDocs.exe help <command>` is equivalent.
+
+## Diagnostics and Exit Codes
+
+Invalid arguments produce a usage diagnostic. Input, parsing, rendering, output, and initialization failures produce a processing diagnostic. A single `render` rejects an existing destination; `build` replaces destinations declared in the project. Help, initialization, and build operation messages use stdout; errors use stderr. Successful single-document renders remain quiet.
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | The command completed successfully. |
+| `1` | Project initialization or loading, input loading, parsing, rendering, or output writing failed. |
+| `2` | The command line is invalid. |
+

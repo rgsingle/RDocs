@@ -1,0 +1,13 @@
+---
+:::procedure Create a project
+:::step Initialize
+Run `RDocs.exe init Example`.
+
+```console
+RDocs.exe init Example
+```
+:::endstep
+:::step Build
+Run the build and inspect the output.
+:::endstep
+:::endprocedure

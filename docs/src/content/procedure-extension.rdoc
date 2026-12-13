@@ -1,0 +1,186 @@
+---
+# RDocs Procedures
+
+The RDocs Procedure Markdown Extension can be used when converting evaluated Markdown to HTML to render full featured step-by-step procedures. Procedure steps can have optional data validation.
+
+## Quick Start
+
+For HTML output, an RDocs procedure uses explicit `:::` lines:
+
+````markdown
+{{ ":::procedure Create a project" }}
+{{ ":::step Initialize" }}
+Run `RDocs.exe init Example`.
+
+```console
+RDocs.exe init Example
+```
+{{ ":::endstep" }}
+{{ ":::step Build" }}
+Run the build and inspect the output.
+{{ ":::endstep" }}
+{{ ":::endprocedure" }}
+````
+
+The above procedure rendered to HTML looks like this:
+
+![Simple Procedure Rendered](assets/simple-procedure.png)
+
+A procedure block must contain at least one step, and each step must have a title or nonblank body. Each marker must occupy its own line. Code-fenced and escaped markers, for example `\:::procedure`, are not parsed as procedure/step markers. A procedure may appear in a blockquote or list item subject to the parser's existing container restrictions; nested procedures are not supported. Malformed procedures report an error at the opening line of the **evaluated Markdown** when rendering HTML. The standalone parser exposes diagnostics and retains the malformed text.
+
+All steps remain visible when rendered, none are hidden or minimized as users progress through the procedure. With the global `rdocs.js` asset available and JavaScript enabled, each step except the last has a Next button that moves focus and scrolls to the following step, respecting reduced-motion preferences. The Next button does not modify the URL or browser history. Without the script, including when a content security policy blocks it, Next buttons stay hidden and all steps can still be read and scrolled normally. 
+
+See [HTML customization](html-customization.md) for script, style, and component setup. Generated step IDs can be linked but may change when the document changes. RDocs does not record progress; input validation below checks entered values, not whether a real-world task was completed.
+
+---
+
+## Interactive Procedure Inputs
+
+Add a standalone `:::input` directive inside a step to render a validated data input. It is recognized at normal step-body block level, not in fenced code or nested list/blockquote content. Each attribute value must be double-quoted using JSON-string escapes (for example `pass="^ID-\\d+$"`). Unknown, duplicate, or type-incompatible attributes are errors. `type` and `label` are required; `name` is optional metadata. Names may repeat, including within a step; each occurrence validates independently. `required` defaults to `true`.
+
+Multiple `:::input` directives within a single step are supported.
+
+Supported types:
+- Checkbox
+- Numeric 
+- String input
+- File 'upload' input and parsing
+
+
+### Checkbox Inputs
+
+Checkbox inputs represent boolean pass/fail criteria for a step. Passes when checked. An optional unchecked checkbox is neutral and does not block Next.
+
+Example:
+
+```rdoc
+:::step Verify the unit
+Confirm the guard, measure the voltage, check the serial number, and optionally inspect a log.
+:::input type="checkbox" label="Guard is fitted"
+:::endstep
+```
+
+Renders to:
+
+![Rendered Required Checkbox Step](assets/images/checkbox-step-required.png)
+
+Example using the 'required' attribute:
+
+```rdoc
+:::step Verify the unit
+Confirm the guard, measure the voltage, check the serial number, and optionally inspect a log.
+:::input type="checkbox" label="Guard is fitted" required="false"
+:::endstep
+```
+
+Renders to:
+
+![Rendered Optional Checkbox Step](assets/images/checkbox-step-optional.png)
+
+
+### Numeric Inputs
+
+Numeric inputs can be used to evaluates a bounded expression against a user provided value. Expression supports numeric and boolean literals, the `value` keyword, parentheses, unary `+`/`-`/`!`, arithmetic `+ - * / %`, comparisons, equality, and logical operators; the final result must be true or false. Expressions are parsed into data and never executed as JavaScript source.
+
+The numeric input supports the `required` attribute like the checkbox input.
+
+Example:
+
+```rdoc
+:::step Verify the unit
+Confirm the guard, measure the voltage, check the serial number, and optionally inspect a log.
+:::input type="number" label="Voltage" validate="value >= 10 && value <= 15"
+:::endstep
+```
+
+Renders to:
+
+![Rendered Numeric Step](assets/images/numeric-step.png)
+
+### String Inputs
+
+String inputs can be used to evaluate a user provided text string against pass or fail Regular Expressions. 
+
+The string input supports the `required` attribute like the checkbox input.
+
+Example:
+
+```rdoc
+:::step Verify the unit
+Confirm the guard, measure the voltage, check the serial number, and optionally inspect a log.
+:::input type="string" label="Serial number" pass="^SN-[0-9]+$" fail="^SN-0+$"
+:::endstep
+```
+
+Renders to:
+
+![Rendered String Step](assets/images/string-step.png)
+
+The above example Regular Expression 'passes' when the user inputs a text string that starts with "SN-", followed by an positive non-zero integer number of indefinite length such as "001". If the text "SN-000" is entered, the 'fail' pattern is matched and the step fails.
+
+### File Inputs
+
+File inputs can be used to read the selected file as strict UTF-8 text in the browser, then apply similar Regular Expression patterns. Files over 1 MiB or with invalid UTF-8 produce a validation error.
+
+The file input supports the `required` attribute like the checkbox input.
+
+Example:
+
+```rdoc
+:::step Verify the unit
+Confirm the guard, measure the voltage, check the serial number, and optionally inspect a log.
+:::input type="file" label="Inspection log" required="false" pass="RESULT: PASS" fail="RESULT: FAIL" 
+:::endstep
+```
+
+Renders to:
+![Rendered File Step](assets/images/file-step.png)
+
+---
+
+## Data-Driven Procedures
+
+A built-in `content/_includes/procedure.rdoc` template is provided to map YAML procedure data to the interactive Markdown procedure syntax. New projects receive this editable template through `RDocs.exe init`; existing projects can copy it from a newly initialized project. 
+
+The expected data structure is a mapping with `title` and `steps`; every step has `title`, `body`, and `inputs`. Inputs have a `type` and `label`, with optional `name` and `required` plus type-specific validation fields. `required` defaults to true. Use an empty sequence (`inputs: []`) when a step has no inputs.
+
+```yaml
+procedure:
+  title: "Inspect equipment"
+  steps:
+    - title: "Check"
+      body: "Confirm the guard and measure voltage."
+      inputs:
+        - type: checkbox
+          label: "Guard is fitted"
+        - type: number
+          label: "Voltage"
+          validate: "value >= 10 && value <= 15"
+    - title: "Finish"
+      body: "Record the completed inspection."
+      inputs: []
+```
+
+Include it in the document template with {{ "`{% INCLUDE \"_includes/procedure.rdoc\" WITH procedure AS procedureData %}`" }}. See [interactive procedure inputs](markdown-extensions.md#interactive-procedure-inputs) for string and file regex rules, behavior, privacy, and the complete four-control example.
+
+---
+
+## Other Notes
+
+`name` values must begin with an ASCII letter and contain at most 64 letters, digits, underscores, or hyphens; labels are limited to 256 characters. `required` accepts only `"true"` or `"false"`. Numeric expressions have a 256-character, 128-node, 32-level limit and use finite IEEE-754 binary64 arithmetic, not the template engine's checked integral/decimal arithmetic. Division by zero or a nonfinite intermediate result is an error, even if a later comparison could produce true. Logical `&&` and `||` operators short-circuit. Calls, properties, assignments, other variables, and `eval` are not supported.
+
+Regex patterns match anywhere in the whole text unless anchored; `m` changes anchor behavior, not line-by-line processing. A matching `fail` always takes precedence over `pass`. If neither pattern matches, a configured `pass` remains unmet (neutral), while a fail-only rule passes. String controls accept up to 65,536 UTF-16 code units. Regex patterns are limited to 512 characters and support each of the `i`, `m`, and `u` flags at most once. They run in disposable workers with a 250 ms time limit; a timeout, invalid pattern, or blocked worker is an explicit error and prevents advancing.
+
+An empty optional input does not block Next. Whitespace-only strings and selected zero-byte files count as supplied values and must pass their rules. The file picker suggests `.txt`, `.log`, and `text/plain` files, but this is not enforced by validation; any selected file is read as strict UTF-8 text. A UTF-8 BOM is accepted and removed. Exactly 1,048,576 bytes is allowed; larger files are rejected before reading. Picking a file is a native browser action; reading and validating its contents requires JavaScript.
+
+Each input displays text and a status state, so results are not communicated by color alone. Next stays disabled until every required input in that step passes; a filled optional input must also pass. Without JavaScript, the controls remain visible, report that validation requires JavaScript, and input steps cannot be advanced through Next. Steps remain readable. For accessibility and custom component requirements, see [HTML customization](html-customization.md#html-templates).
+
+Changing or clearing a value immediately invalidates its old result. Pending checks, failed rules, unmet pass rules, and errors block Next; late results for older values are ignored. The last step still validates its controls but has no Next button. Keyboard users can tab between native controls and activate an enabled Next with Enter or Space.
+
+Malformed attributes and numeric rules report the offending **evaluated-Markdown** line and attribute column during HTML rendering. Browser regex/read errors display the input's evaluated directive location beside its label. These locations do not map back to the original YAML or included template.
+
+### Privacy and browser requirements
+
+File contents and entered values stay in the page: RDocs adds no upload, network request, storage, cookies, logging, or recording endpoint. It does not save or restore progress across fresh page loads. Browser-managed autofill, same-origin scripts, extensions, and trusted custom templates are outside that guarantee. Next is a convenience gate, not a security or audit control: all steps remain visible and readers can scroll past them. Future recording needs separately designed identities, per-occurrence keys, consent, and storage; repeated `name` values are not unique record keys.
+
+The runtime needs modern browser support for Web Workers, Blob URLs, the File API, and `TextDecoder`. Regex validation requires `blob:` in the site's `worker-src` Content Security Policy, in addition to permission for the external `rdocs.js` script. If workers are blocked, RDocs reports an error rather than running regex on the UI thread. Checkbox and numeric rules do not use workers. Chromium-based browsers are covered by the browser tests; other browsers are not yet verified.
