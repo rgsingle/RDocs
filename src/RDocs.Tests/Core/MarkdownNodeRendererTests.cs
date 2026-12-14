@@ -7,7 +7,7 @@ namespace RDocs.Tests.Core
     [TestClass]
     public sealed class MarkdownNodeRendererTests
     {
-        private static readonly string _templates = Path.Combine(AppContext.BaseDirectory, "templates");
+        private static readonly string _templates = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "RDocs.Core", "Rendering", "HTML", "Templates");
 
         /// <summary>Renders Markdown using the supplied example templates.</summary>
         private static string Render(

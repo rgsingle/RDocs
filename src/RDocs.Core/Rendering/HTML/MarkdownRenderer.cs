@@ -56,7 +56,7 @@ namespace RDocs.Core.Rendering.HTML
             ArgumentException.ThrowIfNullOrWhiteSpace(pageTemplateFilename);
             ArgumentNullException.ThrowIfNull(assetBasePath);
             if (!IsValidPageTemplateFilename(pageTemplateFilename))
-                throw new ArgumentException("Page template must be a single filename with a lowercase .html extension.", nameof(pageTemplateFilename));
+                throw new ArgumentException("Page template must be a single filename with a .html extension.", nameof(pageTemplateFilename));
             _document = document;
             _templates = templates;
             _nodeRenderer = new MarkdownNodeRenderer(templates);

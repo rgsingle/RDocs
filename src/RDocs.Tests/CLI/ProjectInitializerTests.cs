@@ -33,7 +33,7 @@ public sealed class ProjectInitializerTests
         var console = new MemoryConsole();
         var application = new RDocApplication(new CommandLineParser(), new DiagnosticPresenter(), console);
         Assert.AreEqual(0, application.Run(["init", target]), console.Error.ToString());
-        string source = Path.Combine(AppContext.BaseDirectory, "templates");
+        string source = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "RDocs.Core", "Rendering", "HTML", "Templates");
         string templates = Path.Combine(target, "html-templates");
         var expected = Directory.GetFiles(source, "*.html").Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray();
         var actual = Directory.GetFiles(templates).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray();

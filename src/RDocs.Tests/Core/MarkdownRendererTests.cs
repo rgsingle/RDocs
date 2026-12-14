@@ -8,7 +8,7 @@ namespace RDocs.Tests.Core
     [TestClass]
     public sealed class MarkdownRendererTests
     {
-        private static readonly string _templates = Path.Combine(AppContext.BaseDirectory, "templates");
+        private static readonly string _templates = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "RDocs.Core", "Rendering", "HTML", "Templates");
 
         /// <summary>Checks page structure, nested heading title, and encoded source data.</summary>
         [TestMethod]
@@ -272,7 +272,6 @@ namespace RDocs.Tests.Core
         [DataRow("../page.html")]
         [DataRow("nested/page.html")]
         [DataRow("nested\\page.html")]
-        [DataRow("page.HTML")]
         [DataRow("C:page.html")]
         public void Constructor_InvalidPageFilename_RejectsUnsafePath(string filename)
         {

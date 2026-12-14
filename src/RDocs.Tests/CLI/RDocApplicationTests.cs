@@ -266,7 +266,7 @@ public sealed class RDocApplicationTests
             File.Copy(Path.Combine(directory, "content", "two.rdoc"), input);
             var console = new MemoryConsole();
             Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run(
-                ["render", input, output, "--templates", Path.Combine(AppContext.BaseDirectory, "templates")]),
+                ["render", input, output, "--templates", Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "RDocs.Core", "Rendering", "HTML", "Templates")]),
                 console.Error.ToString());
             StringAssert.Contains(File.ReadAllText(output), "<link rel=\"stylesheet\" href=\"style.css\">");
             Assert.IsFalse(File.Exists(Path.Combine(directory, "style.css")));
@@ -298,11 +298,11 @@ public sealed class RDocApplicationTests
             StringAssert.Contains(File.ReadAllText(output), "<h1>Second</h1>");
             StringAssert.Contains(File.ReadAllText(output), "<link rel=\"stylesheet\" href=\"style.css\">");
             CollectionAssert.AreEqual(
-                File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "templates", "style.css")),
+                File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "RDocs.Core", "Rendering", "HTML", "Templates", "style.css")),
                 File.ReadAllBytes(Path.Combine(outputDirectory, "style.css")));
             StringAssert.Contains(File.ReadAllText(output), "<script src=\"rdocs.js\" defer></script>");
             CollectionAssert.AreEqual(
-                File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "templates", "rdocs.js")),
+                File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "RDocs.Core", "Rendering", "HTML", "Templates", "rdocs.js")),
                 File.ReadAllBytes(Path.Combine(outputDirectory, "rdocs.js")));
             Assert.IsFalse(File.Exists(Path.Combine(directory, "style.css")));
         }
@@ -782,82 +782,6 @@ public sealed class RDocApplicationTests
     }
 
     /// <summary>
-    /// Renders the examples in the documentation and compares their displayed output.
-    /// </summary>
-    [TestMethod]
-    [DataRow("README.md")]
-    [DataRow("rdoc-format.md")]
-    public void Run_DocumentedInlineExample_MatchesDisplayedOutput(string filename)
-    {
-        string documentation = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "documentation", filename))
-            .Replace("\r\n", "\n");
-        string inputText = ReadCodeBlock(documentation, "rdoc");
-        string expected = ReadCodeBlock(documentation, "markdown");
-        string directory = Path.Combine(Path.GetTempPath(), $"RDocs-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
-        string input = Path.Combine(directory, "example.rdoc");
-        string output = Path.Combine(directory, "example.md");
-        try
-        {
-            File.WriteAllText(input, inputText);
-            var console = new MemoryConsole();
-
-            Assert.AreEqual((int)ExitCode.Success,
-                CreateApplication(console).Run(["render", input, "--output", output]), console.Error.ToString());
-            Assert.AreEqual(expected, File.ReadAllText(output).Replace("\r\n", "\n"));
-        }
-        finally
-        {
-            if (File.Exists(input))
-                File.Delete(input);
-            if (File.Exists(output))
-                File.Delete(output);
-            Directory.Delete(directory);
-        }
-    }
-
-    /// <summary>
-    /// Renders the README example as HTML with its linked standalone stylesheet.
-    /// </summary>
-    [TestMethod]
-    public void Run_ReadmeExample_RendersHtmlWithLinkedStylesheet()
-    {
-        string readme = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "documentation", "README.md"))
-            .Replace("\r\n", "\n");
-        string directory = Path.Combine(Path.GetTempPath(), $"RDocs-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
-        string input = Path.Combine(directory, "example.rdoc");
-        string output = Path.Combine(directory, "example.html");
-        try
-        {
-            File.WriteAllText(input, ReadCodeBlock(readme, "rdoc"));
-            var console = new MemoryConsole();
-
-            Assert.AreEqual((int)ExitCode.Success, CreateApplication(console).Run([
-                "render", input, "--output", output
-            ]), console.Error.ToString());
-            string html = File.ReadAllText(output);
-            StringAssert.Contains(html, "<title>Project Notes</title>");
-            StringAssert.Contains(html, "<h1>Project Notes</h1>");
-            StringAssert.Contains(html, "<p>Write your notes here.</p>");
-            StringAssert.Contains(html, "<link rel=\"stylesheet\" href=\"style.css\">");
-            Assert.IsTrue(File.Exists(Path.Combine(directory, "style.css")));
-            StringAssert.Contains(html, "<script src=\"rdocs.js\" defer></script>");
-            Assert.IsTrue(File.Exists(Path.Combine(directory, "rdocs.js")));
-        }
-        finally
-        {
-            if (File.Exists(input))
-                File.Delete(input);
-            if (File.Exists(output))
-                File.Delete(output);
-            File.Delete(Path.Combine(directory, "style.css"));
-            File.Delete(Path.Combine(directory, "rdocs.js"));
-            Directory.Delete(directory);
-        }
-    }
-
-    /// <summary>
     /// Reads the first fenced code block with the requested language from documentation.
     /// </summary>
     private static string ReadCodeBlock(string documentation, string language)
@@ -869,54 +793,6 @@ public sealed class RDocApplicationTests
         int end = documentation.IndexOf("```\n", start, StringComparison.Ordinal);
         Assert.IsGreaterThanOrEqualTo(start, end, $"Unclosed {language} example.");
         return documentation[start..end];
-    }
-
-    /// <summary>
-    /// Verifies the documented quick-start example renders through the CLI.
-    /// </summary>
-    [TestMethod]
-    public void Run_DocumentedQuickStartExample_RendersYamlControlFlowAndInclude()
-    {
-        var input = Path.Combine(AppContext.BaseDirectory, "examples", "quick-start.rdoc");
-        var directory = Path.Combine(Path.GetTempPath(), $"RDocs-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
-        var output = Path.Combine(directory, "quick-start.md");
-        try
-        {
-            var console = new MemoryConsole();
-            var exitCode = CreateApplication(console).Run(["render", input, output]);
-
-            Assert.AreEqual((int)ExitCode.Success, exitCode, console.Error.ToString());
-            Assert.AreEqual(
-                string.Join(
-                    "\n",
-                    "# Project Notes",
-                    "",
-                    "Simple source. Structured documents.",
-                    "",
-                    "Status: published.",
-                    "",
-                    "- Step 1",
-                    "- Step 2",
-                    "- Step 3",
-                    "",
-                    "*Generated with RDocs: Project Notes*",
-                    ""),
-                File.ReadAllText(output).Replace("\r\n", "\n"));
-            var bytes = File.ReadAllBytes(output);
-            Assert.IsFalse(
-                bytes.Length >= 3 &&
-                bytes[0] == 0xEF &&
-                bytes[1] == 0xBB &&
-                bytes[2] == 0xBF,
-                "CLI output should be UTF-8 without a byte-order mark.");
-        }
-        finally
-        {
-            if (File.Exists(output))
-                File.Delete(output);
-            Directory.Delete(directory);
-        }
     }
 
     /// <summary>

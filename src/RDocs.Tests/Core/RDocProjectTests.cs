@@ -122,7 +122,6 @@ namespace RDocs.Tests.Core
         [DataRow("sourceDirectory: content\noutputDirectory: rendered\ndocuments: []\n")]
         [DataRow("sourceDirectory: content\noutputDirectory: rendered\ndata: null\ndocuments:\n  - input: one.rdoc\n    output: one.md\n")]
         [DataRow("sourceDirectory: content\noutputDirectory: rendered\ndocuments:\n  - input: one.rdoc\n    output: one.md\n    template: page.html\n")]
-        [DataRow("sourceDirectory: content\ntemplateDirectory: templates\noutputDirectory: rendered\ndocuments:\n  - input: one.rdoc\n    output: one.HTML\n    template: page.HTML\n")]
         [DataRow("%IMPORT:\n  - defaults.rdoc\nsourceDirectory: content\noutputDirectory: rendered\ndocuments:\n  - input: one.rdoc\n    output: one.md\n")]
         public void Load_InvalidProject_RejectsUnsafeOrConflictingPaths(string yaml)
         {

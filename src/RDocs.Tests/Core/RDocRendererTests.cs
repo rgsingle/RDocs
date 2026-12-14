@@ -193,7 +193,7 @@ public sealed class RDocRendererTests
     {
         var renderer = CreateIncludeRenderer("html", new() { ["title"] = "Built in" });
         string html = renderer.RenderHTML(null);
-        Assert.AreEqual(renderer.RenderHTML(Path.Combine(AppContext.BaseDirectory, "templates")), html);
+        Assert.AreEqual(renderer.RenderHTML(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "RDocs.Core", "Rendering", "HTML", "Templates")), html);
         StringAssert.Contains(html, "<title>Built in</title>");
         Assert.AreEqual(html, renderer.RenderHTML(null, "page.html"));
         StringAssert.Contains(Assert.ThrowsExactly<FileNotFoundException>(() =>
@@ -208,7 +208,7 @@ public sealed class RDocRendererTests
     {
         var assembly = typeof(RDocRenderer).Assembly;
         const string prefix = "RDocs.HtmlTemplates.";
-        string directory = Path.Combine(AppContext.BaseDirectory, "templates");
+        string directory = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "RDocs.Core", "Rendering", "HTML", "Templates");
         var files = Directory.GetFiles(directory).Select(Path.GetFileName).OrderBy(name => name, StringComparer.Ordinal).ToArray();
         var resources = assembly.GetManifestResourceNames().Where(name => name.StartsWith(prefix, StringComparison.Ordinal))
             .Select(name => name[prefix.Length..]).OrderBy(name => name, StringComparer.Ordinal).ToArray();

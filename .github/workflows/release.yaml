@@ -1,0 +1,64 @@
+
+name: Release Windows CLI
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
+# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      DOTNET_MULTILEVEL_LOOKUP: 0
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+
+      - name: Test net10.0
+        run: dotnet test src\RDocs.Tests\RDocs.Tests.csproj --configuration Release --framework net10.0
+
+      - name: Publish self-contained Windows executable
+        run: dotnet publish src\RDocs\RDocs.csproj --configuration Release --framework net10.0 --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false --output artifacts\publish
+
+      - name: Smoke test published executable
+        run: artifacts\publish\rdocs.exe --help
+
+      - name: Batch build docs static site
+        run: dotnet run --project src\RDocs\RDocs.csproj -- build docs\src\project.yaml
+
+      - name: Package release asset
+        shell: pwsh
+        run: Compress-Archive -Path artifacts\publish\* -DestinationPath artifacts\rdocs-win-x64.zip
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$env:GITHUB_REF_NAME" artifacts\rdocs-win-x64.zip --title "$env:GITHUB_REF_NAME" --generate-notes
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/output/
+        
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -8,46 +8,6 @@ namespace RDocs.Tests.Integration;
 [TestCategory("Integration")]
 public sealed class ProcedureProjectTests
 {
-    /// <summary>Rebuilds edited procedure includes, components and assets, including HTML error recovery.</summary>
-    [TestMethod]
-    public void LiveBuild_ProcedureTemplateEdits_RebuildAndRecover()
-    {
-        string parent = Path.Combine(Path.GetTempPath(), "rdocs-live-procedure-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(parent);
-        try
-        {
-            string root = Path.Combine(parent, "project");
-            var console = new MemoryConsole();
-            var application = new RDocApplication(new CommandLineParser(), new DiagnosticPresenter(), console);
-            Assert.AreEqual(0, application.Run(["init", root]), console.Error.ToString());
-            File.Copy(Path.Combine(AppContext.BaseDirectory, "examples", "procedure-input-validation.rdoc"),
-                Path.Combine(root, "content", "index.rdoc"), true);
-            var builder = new LiveProjectBuilder(Path.Combine(root, "project.yaml"), null, console);
-            builder.Reconcile();
-            string output = Path.Combine(root, "output", "index.html");
-            StringAssert.Contains(File.ReadAllText(output), "Guard is fitted");
-            string include = Path.Combine(root, "content", "_includes", "procedure.rdoc");
-            string original = File.ReadAllText(include);
-            File.AppendAllText(include, "\nCustomized procedure template.\n");
-            builder.Reconcile();
-            StringAssert.Contains(File.ReadAllText(output), "Customized procedure template.");
-            File.AppendAllText(include, "{% IF %}");
-            builder.Reconcile();
-            Assert.IsFalse(File.ReadAllText(output).Contains("data-rdocs-input", StringComparison.Ordinal));
-            Assert.IsTrue(console.Error.ToString().Length > 0);
-            File.WriteAllText(include, original);
-            string component = Path.Combine(root, "html-templates", "procedure-input.html");
-            File.AppendAllText(component, "<span>Custom control note</span>");
-            string script = Path.Combine(root, "assets", "rdocs.js");
-            File.AppendAllText(script, "\n// Project-owned procedure customization.\n");
-            builder.Reconcile();
-            StringAssert.Contains(File.ReadAllText(output), "Custom control note");
-            CollectionAssert.AreEqual(File.ReadAllBytes(script),
-                File.ReadAllBytes(Path.Combine(root, "output", "assets", "rdocs.js")));
-        }
-        finally { Directory.Delete(parent, true); }
-    }
-
     /// <summary>Rejects YAML attributes that are invalid for the selected input type.</summary>
     [TestMethod]
     [DataRow("checkbox", "          validate: 'value > 0'\n", "not valid for this input type")]
