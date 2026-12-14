@@ -60,7 +60,7 @@ scripts\build.bat
 RDocs documentation is generated from an RDoc project. From the repository root, run:
 
 ```console
-build\RDocs.exe docs\src\project.yaml
+build\RDocs.exe build docs\src\project.yaml
 ```
 
 Then, navigate to [docs\output\index.html](docs\output\index.html) to read the rendered documentation.
@@ -82,10 +82,9 @@ src
 ```
 
 ## To-Do List:
-- Remaining documentation rewrites:
- - RDocs Architecture
- - Example step-by-step
 - Change default behavior: render/build commands should always overwrite outputs
 - Remove sourceDirectory/outputDirectory from project file configuration
-- Allow markdown input -> html render for individual and project files
+- Allow markdown input -> html render for individual and project files, and INCLUDE directives
+- Consider swapping INCLUDE and IMPORT - or finding new names that are less ambiguous
+- Make `inputs` of data-driven procedure nullable so it's not required for steps
 - Dark mode :)

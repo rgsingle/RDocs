@@ -1,4 +1,75 @@
+procedure:
+  title: ""
+  steps:
+    - title: RDocs Executable Setup
+      body: |
+        Compile the RDocs CLI by running the following command from the repository root:
+        ```console
+        scripts/build.bat
+        ```
+        
+        Further steps will refer to the executable as simply 'RDocs.exe', make sure you use the correct paths when running CLI commands.
+      inputs: []
+    - title: Create a New Page
+      body: |
+        In an empty directory, create a new file called `my_page.rdoc`. In it, place the following text:
+        ```rdoc
+        ---
+        # My page
+        Hello World!
+        ```
+      inputs: []
+    - title: Render Your New Document
+      body: |
+        Render your new document by running the following command:
+        ```console
+        RDocs.exe render my_page.rdoc rendered.md
+        ```
+        Verify that the rendered output looks like this:
+
+        ```md
+        # My page
+        Hello World!
+        ```
+      inputs: 
+        - type: checkbox
+          label: Output looks correct
+    - title: Add Some Data
+      body: |
+        In the YAML section (above the `---` line) of your document, add the following mapping:
+        ```YAML
+        title: My Updated Page
+        ```
+        Then, in the template section, change the header to the following:
+        ```rdoc
+        # {{ title }}
+        ```
+      inputs: []
+    - title: Render Your Updated Document
+      body: |
+        Render your document again running the same command as before. Now, verify the rendered output looks like:
+        ```md
+        # My Updated Page
+        Hello World!
+        ```
+      inputs: 
+        - type: checkbox
+          label: Output looks correct
+    - title: Render Your Document as HTML
+      body: |
+        Output your document to HTML using the built-in templates by running the following command:
+        ```console
+        RDocs.exe render my_page.rdoc rendered.html
+        ```
+        Open the created `rendered.html` file in Google Chrome or other web browser. The rendered page should look like the following image:
+        ![Example Page](assets/images/example_page_1.png)
+      inputs: 
+        - type: checkbox
+          label: Output looks correct
+
 ---
 # RDoc Example Project
 
-TODO: Create a step-by-step example to create a single file, render it, initialize a project, perform live build/editing
+This tutorial walks the user through using many of the features of RDocs. 
+
+{% INCLUDE "_includes/procedure.rdoc" WITH procedure AS procedureData %}
