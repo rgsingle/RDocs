@@ -57,6 +57,8 @@ scripts\build.bat
 
 ## Documentation
 
+The current release documentation can be found [here](https://rgsingle.github.io/RDocs/).
+
 RDocs documentation is generated from an RDoc project. From the repository root, run:
 
 ```console
