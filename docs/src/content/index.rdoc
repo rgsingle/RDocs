@@ -41,7 +41,7 @@ RDocs.exe render example.rdoc --output example.html
 
 The resulting `example.html`, opened in a browser:
 
-![Generated HTML page showing the Project Notes heading and Write your notes here paragraph](assets/quick-start-html.png)
+![Generated HTML page showing the Project Notes heading and Write your notes here paragraph](assets/images/quick-start-html.png)
 
 The `init` and `build` subcommands initialize a project directory and render files defined in a project manifest for ease of use on large projects. `init` also exports the built-in HTML components and CSS and JavaScript assets to the project directory for customization.
 
