@@ -11,6 +11,8 @@ namespace RDocs.Tests.Core;
 [TestClass]
 public sealed class RDocRendererTests
 {
+    private static readonly string _templates = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "RDocs.Core", "Rendering", "HTML", "Templates");
+
     /// <summary>
     /// Verifies null documents are rejected with the argument name.
     /// </summary>
@@ -145,7 +147,7 @@ public sealed class RDocRendererTests
     public void RenderHTML_EvaluatesOverridesAndNestedIncludesBeforeRendering()
     {
         var renderer = CreateIncludeRenderer("html", new() { ["title"] = "Updated" });
-        string html = renderer.RenderHTML(Path.Combine(AppContext.BaseDirectory, "templates"));
+        string html = renderer.RenderHTML(_templates);
         StringAssert.Contains(html, "<title>Updated</title>");
         StringAssert.Contains(html, "<h1>Updated</h1><p><strong>Updated</strong></p>");
         StringAssert.Contains(html, "<link rel=\"stylesheet\" href=\"style.css\">");
@@ -193,7 +195,7 @@ public sealed class RDocRendererTests
     {
         var renderer = CreateIncludeRenderer("html", new() { ["title"] = "Built in" });
         string html = renderer.RenderHTML(null);
-        Assert.AreEqual(renderer.RenderHTML(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "RDocs.Core", "Rendering", "HTML", "Templates")), html);
+        Assert.AreEqual(renderer.RenderHTML(_templates), html);
         StringAssert.Contains(html, "<title>Built in</title>");
         Assert.AreEqual(html, renderer.RenderHTML(null, "page.html"));
         StringAssert.Contains(Assert.ThrowsExactly<FileNotFoundException>(() =>
@@ -208,8 +210,7 @@ public sealed class RDocRendererTests
     {
         var assembly = typeof(RDocRenderer).Assembly;
         const string prefix = "RDocs.HtmlTemplates.";
-        string directory = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "RDocs.Core", "Rendering", "HTML", "Templates");
-        var files = Directory.GetFiles(directory).Select(Path.GetFileName).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        var files = Directory.GetFiles(_templates).Select(Path.GetFileName).OrderBy(name => name, StringComparer.Ordinal).ToArray();
         var resources = assembly.GetManifestResourceNames().Where(name => name.StartsWith(prefix, StringComparison.Ordinal))
             .Select(name => name[prefix.Length..]).OrderBy(name => name, StringComparer.Ordinal).ToArray();
         CollectionAssert.AreEqual(files, resources);
@@ -218,7 +219,7 @@ public sealed class RDocRendererTests
             using Stream stream = assembly.GetManifestResourceStream(prefix + file)!;
             using var memory = new MemoryStream();
             stream.CopyTo(memory);
-            CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(directory, file!)), memory.ToArray());
+            CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(_templates, file!)), memory.ToArray());
         }
     }
 

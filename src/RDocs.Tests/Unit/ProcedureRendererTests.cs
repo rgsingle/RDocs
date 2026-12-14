@@ -8,7 +8,7 @@ namespace RDocs.Tests.Unit
     [TestCategory("Unit")]
     public sealed class ProcedureRendererTests
     {
-        private static readonly string _templates = Path.Combine(AppContext.BaseDirectory, "templates");
+        private static readonly string _templates = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "RDocs.Core", "Rendering", "HTML", "Templates");
 
         /// <summary>Renders every step and links each nonfinal step to the next.</summary>
         [TestMethod]

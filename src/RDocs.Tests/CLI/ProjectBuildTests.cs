@@ -9,6 +9,7 @@ namespace RDocs.Tests.CLI
     public sealed class ProjectBuildTests
     {
         private readonly string _root = Path.Combine(Path.GetTempPath(), "rdocs-project-build-" + Guid.NewGuid().ToString("N"));
+        private static readonly string _templates = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "RDocs.Core", "Rendering", "HTML", "Templates");
 
         /// <summary>Copies the project fixture into an isolated test directory.</summary>
         [TestInitialize]
@@ -109,14 +110,14 @@ namespace RDocs.Tests.CLI
         {
             File.Delete(Path.Combine(_root, "templates", "alternate.html"));
 
-            var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build());
-            Assert.AreEqual("document render", failure.Stage);
-            Assert.IsInstanceOfType<FileNotFoundException>(failure.InnerException);
+                var failure = Assert.ThrowsExactly<RDocProjectBuildException>(() => Build());
+                Assert.AreEqual("document render", failure.Stage);
+                Assert.IsInstanceOfType<FileNotFoundException>(failure.InnerException);
 
-            Assert.IsFalse(File.Exists(Path.Combine(Output, "guide", "index.html")));
-            Assert.IsFalse(File.Exists(Path.Combine(Output, "about.html")));
-            Assert.IsFalse(Directory.Exists(Output));
-        }
+                Assert.IsFalse(File.Exists(Path.Combine(Output, "guide", "index.html")));
+                Assert.IsFalse(File.Exists(Path.Combine(Output, "about.html")));
+                Assert.IsFalse(Directory.Exists(Output));
+            }
 
         /// <summary>Preserves the destination when document evaluation fails.</summary>
         [TestMethod]
@@ -281,7 +282,7 @@ namespace RDocs.Tests.CLI
         {
             string root = Path.Combine(_root, "asset-paths");
             CopyDirectory(Path.Combine(AppContext.BaseDirectory, "Fixtures", "AssetPaths"), root);
-            CopyDirectory(Path.Combine(AppContext.BaseDirectory, "templates"), Path.Combine(root, "templates"));
+            CopyDirectory(_templates, Path.Combine(root, "templates"));
             string cliAssembly = typeof(RDocs.CLI.RDocApplication).Assembly.Location;
             var start = new ProcessStartInfo("dotnet")
             {
@@ -330,7 +331,7 @@ namespace RDocs.Tests.CLI
         {
             string root = Path.Combine(_root, "asset-paths");
             CopyDirectory(Path.Combine(AppContext.BaseDirectory, "Fixtures", "AssetPaths"), root);
-            CopyDirectory(Path.Combine(AppContext.BaseDirectory, "templates"), Path.Combine(root, "templates"));
+            CopyDirectory(_templates, Path.Combine(root, "templates"));
             Build(Path.Combine(root, "without-assets.yaml"));
             foreach (string page in new[] { Path.Combine("nested", "index.html"), "custom.html" })
                 StringAssert.Contains(File.ReadAllText(Path.Combine(root, "no-assets-output", page)), "href=\"rdocs.css\"");
