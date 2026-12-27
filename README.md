@@ -65,7 +65,7 @@ RDocs documentation is generated from an RDoc project. From the repository root,
 build\RDocs.exe build docs\src\project.yaml
 ```
 
-Then, navigate to [docs\output\index.html](docs\output\index.html) to read the rendered documentation.
+Then, navigate to [docs\output\index.html](docs\\output\\index.html) to read the rendered documentation.
 
 ## Project Structure
 
@@ -84,7 +84,6 @@ src
 ```
 
 ## To-Do List:
-- Add `--clean` option to remove stale outputs before building (implemented as `--clean` flag)
 - Remove sourceDirectory/outputDirectory from project file configuration
 - Allow markdown input -> html render for individual and project files, and INCLUDE directives
 - Consider swapping INCLUDE and IMPORT - or finding new names that are less ambiguous
