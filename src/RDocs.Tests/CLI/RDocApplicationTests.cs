@@ -1073,6 +1073,84 @@ public sealed class RDocApplicationTests
         }
     }
 
+    /// <summary>Clean build removes the entire output directory before rebuilding.</summary>
+    [TestMethod]
+    public void Run_Build_CleanRemovesOutputDirectoryBeforeRebuild()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "content", "input.rdoc");
+            File.WriteAllText(input, "---\n# Test");
+            string project = Path.Combine(directory, "project.yaml");
+            File.WriteAllText(project,
+                "sourceDirectory: content\n" +
+                "outputDirectory: output\n" +
+                "documents:\n" +
+                "  - input: input.rdoc\n" +
+                "    output: result.md");
+            var console = new MemoryConsole();
+            var application = CreateApplication(console);
+
+            // First build creates output
+            Assert.AreEqual((int)ExitCode.Success, application.Run(["build", project]));
+            Assert.IsTrue(Directory.Exists(Path.Combine(directory, "output")));
+            Assert.IsTrue(File.Exists(Path.Combine(directory, "output", "result.md")));
+
+            // Add a stale file that should be removed by clean
+            File.WriteAllText(Path.Combine(directory, "output", "stale.txt"), "should be removed");
+            Assert.IsTrue(File.Exists(Path.Combine(directory, "output", "stale.txt")));
+
+            // Build with --clean should remove stale file
+            Assert.AreEqual((int)ExitCode.Success, application.Run(["build", project, "--clean"]));
+            Assert.IsTrue(Directory.Exists(Path.Combine(directory, "output")));
+            Assert.IsTrue(File.Exists(Path.Combine(directory, "output", "result.md")));
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "output", "stale.txt")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>Build without --clean preserves existing files in the output directory.</summary>
+    [TestMethod]
+    public void Run_Build_WithoutCleanPreservesExistingFiles()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            string input = Path.Combine(directory, "content", "input.rdoc");
+            File.WriteAllText(input, "---\n# Test");
+            string project = Path.Combine(directory, "project.yaml");
+            File.WriteAllText(project,
+                "sourceDirectory: content\n" +
+                "outputDirectory: output\n" +
+                "documents:\n" +
+                "  - input: input.rdoc\n" +
+                "    output: result.md");
+            var console = new MemoryConsole();
+            var application = CreateApplication(console);
+
+            // First build creates output
+            Assert.AreEqual((int)ExitCode.Success, application.Run(["build", project]));
+            Assert.IsTrue(File.Exists(Path.Combine(directory, "output", "result.md")));
+
+            // Add a file that should be preserved by non-clean build
+            File.WriteAllText(Path.Combine(directory, "output", "preserved.txt"), "should be kept");
+            Assert.IsTrue(File.Exists(Path.Combine(directory, "output", "preserved.txt")));
+
+            // Build without --clean should preserve the file
+            Assert.AreEqual((int)ExitCode.Success, application.Run(["build", project]));
+            Assert.IsTrue(File.Exists(Path.Combine(directory, "output", "result.md")));
+            Assert.IsTrue(File.Exists(Path.Combine(directory, "output", "preserved.txt")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     /// <summary>
     /// Builds arguments for each supported CLI invocation form.
     /// </summary>

@@ -12,6 +12,8 @@ namespace RDocs.CLI
             new("--help", "Show command help.", false, "-h");
         private static readonly CommandOptionDefinition _lineEndingsOption =
             new("--line-endings", "Normalize generated documents to lf or crlf.", true);
+        private static readonly CommandOptionDefinition _cleanOption =
+            new("--clean", "Delete the output directory before building.", false);
 
         /// <summary>
         /// Gets the root command.
@@ -68,14 +70,14 @@ namespace RDocs.CLI
                 "Render the documents declared in a project file.",
                 "build",
                 [new("project-file", "YAML project file path.", true)],
-                [_helpOption, _lineEndingsOption]);
+                [_helpOption, _lineEndingsOption, _cleanOption]);
 
             BuildLive = new CommandDefinition(
                 "build-live",
                 "Build a project and rebuild its outputs when inputs change.",
                 "build-live",
                 [new("project-file", "YAML project file path.", true)],
-                [_helpOption, _lineEndingsOption]);
+                [_helpOption, _lineEndingsOption, _cleanOption]);
 
             Init = new CommandDefinition(
                 "init",

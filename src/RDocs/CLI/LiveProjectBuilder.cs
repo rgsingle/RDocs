@@ -31,11 +31,27 @@ internal sealed class LiveProjectBuilder
     private DateTime _assetRetryAt = DateTime.MinValue;
 
     /// <summary>Creates a live builder for one project.</summary>
-    internal LiveProjectBuilder(string projectPath, LineEndingMode? lineEndings, IConsole console)
+    internal LiveProjectBuilder(string projectPath, LineEndingMode? lineEndings, IConsole console, bool clean = false)
     {
         _projectPath = Path.GetFullPath(projectPath);
         _lineEndings = lineEndings;
         _console = console;
+        if (clean)
+        {
+            try
+            {
+                using var project = RDocProject.Load(_projectPath, true);
+                _console.Out.WriteLine($"Cleaning output directory: {project.OutputDirectory}");
+                if (Directory.Exists(project.OutputDirectory))
+                {
+                    Directory.Delete(project.OutputDirectory, recursive: true);
+                }
+            }
+            catch (Exception exception) when (IsProcessingError(exception))
+            {
+                _console.Error.WriteLine($"Error: Failed to clean output directory: {exception.Message}");
+            }
+        }
     }
 
     /// <summary>Runs until cancellation, reconciling changes even if filesystem notifications are lost.</summary>

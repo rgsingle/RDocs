@@ -107,6 +107,45 @@ public sealed class CommandLineParserTests
         }
     }
 
+    /// <summary>Parses the --clean option for build and build-live commands.</summary>
+    [TestMethod]
+    public void Parse_BuildClean_HandlesOption()
+    {
+        var build = _parser.Parse(["build", "project.yaml", "--clean"]);
+        Assert.IsTrue(build.IsSuccess);
+        Assert.AreEqual(CommandKind.Build, build.Command!.Kind);
+        Assert.IsTrue(build.Command.Clean);
+
+        var buildLive = _parser.Parse(["build-live", "project.yaml", "--clean"]);
+        Assert.IsTrue(buildLive.IsSuccess);
+        Assert.AreEqual(CommandKind.BuildLive, buildLive.Command!.Kind);
+        Assert.IsTrue(buildLive.Command.Clean);
+
+        var buildNoClean = _parser.Parse(["build", "project.yaml"]);
+        Assert.IsTrue(buildNoClean.IsSuccess);
+        Assert.IsFalse(buildNoClean.Command!.Clean);
+    }
+
+    /// <summary>Combines --clean with other build options.</summary>
+    [TestMethod]
+    public void Parse_BuildClean_CombinesWithOtherOptions()
+    {
+        var result = _parser.Parse(["build", "project.yaml", "--clean", "--line-endings", "lf"]);
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual(CommandKind.Build, result.Command!.Kind);
+        Assert.IsTrue(result.Command.Clean);
+        Assert.AreEqual(LineEndingMode.Lf, result.Command.LineEndings);
+    }
+
+    /// <summary>Rejects --clean on commands that don't support it.</summary>
+    [TestMethod]
+    public void Parse_CleanOnUnsupportedCommand_ReturnsFailure()
+    {
+        var result = _parser.Parse(["render", "input.rdoc", "output.md", "--clean"]);
+        Assert.IsFalse(result.IsSuccess);
+        StringAssert.Contains(result.Error!, "--clean");
+    }
+
     /// <summary>
     /// Accepts omitted HTML templates and preserves an explicitly supplied path.
     /// </summary>

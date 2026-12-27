@@ -76,7 +76,7 @@ namespace RDocs.CLI
             Console.CancelKeyPress += handler;
             try
             {
-                new LiveProjectBuilder(command.ProjectFilePath!, command.LineEndings, _console).Run(cancellation.Token);
+                new LiveProjectBuilder(command.ProjectFilePath!, command.LineEndings, _console, command.Clean).Run(cancellation.Token);
                 return (int)ExitCode.Success;
             }
             catch (Exception exception) when (
@@ -152,6 +152,26 @@ namespace RDocs.CLI
             }
             _console.Out.WriteLine($"Building project: {project.ProjectPath}");
             _console.Out.WriteLine($"Output root: {project.OutputDirectory}");
+            if (command.Clean)
+            {
+                _console.Out.WriteLine($"Cleaning output directory: {project.OutputDirectory}");
+                try
+                {
+                    if (Directory.Exists(project.OutputDirectory))
+                    {
+                        Directory.Delete(project.OutputDirectory, recursive: true);
+                    }
+                }
+                catch (Exception exception) when (
+                    exception is IOException or UnauthorizedAccessException or ArgumentException or
+                        NotSupportedException or SecurityException)
+                {
+                    _diagnostics.WriteProcessingError(
+                        _console,
+                        $"Failed to clean output directory '{project.OutputDirectory}': {exception.Message}");
+                    return (int)ExitCode.ProcessingFailure;
+                }
+            }
             int exitCode = (int)ExitCode.Success;
             Exception? primaryFailure = null;
             try
