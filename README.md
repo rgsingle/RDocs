@@ -65,7 +65,7 @@ RDocs documentation is generated from an RDoc project. From the repository root,
 build\RDocs.exe build docs\src\project.yaml
 ```
 
-Then, navigate to [docs\output\index.html](docs\\output\\index.html) to read the rendered documentation.
+Then, navigate to [docs\output\index.html](docs\output\index.html) to read the rendered documentation.
 
 ## Project Structure
 
