@@ -28,6 +28,7 @@ internal sealed class LiveProjectBuilder
     private bool _configurationLoaded;
     private bool _loadFailed;
     private bool _assetsDirty = true;
+    private bool _cleanPending;
     private DateTime _assetRetryAt = DateTime.MinValue;
 
     /// <summary>Creates a live builder for one project.</summary>
@@ -36,8 +37,15 @@ internal sealed class LiveProjectBuilder
         _projectPath = Path.GetFullPath(projectPath);
         _lineEndings = lineEndings;
         _console = console;
-        if (clean)
+        _cleanPending = clean;
+    }
+
+    /// <summary>Runs until cancellation, reconciling changes even if filesystem notifications are lost.</summary>
+    internal void Run(CancellationToken cancellation)
+    {
+        if (_cleanPending)
         {
+            _cleanPending = false;
             try
             {
                 using var project = RDocProject.Load(_projectPath, true);
@@ -52,11 +60,6 @@ internal sealed class LiveProjectBuilder
                 _console.Error.WriteLine($"Error: Failed to clean output directory: {exception.Message}");
             }
         }
-    }
-
-    /// <summary>Runs until cancellation, reconciling changes even if filesystem notifications are lost.</summary>
-    internal void Run(CancellationToken cancellation)
-    {
         _console.Out.WriteLine($"Watching project: {_projectPath}");
         string? lastError = null;
         while (!cancellation.IsCancellationRequested)
