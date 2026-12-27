@@ -400,8 +400,37 @@
     });
   }
 
+  // Add copy-to-clipboard functionality for code blocks.
+  function initializeCopyButtons() {
+    document.querySelectorAll('.rdoc-copy-button').forEach(button => {
+      if (button.dataset.rdocsCopyInitialized) return;
+      button.dataset.rdocsCopyInitialized = 'true';
+      const container = button.closest('.rdoc-code-container');
+      if (!container) return;
+      const code = container.querySelector('code');
+      if (!code) return;
+      button.addEventListener('click', async () => {
+        const text = code.textContent || '';
+        const originalLabel = button.querySelector('.rdoc-copy-button-label');
+        const originalText = originalLabel ? originalLabel.textContent : 'Copy';
+        try {
+          await navigator.clipboard.writeText(text);
+          if (originalLabel) originalLabel.textContent = 'Copied!';
+          setTimeout(() => {
+            if (originalLabel) originalLabel.textContent = originalText;
+          }, 1500);
+        } catch (_) {
+          if (originalLabel) originalLabel.textContent = 'Failed';
+          setTimeout(() => {
+            if (originalLabel) originalLabel.textContent = originalText;
+          }, 1500);
+        }
+      });
+    });
+  }
+
   // Initialize the independent enhancements after the document is ready.
-  function initializeAll() { initializeInputs(); initialize(); initializeNavigation(); }
+  function initializeAll() { initializeCopyButtons(); initializeInputs(); initialize(); initializeNavigation(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initializeAll);
   else initializeAll();
 })();
