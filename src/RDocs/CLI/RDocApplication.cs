@@ -294,8 +294,8 @@ namespace RDocs.CLI
             {
                 fullOutputPath = Path.GetFullPath(outputPath);
                 var outputDirectory = Path.GetDirectoryName(fullOutputPath)!;
-                if (File.Exists(fullOutputPath) || Directory.Exists(fullOutputPath))
-                    throw new IOException($"Output path '{fullOutputPath}' already exists.");
+                if (Directory.Exists(fullOutputPath))
+                    throw new IOException($"Output path '{fullOutputPath}' already exists as a directory.");
                 temporaryPath = Path.Combine(
                     outputDirectory,
                     $".{Path.GetFileName(fullOutputPath)}.{Guid.NewGuid():N}.tmp");
@@ -315,7 +315,7 @@ namespace RDocs.CLI
                     PublishAsset(Path.Combine(outputDirectory, "style.css"), templateDirectory, "stylesheet");
                     PublishAsset(Path.Combine(outputDirectory, "rdocs.js"), templateDirectory, "script");
                 }
-                File.Move(temporaryPath, fullOutputPath);
+                File.Move(temporaryPath, fullOutputPath, overwrite: true);
                 return (int)ExitCode.Success;
             }
             catch (Exception exception) when (
@@ -323,8 +323,8 @@ namespace RDocs.CLI
                     NotSupportedException or SecurityException)
             {
                 var message = fullOutputPath is not null &&
-                    (File.Exists(fullOutputPath) || Directory.Exists(fullOutputPath))
-                    ? $"Output path '{fullOutputPath}' already exists; existing files are not overwritten."
+                    Directory.Exists(fullOutputPath)
+                    ? $"Output path '{fullOutputPath}' already exists as a directory."
                     : $"Unable to write output '{outputPath}': {exception.Message}";
                 if (temporaryPath is not null)
                 {

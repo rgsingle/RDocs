@@ -413,20 +413,25 @@ public sealed class RDocApplicationTests
         finally { Directory.Delete(directory, recursive: true); }
     }
 
-    /// <summary>Does not overwrite an existing HTML destination or create a stylesheet.</summary>
+    /// <summary>Overwrites an existing HTML destination and publishes the stylesheet.</summary>
     [TestMethod]
-    public void Run_BuiltInHtml_ExistingOutputDoesNotPublishStylesheet()
+    public void Run_BuiltInHtml_ExistingOutputIsOverwritten()
     {
         var directory = CreateTemporaryDirectory();
         try
         {
+            string input = Path.Combine(directory, "input.rdoc");
+            File.WriteAllText(input, "---\n---\nOverwritten content");
             string output = Path.Combine(directory, "result.html");
             File.WriteAllText(output, "previous");
             var console = new MemoryConsole();
-            Assert.AreEqual((int)ExitCode.ProcessingFailure, CreateApplication(console).Run(
-                ["render", Path.Combine(directory, "content", "two.rdoc"), output]));
-            Assert.AreEqual("previous", File.ReadAllText(output));
-            Assert.IsFalse(File.Exists(Path.Combine(directory, "style.css")));
+            int result = CreateApplication(console).Run(["render", input, output]);
+            if (result != (int)ExitCode.Success)
+            {
+                Assert.Fail($"Render failed with exit code {result}: {console.Error.ToString()}");
+            }
+            Assert.AreNotEqual("previous", File.ReadAllText(output));
+            Assert.IsTrue(File.Exists(Path.Combine(directory, "style.css")));
         }
         finally { Directory.Delete(directory, recursive: true); }
     }
@@ -638,10 +643,10 @@ public sealed class RDocApplicationTests
     }
 
     /// <summary>
-    /// Preserves an existing HTML output when rendering a single file.
+    /// Overwrites an existing HTML output when rendering a single file.
     /// </summary>
     [TestMethod]
-    public void Run_HtmlRender_DoesNotOverwrite()
+    public void Run_HtmlRender_OverwritesExistingOutput()
     {
         var directory = CreateTemporaryDirectory();
         try
@@ -654,9 +659,9 @@ public sealed class RDocApplicationTests
             File.WriteAllText(output, "previous");
             var console = new MemoryConsole();
 
-            Assert.AreEqual((int)ExitCode.ProcessingFailure,
+            Assert.AreEqual((int)ExitCode.Success,
                 CreateApplication(console).Run(["render", input, output, "--templates", templates]));
-            Assert.AreEqual("previous", File.ReadAllText(output));
+            Assert.AreNotEqual("previous", File.ReadAllText(output));
         }
         finally
         {
@@ -722,10 +727,10 @@ public sealed class RDocApplicationTests
     }
 
     /// <summary>
-    /// Verifies an existing destination is preserved and not overwritten.
+    /// Verifies an existing destination is overwritten with the new content.
     /// </summary>
     [TestMethod]
-    public void Run_ExistingOutput_ReturnsProcessingFailureWithoutOverwriting()
+    public void Run_ExistingOutput_IsOverwritten()
     {
         var directory = Path.Combine(Path.GetTempPath(), $"RDocs-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
@@ -738,9 +743,8 @@ public sealed class RDocApplicationTests
             var console = new MemoryConsole();
             var exitCode = CreateApplication(console).Run(["render", input, output]);
 
-            Assert.AreEqual((int)ExitCode.ProcessingFailure, exitCode);
-            StringAssert.Contains(console.Error.ToString(), "already exists");
-            Assert.AreEqual("existing", File.ReadAllText(output));
+            Assert.AreEqual((int)ExitCode.Success, exitCode);
+            Assert.AreNotEqual("existing", File.ReadAllText(output));
             Assert.AreEqual(2, Directory.GetFiles(directory).Length);
         }
         finally
