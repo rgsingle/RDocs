@@ -43,12 +43,15 @@ namespace RDocs.CLI
         /// <summary>Gets the optional line-ending format for generated documents.</summary>
         public LineEndingMode? LineEndings { get; }
 
+        /// <summary>Gets whether the output directory should be cleaned before building.</summary>
+        public bool Clean { get; }
+
         /// <summary>
         /// Initializes a command whose valid state is provided by a factory method.
         /// </summary>
         private CliCommand(CommandKind kind, string? inputPath, string? outputPath, string? helpTarget, 
             string? projectFilePath, string? templateDirectory = null, string? projectDirectory = null,
-            LineEndingMode? lineEndings = null)
+            LineEndingMode? lineEndings = null, bool clean = false)
         {
             Kind = kind;
             InputPath = inputPath;
@@ -58,6 +61,7 @@ namespace RDocs.CLI
             TemplateDirectory = templateDirectory;
             ProjectDirectory = projectDirectory;
             LineEndings = lineEndings;
+            Clean = clean;
         }
 
         /// <summary>
@@ -87,25 +91,25 @@ namespace RDocs.CLI
         /// Creates a command that builds the documents in a project file.
         /// </summary>
         public static CliCommand Build(string projectFilePath)
-            => Build(projectFilePath, null);
+            => Build(projectFilePath, null, false);
 
         /// <summary>Creates a build command with an optional line-ending format.</summary>
-        public static CliCommand Build(string projectFilePath, LineEndingMode? lineEndings)
+        public static CliCommand Build(string projectFilePath, LineEndingMode? lineEndings, bool clean = false)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(projectFilePath);
             if (lineEndings is not null and not LineEndingMode.Lf and not LineEndingMode.CrLf)
                 throw new ArgumentOutOfRangeException(nameof(lineEndings));
 
-            return new(CommandKind.Build, null, null, null, projectFilePath, lineEndings: lineEndings);
+            return new(CommandKind.Build, null, null, null, projectFilePath, lineEndings: lineEndings, clean: clean);
         }
 
         /// <summary>Creates a continuous project build command.</summary>
-        public static CliCommand BuildLive(string projectFilePath, LineEndingMode? lineEndings = null)
+        public static CliCommand BuildLive(string projectFilePath, LineEndingMode? lineEndings = null, bool clean = false)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(projectFilePath);
             if (lineEndings is not null and not LineEndingMode.Lf and not LineEndingMode.CrLf)
                 throw new ArgumentOutOfRangeException(nameof(lineEndings));
-            return new(CommandKind.BuildLive, null, null, null, projectFilePath, lineEndings: lineEndings);
+            return new(CommandKind.BuildLive, null, null, null, projectFilePath, lineEndings: lineEndings, clean: clean);
         }
 
         /// <summary>Creates a command that initializes a project directory.</summary>

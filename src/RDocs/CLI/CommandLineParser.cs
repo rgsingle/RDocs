@@ -176,9 +176,10 @@ namespace RDocs.CLI
 
             if (!TryParseLineEndings(options.Values.GetValueOrDefault("--line-endings"), out var lineEndings))
                 return CommandLineParseResult.Failure("Option '--line-endings' must be 'lf' or 'crlf'.", definition.Name);
+            bool clean = options.Values.ContainsKey("--clean");
             return CommandLineParseResult.Success(
-                live ? CliCommand.BuildLive(arguments.Values["project-file"], lineEndings)
-                     : CliCommand.Build(arguments.Values["project-file"], lineEndings));
+                live ? CliCommand.BuildLive(arguments.Values["project-file"], lineEndings, clean)
+                     : CliCommand.Build(arguments.Values["project-file"], lineEndings, clean));
         }
 
         /// <summary>

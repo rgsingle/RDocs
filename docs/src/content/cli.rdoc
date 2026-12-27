@@ -38,6 +38,12 @@ RDocs.exe build project.yaml
 
 Build first renders every document into a temporary directory, then publishes those rendered documents and copies declared assets into the output directory. The output directory is created if needed; declared files replace existing files, and unrelated files are preserved. A document render failure occurs before publication, so it leaves final outputs untouched. A later publication failure can leave earlier published files in place.
 
+The `--clean` option deletes the contents of the output directory before building, removing any stale files from previous builds. This ensures a clean output containing only files produced by the current build:
+
+```console
+RDocs.exe build project.yaml --clean
+```
+
 On failure, the diagnostic goes to standard error and identifies whether project loading, document rendering, or final publication failed, with paths where known. Successful operations already printed to standard output remain completed; the failed operation is not reported as successful. A render-stage failure leaves final outputs untouched; a publication-stage failure may leave earlier outputs in place. Temporary render files are removed after the build or on failure. If cleanup fails, the diagnostic also identifies the temporary path and says it may remain.
 
 ## Continuous Build
@@ -47,6 +53,14 @@ The `build-live` command immediately builds a project as described above, and ke
 ```console
 RDocs.exe build-live project.yaml
 ```
+
+The `--clean` option can be used with `build-live` to clean the output directory before the initial build:
+
+```console
+RDocs.exe build-live project.yaml --clean
+```
+
+After the initial clean build, live builds continue to incrementally update only changed documents and assets.
 
 Like `build`, live builds replace declared document and asset destinations, including files left by earlier builds. Unrelated files are preserved. When a document or asset becomes obsolete during the same live session, the CLI removes its previous output only if it can verify that the session published it and it has not since been modified. It does not remove unknown prior-run files or files in a former output root; modified stale files are reported and preserved.
 

@@ -76,7 +76,7 @@ namespace RDocs.CLI
             Console.CancelKeyPress += handler;
             try
             {
-                new LiveProjectBuilder(command.ProjectFilePath!, command.LineEndings, _console).Run(cancellation.Token);
+                new LiveProjectBuilder(command.ProjectFilePath!, command.LineEndings, _console, command.Clean).Run(cancellation.Token);
                 return (int)ExitCode.Success;
             }
             catch (Exception exception) when (
@@ -152,6 +152,26 @@ namespace RDocs.CLI
             }
             _console.Out.WriteLine($"Building project: {project.ProjectPath}");
             _console.Out.WriteLine($"Output root: {project.OutputDirectory}");
+            if (command.Clean)
+            {
+                _console.Out.WriteLine($"Cleaning output directory: {project.OutputDirectory}");
+                try
+                {
+                    if (Directory.Exists(project.OutputDirectory))
+                    {
+                        Directory.Delete(project.OutputDirectory, recursive: true);
+                    }
+                }
+                catch (Exception exception) when (
+                    exception is IOException or UnauthorizedAccessException or ArgumentException or
+                        NotSupportedException or SecurityException)
+                {
+                    _diagnostics.WriteProcessingError(
+                        _console,
+                        $"Failed to clean output directory '{project.OutputDirectory}': {exception.Message}");
+                    return (int)ExitCode.ProcessingFailure;
+                }
+            }
             int exitCode = (int)ExitCode.Success;
             Exception? primaryFailure = null;
             try
@@ -294,8 +314,8 @@ namespace RDocs.CLI
             {
                 fullOutputPath = Path.GetFullPath(outputPath);
                 var outputDirectory = Path.GetDirectoryName(fullOutputPath)!;
-                if (File.Exists(fullOutputPath) || Directory.Exists(fullOutputPath))
-                    throw new IOException($"Output path '{fullOutputPath}' already exists.");
+                if (Directory.Exists(fullOutputPath))
+                    throw new IOException($"Output path '{fullOutputPath}' already exists as a directory.");
                 temporaryPath = Path.Combine(
                     outputDirectory,
                     $".{Path.GetFileName(fullOutputPath)}.{Guid.NewGuid():N}.tmp");
@@ -315,7 +335,7 @@ namespace RDocs.CLI
                     PublishAsset(Path.Combine(outputDirectory, "style.css"), templateDirectory, "stylesheet");
                     PublishAsset(Path.Combine(outputDirectory, "rdocs.js"), templateDirectory, "script");
                 }
-                File.Move(temporaryPath, fullOutputPath);
+                File.Move(temporaryPath, fullOutputPath, overwrite: true);
                 return (int)ExitCode.Success;
             }
             catch (Exception exception) when (
@@ -323,8 +343,8 @@ namespace RDocs.CLI
                     NotSupportedException or SecurityException)
             {
                 var message = fullOutputPath is not null &&
-                    (File.Exists(fullOutputPath) || Directory.Exists(fullOutputPath))
-                    ? $"Output path '{fullOutputPath}' already exists; existing files are not overwritten."
+                    Directory.Exists(fullOutputPath)
+                    ? $"Output path '{fullOutputPath}' already exists as a directory."
                     : $"Unable to write output '{outputPath}': {exception.Message}";
                 if (temporaryPath is not null)
                 {
