@@ -84,7 +84,7 @@ src
 ```
 
 ## To-Do List:
-- Change default behavior: render/build commands should always overwrite outputs
+- Add `--clean` option to remove stale outputs before building (implemented as `--clean` flag)
 - Remove sourceDirectory/outputDirectory from project file configuration
 - Allow markdown input -> html render for individual and project files, and INCLUDE directives
 - Consider swapping INCLUDE and IMPORT - or finding new names that are less ambiguous
