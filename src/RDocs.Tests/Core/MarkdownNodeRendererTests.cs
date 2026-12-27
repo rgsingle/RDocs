@@ -71,7 +71,13 @@ namespace RDocs.Tests.Core
             Assert.AreEqual("<table><thead><tr><th align=\"left\">A</th><th align=\"center\">B</th>" +
                 "<th align=\"right\">C</th><th>D</th></tr></thead><tbody><tr><td align=\"left\">x</td>" +
                 "<td align=\"center\"><strong>y</strong></td><td align=\"right\">z</td><td>q</td><td>extra</td></tr>" +
-                "<tr><td align=\"left\">short</td></tr></tbody></table><pre><code class=\"language-csharp\">&lt;a&gt;&amp;\n</code></pre>", html);
+                "<tr><td align=\"left\">short</td></tr></tbody></table><div class=\"rdoc-code-container\">" +
+                "\r\n<button class=\"rdoc-copy-button\" type=\"button\" aria-label=\"Copy code\" title=\"Copy code\">" +
+                "\r\n<svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5\" y=\"5\" width=\"9\" height=\"9\" rx=\"1\"></rect><path d=\"M9 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h1\"></path></svg>" +
+                "\r\n<span class=\"rdoc-copy-button-label\">Copy</span>" +
+                "\r\n</button>" +
+                "\r\n<pre><code class=\"language-csharp\">&lt;a&gt;&amp;\n</code></pre>" +
+                "\r\n</div>", html);
         }
 
         /// <summary>Checks escaping, image alternative text, and accepted destinations.</summary>
@@ -81,7 +87,13 @@ namespace RDocs.Tests.Core
             string html = Render("<script>& \" \n\n[**safe**](https://example.test/?a=1&b=\"x\") ![**alt** & `code`](img.png?a=1&b=2)\n\n```x\" onclick=\"bad\n<&\n```");
             Assert.AreEqual("<p>&lt;script&gt;&amp; &quot; </p><p><a href=\"https://example.test/?a=1&amp;b=&quot;x&quot;\"><strong>safe</strong></a> " +
                 "<img src=\"img.png?a=1&amp;b=2\" alt=\"alt &amp; code\"></p>" +
-                "<pre><code class=\"language-x&quot; onclick=&quot;bad\">&lt;&amp;\n</code></pre>", html);
+                "<div class=\"rdoc-code-container\">" +
+                "\r\n<button class=\"rdoc-copy-button\" type=\"button\" aria-label=\"Copy code\" title=\"Copy code\">" +
+                "\r\n<svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5\" y=\"5\" width=\"9\" height=\"9\" rx=\"1\"></rect><path d=\"M9 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h1\"></path></svg>" +
+                "\r\n<span class=\"rdoc-copy-button-label\">Copy</span>" +
+                "\r\n</button>" +
+                "\r\n<pre><code class=\"language-x&quot; onclick=&quot;bad\">&lt;&amp;\n</code></pre>" +
+                "\r\n</div>", html);
         }
 
         /// <summary>Checks unsafe or obfuscated schemes cannot produce active default destinations.</summary>

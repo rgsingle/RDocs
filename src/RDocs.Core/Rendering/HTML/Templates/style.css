@@ -367,10 +367,49 @@ blockquote > :last-child {
   margin-block-end: 0;
 }
 
+.rdoc-code-container {
+  position: relative;
+}
+
+.rdoc-copy-button {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.75em;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.rdoc-code-container:hover .rdoc-copy-button,
+.rdoc-copy-button:focus {
+  opacity: 1;
+}
+
+.rdoc-copy-button:hover {
+  background: var(--code);
+  color: var(--text);
+}
+
+.rdoc-copy-button svg {
+  flex-shrink: 0;
+}
+
 pre {
   max-width: 100%;
   margin-block: 1.25rem;
   padding: 1rem 1.2rem;
+  padding-top: 1.5rem;
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: 0.55rem;
